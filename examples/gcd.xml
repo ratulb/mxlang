@@ -1,0 +1,7 @@
+<workflow name="gcd" version="1">
+  <CALL rule="gcd" into="answer">
+    <ARG name="a"><GET path="a"/></ARG>
+    <ARG name="b"><GET path="b"/></ARG>
+  </CALL>
+  <RETURN><GET path="answer"/></RETURN>
+</workflow>

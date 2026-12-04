@@ -1,0 +1,19 @@
+[workspace]
+authors = ["Ratul Buragohain <ratul75@hotmail.com>"]
+channels = ['https://conda.modular.com/max', 'conda-forge', 'https://repo.prefix.dev/modular-community']
+name = "mxlang"
+platforms = ['linux-64']
+preview = ["pixi-build"]
+version = "0.1.0"
+
+[tasks]
+test-core = "mojo run -I . tests/test_core.mojo"
+test-graph = "mojo run -I . tests/test_graph.mojo"
+test = { depends-on = ["test-core", "test-graph"] }
+mxrun = "mojo run -I . tools/mxrun.mojo"
+precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
+
+
+[dependencies]
+mojo = ">=1.2.0"
+mxtree = { git = "https://github.com/ratulb/mxtree", rev = "82b6b955808ac6855bc842dcbbf53011202a97f7" }

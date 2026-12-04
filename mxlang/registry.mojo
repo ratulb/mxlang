@@ -1,0 +1,546 @@
+from std.memory import ArcPointer
+
+from mxtree import XMLform
+from .common import (
+    DEFAULT_FUEL,
+    DOC_PROGRAM,
+    POS_CLAUSE,
+    POS_DECL,
+    POS_EXPR,
+    POS_STMT,
+    SIG_NEXT,
+    STATUS_ABORTED,
+    STATUS_DONE,
+    STATUS_EFFECT,
+    STATUS_FAULTED,
+    STATUS_RUNNING,
+    STATUS_SUSPENDED,
+    MachineLimits,
+    as_optional,
+    fail,
+    x_attr,
+    x_set_text,
+    x_tag,
+)
+from .fault import Fault, status_allows
+from .invokables import CAP_ALL, InvokableTable
+from .numbers import Value
+from .paths import (
+    get_path,
+    graft_path,
+    parse_path,
+    replace_path_contents,
+    replace_root_contents,
+    resolve_write,
+    split_root,
+)
+
+
+comptime StmtHandler = def(mut MachineCtx, XMLform) raises thin -> Signal
+comptime ExprHandler = def(mut MachineCtx, XMLform) raises thin -> Value
+comptime Hook = def(mut MachineCtx, XMLform) raises thin -> None
+comptime CheckFn = def(mut CheckCtx, XMLform) raises thin -> None
+
+
+def noop_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+    _ = ctx
+    _ = node
+    return Signal(SIG_NEXT)
+
+
+def noop_expr(mut ctx: MachineCtx, node: XMLform) raises -> Value:
+    _ = ctx
+    _ = node
+    return Value()
+
+
+def noop_hook(mut ctx: MachineCtx, node: XMLform) raises:
+    _ = ctx
+    _ = node
+
+
+def noop_check(mut ctx: CheckCtx, node: XMLform) raises:
+    _ = ctx
+    _ = node
+
+
+struct Signal(Copyable, Movable):
+    var kind: Int
+    var block: Optional[XMLform]
+    var owner: Optional[XMLform]
+    var doc: Int
+    var counter: Int
+    var end: Int
+    var var_name: String
+    var local_data: Optional[XMLform]
+    var caller_data: Optional[XMLform]
+    var input_doc: Optional[XMLform]
+    var into_path: String
+    var value: Value
+    var target: String
+    var result_path: String
+    var result_written: Bool
+    var has_value: Bool
+
+    def __init__(out self, kind: Int):
+        self.kind = kind
+        self.block = Optional[XMLform]()
+        self.owner = Optional[XMLform]()
+        self.doc = DOC_PROGRAM
+        self.counter = 0
+        self.end = 0
+        self.var_name = String("")
+        self.local_data = Optional[XMLform]()
+        self.caller_data = Optional[XMLform]()
+        self.input_doc = Optional[XMLform]()
+        self.into_path = String("")
+        self.value = Value()
+        self.target = String("")
+        self.result_path = String("")
+        self.result_written = False
+        self.has_value = False
+
+
+def make_effect_id(
+    scope: Int, generation: Int, effect_seq: Int, request: XMLform
+) raises -> String:
+    return (
+        String(scope)
+        + String(":")
+        + String(generation)
+        + String(":")
+        + String(effect_seq)
+        + String(":")
+        + x_attr(request, "id", "")
+    )
+
+
+struct Effect(Movable):
+    var request: XMLform
+    var into: String
+    var scope: Int
+    var generation: Int
+    var effect_id: String
+    var effect_seq: Int
+
+    def __init__(
+        out self,
+        request: XMLform,
+        into: String,
+        scope: Int = -1,
+        generation: Int = -1,
+        effect_id: String = "",
+        effect_seq: Int = 0,
+    ):
+        self.request = request.copy()
+        self.into = into.copy()
+        self.scope = scope
+        self.generation = generation
+        self.effect_id = effect_id.copy()
+        self.effect_seq = effect_seq
+
+
+def copy_effect(e: Effect) raises -> Effect:
+    return Effect(
+        e.request.copy(),
+        e.into.copy(),
+        e.scope,
+        e.generation,
+        e.effect_id.copy(),
+        e.effect_seq,
+    )
+
+
+def copy_fault(f: Fault) raises -> Fault:
+    var out = Fault()
+    out.code = f.code.copy()
+    out.subcode = f.subcode.copy()
+    out.message = f.message.copy()
+    out.detail = f.detail.copy()
+    out.line = f.line
+    out.col = f.col
+    out.tag = f.tag.copy()
+    out.step = f.step
+    if f.node:
+        out.node = Optional[XMLform](f.node.value().copy())
+    return out^
+
+
+struct StepResult(Copyable, Movable):
+    var kind: Int
+
+    def __init__(out self, kind: Int):
+        self.kind = kind
+
+    def running(self) -> Bool:
+        return self.kind == STATUS_RUNNING
+
+    def done(self) -> Bool:
+        return self.kind == STATUS_DONE
+
+    def effect(self) -> Bool:
+        return self.kind == STATUS_EFFECT
+
+    def suspended(self) -> Bool:
+        return self.kind == STATUS_SUSPENDED
+
+    def faulted(self) -> Bool:
+        return self.kind == STATUS_FAULTED
+
+    def aborted(self) -> Bool:
+        return self.kind == STATUS_ABORTED
+
+
+struct CheckCtx(Movable):
+    var rule_params: Dict[String, String]
+    var in_loop: Bool
+    var in_rule: Bool
+    var nodes: Dict[String, XMLform]
+    var invokable: InvokableTable
+    var allowed_caps: Int
+
+    def __init__(out self):
+        self.rule_params = Dict[String, String]()
+        self.in_loop = False
+        self.in_rule = False
+        self.nodes = Dict[String, XMLform]()
+        self.invokable = InvokableTable()
+        self.allowed_caps = CAP_ALL
+
+
+struct OpSpec(Copyable, Movable):
+    var tag: String
+    var pos: Int
+    var attrs: String
+    var grammar: String
+    var op: Int
+    var check: Int
+    var stmt: StmtHandler
+    var expr: ExprHandler
+    var before: Hook
+    var after: Hook
+
+    def __init__(
+        out self,
+        tag: String,
+        pos: Int,
+        attrs: String,
+        grammar: String,
+        op: Int = -1,
+        check: Int = -1,
+        stmt: StmtHandler = noop_stmt,
+        expr: ExprHandler = noop_expr,
+        before: Hook = noop_hook,
+        after: Hook = noop_hook,
+    ):
+        self.tag = tag.copy()
+        self.pos = pos
+        self.attrs = attrs.copy()
+        self.grammar = grammar.copy()
+        self.op = op
+        self.check = check
+        self.stmt = stmt
+        self.expr = expr
+        self.before = before
+        self.after = after
+
+
+struct Registry(Copyable, Movable):
+    var specs: List[OpSpec]
+    var stmt_specs: List[OpSpec]
+    var expr_specs: List[OpSpec]
+    var spec_ids: Dict[String, Int]
+    var stmt_ids: Dict[String, Int]
+    var expr_ids: Dict[String, Int]
+    var checks: List[CheckFn]
+    var invokable: InvokableTable
+    var allowed_caps: Int
+
+    def __init__(out self):
+        self.specs = List[OpSpec]()
+        self.stmt_specs = List[OpSpec]()
+        self.expr_specs = List[OpSpec]()
+        self.spec_ids = Dict[String, Int]()
+        self.stmt_ids = Dict[String, Int]()
+        self.expr_ids = Dict[String, Int]()
+        self.checks = List[CheckFn]()
+        self.invokable = InvokableTable()
+        self.allowed_caps = CAP_ALL
+
+    def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
+        self.specs = List[OpSpec]()
+        self.stmt_specs = List[OpSpec]()
+        self.expr_specs = List[OpSpec]()
+        self.spec_ids = Dict[String, Int]()
+        self.stmt_ids = Dict[String, Int]()
+        self.expr_ids = Dict[String, Int]()
+        self.checks = List[CheckFn]()
+        self.invokable = invokable.copy()
+        self.allowed_caps = allowed_caps
+
+    def register_check(mut self, check: CheckFn) -> Int:
+        var id = len(self.checks)
+        self.checks.append(check)
+        return id
+
+    def add_spec(mut self, spec: OpSpec):
+        self.spec_ids[spec.tag] = len(self.specs)
+        self.specs.append(spec.copy())
+
+    def register_stmt(
+        mut self,
+        tag: String,
+        attrs: String,
+        grammar: String,
+        handler: StmtHandler,
+        check: Int = -1,
+        before: Hook = noop_hook,
+        after: Hook = noop_hook,
+    ) -> Int:
+        var op = len(self.stmt_specs)
+        var spec = OpSpec(
+            tag,
+            POS_STMT,
+            attrs,
+            grammar,
+            op,
+            check,
+            handler,
+            noop_expr,
+            before,
+            after,
+        )
+        self.add_spec(spec)
+        self.stmt_specs.append(spec.copy())
+        self.stmt_ids[tag] = op
+        return op
+
+    def register_expr(
+        mut self,
+        tag: String,
+        attrs: String,
+        grammar: String,
+        handler: ExprHandler,
+        check: Int = -1,
+        before: Hook = noop_hook,
+        after: Hook = noop_hook,
+    ) -> Int:
+        var op = len(self.expr_specs)
+        var spec = OpSpec(
+            tag,
+            POS_EXPR,
+            attrs,
+            grammar,
+            op,
+            check,
+            noop_stmt,
+            handler,
+            before,
+            after,
+        )
+        self.add_spec(spec)
+        self.expr_specs.append(spec.copy())
+        self.expr_ids[tag] = op
+        return op
+
+    def register_decl(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
+        self.add_spec(OpSpec(tag, POS_DECL, attrs, grammar, -1, check))
+
+    def register_clause(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
+        self.add_spec(OpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
+
+    def spec(self, tag: String) raises -> Optional[OpSpec]:
+        if tag in self.spec_ids:
+            return Optional[OpSpec](self.specs[self.spec_ids[tag]].copy())
+        return None
+
+    def stmt_op(self, tag: String) raises -> Int:
+        if tag in self.stmt_ids:
+            return self.stmt_ids[tag]
+        return -1
+
+    def expr_op(self, tag: String) raises -> Int:
+        if tag in self.expr_ids:
+            return self.expr_ids[tag]
+        return -1
+
+
+struct MachineCtx(Movable):
+    var registry: ArcPointer[Registry]
+    var data: XMLform
+    var input: XMLform
+    var message: XMLform
+    var result: XMLform
+    var result_written: Bool
+    var output: List[String]
+    var output_bytes: Int
+    var steps: Int
+    var expr_steps: Int
+    var fuel: Int
+    var status: Int
+    var pending_effect: Optional[Effect]
+    var call_depth: Int
+    var eval_doc: Int
+    var scope_id: Int
+    var generation: Int
+    var effect_seq: Int
+    var fault: Fault
+    var limits: MachineLimits
+    var rule_defs: Dict[String, XMLform]
+
+    def __init__(out self, registry: ArcPointer[Registry], data: XMLform) raises:
+        self.registry = registry
+        self.data = data.copy()
+        self.input = XMLform("in")
+        self.message = XMLform("msg")
+        self.result = XMLform("out")
+        self.result_written = False
+        self.output = List[String]()
+        self.output_bytes = 0
+        self.steps = 0
+        self.expr_steps = 0
+        self.fuel = DEFAULT_FUEL
+        self.status = STATUS_RUNNING
+        self.pending_effect = Optional[Effect]()
+        self.call_depth = 0
+        self.eval_doc = DOC_PROGRAM
+        self.scope_id = -1
+        self.generation = -1
+        self.effect_seq = 0
+        self.fault = Fault()
+        self.limits = MachineLimits()
+        self.rule_defs = Dict[String, XMLform]()
+
+    def move(mut self, to: Int) raises:
+        if to == self.status:
+            return
+        if not status_allows(self.status, to):
+            raise Error(
+                "state: illegal machine transition "
+                + String(self.status)
+                + " -> "
+                + String(to)
+            )
+        self.status = to
+        if to == STATUS_RUNNING:
+            self.fault = Fault()
+
+    def charge(mut self, n: Int) raises:
+        if self.fuel < n:
+            fail("budget", "fuel exhausted", Optional[XMLform](), self.steps)
+        self.fuel -= n
+
+    def root_doc(mut self, path: String) raises -> Tuple[XMLform, String]:
+        var parts = split_root(path)
+        var root = parts[0]
+        var rest = parts[1]
+        if root == "$in":
+            return self.input.copy(), rest^
+        if root == "$msg":
+            return self.message.copy(), rest^
+        if root == "$out":
+            return self.result.copy(), rest^
+        return self.data.copy(), rest^
+
+    def read(mut self, path: String) raises -> Optional[XMLform]:
+        var pair = self.root_doc(path)
+        var doc = pair[0]
+        var rest = pair[1]
+        if rest.byte_length() == 0:
+            return as_optional(doc.copy())
+        return get_path(doc, rest)
+
+    def require_writable(mut self, path: String) raises -> Tuple[XMLform, String]:
+        var parts = split_root(path)
+        var root = parts[0]
+        var rest = parts[1]
+        if root == "$in" or root == "$msg":
+            fail("static", "root '" + root + "' is read-only", Optional[XMLform](), self.steps)
+        var doc: XMLform
+        if root == "$out":
+            doc = self.result.copy()
+        else:
+            doc = self.data.copy()
+        return doc^, rest^
+
+    def resolve(mut self, path: String) raises -> XMLform:
+        var pair = self.require_writable(path)
+        var doc = pair[0]
+        var rest = pair[1]
+        if rest.byte_length() == 0:
+            return doc^
+        return resolve_write(doc, rest)
+
+    def write_text(mut self, path: String, value: String) raises:
+        var target = self.resolve(path)
+        x_set_text(target, value)
+
+    def replace_contents(mut self, path: String, source: XMLform) raises:
+        var pair = self.require_writable(path)
+        var doc = pair[0]
+        var rest = pair[1]
+        if rest.byte_length() == 0:
+            replace_root_contents(doc, source)
+        else:
+            replace_path_contents(doc, rest, source)
+
+    def graft(mut self, path: String, source: XMLform) raises:
+        var pair = self.require_writable(path)
+        var doc = pair[0]
+        var rest = pair[1]
+        if rest.byte_length() == 0:
+            replace_root_contents(doc, source)
+        else:
+            graft_path(doc, rest, source)
+
+    def eval(mut self, node: XMLform) raises -> Value:
+        self.charge(1)
+        self.expr_steps += 1
+        var tag = x_tag(node)
+        var op = self.registry[].expr_op(tag)
+        if op < 0:
+            fail("static", "unbound expression tag <" + tag + ">", as_optional(node), self.steps)
+        var handler = self.registry[].expr_specs[op].expr
+        return handler(self, node)
+
+    def eval_bool(mut self, node: XMLform) raises -> Bool:
+        return self.eval(node).as_bool()
+
+    def eval_int(mut self, node: XMLform) raises -> Int:
+        return self.eval(node).as_int()
+
+    def dispatch_stmt(mut self, node: XMLform) raises -> Signal:
+        var tag = x_tag(node)
+        var op = self.registry[].stmt_op(tag)
+        if op < 0:
+            fail("static", "unbound statement tag <" + tag + ">", as_optional(node), self.steps)
+        var spec = self.registry[].stmt_specs[op].copy()
+        spec.before(self, node)
+        var sig = spec.stmt(self, node)
+        spec.after(self, node)
+        return sig^
+
+    def yield_effect(mut self, request: XMLform, into: String) raises:
+        if self.status != STATUS_RUNNING:
+            fail("state", "effect yielded from a non-running machine", Optional[XMLform](), self.steps)
+        if into.byte_length() > 0:
+            var parts = split_root(into)
+            var root = parts[0]
+            var rest = parts[1]
+            if root == "$in" or root == "$msg":
+                fail("path", "root '" + root + "' is read-only", Optional[XMLform](), self.steps)
+            if rest.byte_length() > 0:
+                _ = parse_path(rest)
+        var effect_seq = self.effect_seq
+        self.effect_seq += 1
+        self.pending_effect = Optional[Effect](
+            Effect(
+                request,
+                into,
+                self.scope_id,
+                self.generation,
+                make_effect_id(self.scope_id, self.generation, effect_seq, request),
+                effect_seq,
+            )
+        )
+        self.move(STATUS_EFFECT)

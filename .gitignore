@@ -1,0 +1,7 @@
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+dist/
+*.bin
+build/
+tests/golden/sandbox_probe.txt

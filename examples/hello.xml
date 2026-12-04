@@ -1,0 +1,5 @@
+<workflow name="hello" version="1">
+  <SET path="greeting"><TEXT>hello</TEXT></SET>
+  <PRINT><CONCAT><GET path="greeting"/><TEXT>, </TEXT><GET path="name"/></CONCAT></PRINT>
+  <RETURN><GET path="greeting"/></RETURN>
+</workflow>
