@@ -7,6 +7,7 @@ from .binding import Binding, make_binding, make_rule_defs
 from .callable import Callable
 from .link_check import link_check
 from .registry import Registry
+from .unit import Unit
 from mxtree import XMLform
 
 
@@ -22,8 +23,8 @@ struct Doc(Movable):
 
 
 struct Program(Movable):
-    var program: Doc
-    var rules: Optional[Doc]
+    var program: Unit
+    var rules: Optional[Unit]
     var nodes: Dict[String, XMLform]
     var entry: String
     var graph_mode: Bool
@@ -39,11 +40,11 @@ struct Program(Movable):
     ) raises:
         var registry = builtin_registry()
         self.registry = ArcPointer(registry^)
-        self.program = Doc(program.copy(), DOC_PROGRAM, self.registry[].copy())
-        self.rules = Optional[Doc]()
+        self.program = Unit(program.copy(), DOC_PROGRAM)
+        self.rules = Optional[Unit]()
         var rules_tree = Optional[XMLform]()
         if rules:
-            self.rules = Doc(rules.value().copy(), DOC_RULES, self.registry[].copy())
+            self.rules = Unit(rules.value().copy(), DOC_RULES)
             rules_tree = Optional[XMLform](self.rules.value().tree.copy())
         validate_all(self.program.tree, rules_tree, self.registry[].copy())
         self.nodes = make_nodes(self.program.tree)
@@ -65,11 +66,11 @@ struct Program(Movable):
         var registry: Registry,
     ) raises:
         self.registry = ArcPointer(registry^)
-        self.program = Doc(program.copy(), DOC_PROGRAM, self.registry[].copy())
-        self.rules = Optional[Doc]()
+        self.program = Unit(program.copy(), DOC_PROGRAM)
+        self.rules = Optional[Unit]()
         var rules_tree = Optional[XMLform]()
         if rules:
-            self.rules = Doc(rules.value().copy(), DOC_RULES, self.registry[].copy())
+            self.rules = Unit(rules.value().copy(), DOC_RULES)
             rules_tree = Optional[XMLform](self.rules.value().tree.copy())
         validate_all(self.program.tree, rules_tree, self.registry[].copy())
         self.nodes = make_nodes(self.program.tree)
