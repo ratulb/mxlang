@@ -143,6 +143,7 @@ from .native_ctx import NativeCtx
 from .native import Native, native_table
 from .effect_sink import EffectSink
 from .unit import Symbol, Unit
+from .callable import Callable
 from .capability import Capability, CapabilitySet
 from .activation import Activation
 from .directive import (
