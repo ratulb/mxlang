@@ -992,7 +992,7 @@ before building the loop.
 
 ## 2026-12-05 — `mxlang::link_unit` load-time node binding
 
-**Changed.** Working-tree slice; no `mxcore`. No `mxlang::mxcore`. No
+**Changed.** `mxlang main c8598a8`; no `mxcore`. No `mxlang::mxcore`. No
 `mxlang::mxlang`. No kernel loop yet.
 
 ### Done
@@ -1019,4 +1019,4 @@ the standard built-in registry still registers legacy rows.
 
 ### Proof
 
-`pixi run test` **411 passed, 0 failed + import guard green** (working tree).
+`pixi run test` **411 passed, 0 failed + import guard green** (verified at `c8598a8`).
