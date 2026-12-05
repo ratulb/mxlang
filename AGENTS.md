@@ -35,3 +35,13 @@
 - Whether `tools/mxrun.mojo` should eventually expose a library runner, an actor-free host contract, or both.
 - How much of `docs/LANGUAGE.md` / `docs/RUNTIME_INTERNALS.md` to trim versus keep as historical/removed-layer notes.
 - Dependency workflow: when `mxtree` changes, commit/push its `main`, then bump the rev in `pixi.toml` and regenerate `pixi.lock`.
+
+## Agent implementation guardrails (read before changing `mxlang`)
+See `mxcore/docs/VISION.md` §8.1 + §0.2 + §2.1.3–§2.1.7. `docs/VISION.md` in the `mxcore` repo is the single source; current code still uses `Frame`,`Signal`,wide `Effect`,kernel `CAP_*`,`check:Int`,`Machine.edit`.
+
+- Kernel = loop + `Activation` + scope + effect parking + fuel + faults. No `if tag=="X"`; no kind names; no hidden I/O; `mxlang` pure; effects for side effects.
+- Tag owns `validate`/`enter`/`resume`/`unwind` + `exec`/`eval`. Returns `Directive` (`DONE`/`PUSH`/`STAY`/`YIELD`/`HALT`/`RAISE`/`PASS`). No `Machine`/grammar edit for a provider. No `Machine.edit`, no `Machine.before/after`, no `exit`, no `check:Int`.
+- **`before`/`after`:** currently `OpSpec.before/after` `Hook->None` around `spec.stmt`. Target drops them; reintroduce only narrowly (VISION §2.1.7): `->None`, `before→exec→after`, own-scope, no effects, no `Directive` override, no cross-tag ordering. No `Machine.before/after`. Tracing → `EffectSink`/effects, not kernel hooks.
+- `Program`/`Unit`; `Registry`→frozen op table + `op_fingerprint`/`native_fingerprint`; no `check:Int`/`Registry.checks`; no `Dialect`/`TagSpec`; no `main=`; no `Compiled`; no `Task`; `mxlang` NOT actors.
+- Slim `Effect{kind,payload,seq}`; no `into/scope/generation/effect_id`. Fixed base faults + subcodes + `CATCH subcode=`. Caps names→bits; no kernel `CAP_*`.
+- `mxactors` is a provider; no kernel changes. `mxlang` not actors. Snapshots store content hash + node ids. No spaghetti; `match`/tables. Oracle-first; proof-gated; `mxlang check`/tests. **`mxlang/spikes/` are Track-B proof, not normative semantics.**
