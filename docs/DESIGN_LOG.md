@@ -675,3 +675,63 @@ When leaving plan mode: `cd ~/mxlang && pixi run test`, then implement **Track A
 - `pixi run test`: **288 + 28 + 24 passed, 0 failed** + import guard **green** = **340 passed, 0 failed**.
 - `test` now depends on `test-core`, `test-graph`, `test-conformance`, `check-no-forbidden-imports`.
 - **Next:** Track B `<EQ>` before `<IF>` spike; then rewrite one tag/concept per commit. No `mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement. No `mxlang::mxcore`. No `mxlang::db/std/kernel`. No `mxwork`. No `mxdb-mongo`.
+
+---
+
+## 2026-12-05 — `mxlang::OpSpec` field settlement before next action
+
+**Status:** **not every `mxlang::OpSpec` field is settled.** Current `mxlang::OpSpec` is not rewritten. No `mxcore`. No `mxlang::mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.
+**Placement:** append-only `mxlang/docs/DESIGN_LOG.md`. No new doc. No `mxlang` code in this entry.
+
+### Settled
+
+- `mxlang::OpSpec` is **tag-owned authoring record**, not user bytecode, not `mxlang::mxcore`, not `mxlang::xrule`.
+- `mxlang::OpSpec.tag`
+- `mxlang::OpSpec.attrs`
+- `mxlang::OpSpec.grammar`
+- `mxlang::OpSpec.validate`
+- `mxlang::OpSpec.eval`
+- `mxlang::OpSpec.exec`
+- `mxlang::OpSpec.enter`
+- `mxlang::OpSpec.resume`
+- `mxlang::OpSpec.unwind`
+- `mxlang::Directive`
+- `mxlang::Registry.freeze` -> `mxlang::FrozenRegistry.op_table` + `native_table` + `op_fingerprint` + `native_fingerprint`
+- **No** `mxlang::check`, `mxlang::CheckFn`, `mxlang::Registry.checks`, `mxlang::mxlang`, `mxlang::Signal`, `mxlang::StepResult`, `mxlang::before/after`, `mxlang::mxcore`, `mxlang::mxcore`, `mxlang::db/std/kernel`.
+
+### Not settled
+
+`mxlang/docs/DESIGN.md` says **field review under ownership; not verified redundancies**. Reconsiderables:
+
+- `mxlang::OpSpec.pos`
+- `mxlang::OpSpec.activation_slots`
+- `mxlang::OpSpec.caps`
+- `mxlang::OpSpec.effects`
+- `mxlang::OpSpec.root`
+- `mxlang::OpSpec.opaque_children`
+- `mxlang::OpSpec.opens`
+- `mxlang::OpSpec.needs`
+- no-op vs absent operation
+- six dispatch methods vs one `call(phase,...)`
+- `mxlang::OpSpec` vs `mxlang::OpEntry`
+- `mxlang::Unit.kind` vs `mxlang::Unit.binding[root]`
+- `mxlang::Capability` security enforcement vs `caps_mask`; no kernel `CAP_*`
+- `mxlang::Symbol` + `mxlang::Callable`
+
+### Current seed is different
+
+Current `mxlang::OpSpec`: `tag,pos,attrs,grammar,op,check,stmt,expr,before,after`. Target `mxlang::OpSpec` not implemented. Current `mxlang::Program(workflow,rules)`, `mxlang::Doc`, `mxlang::Frame`, `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Machine.edit`, `CAP_*`, `check:Int`, `mxlang::Registry.checks`, `CATCH code=`, `CALL rule=`, `next node=`, `xrules`, `<workflow>` are current, not target.
+
+### Recommended v1
+
+Implement a **minimal `mxlang::OpSpec`** first:
+
+```text
+tag, attrs, grammar, validate, eval, exec, enter, resume, unwind
+```
+
+plus noop `mxlang::Directive` defaults. Only add `pos`, `activation_slots`, `caps`, `effects`, `root`, `opaque_children`, `opens`, `needs`, `mxlang::OpEntry` after proof. **No `mxlang::mxcore`. No `mxlang::xrule`. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.**
+
+### Next action not yet done
+
+Rewrite **`mxlang::OpSpec`**; adapt `mxlang::Registry.freeze`; then `mxlang::Program` / `mxlang::Machine`; `<EQ>` before `<IF>`. No `mxcore`. **This entry is logged before proceeding.**
