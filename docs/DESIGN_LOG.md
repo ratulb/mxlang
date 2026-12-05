@@ -1177,3 +1177,23 @@ still generic on the loop side.
 
 **Proof.** `pixi run test` **485 passed, 0 failed + import guard green** (476
 prior + 9 `GET`/`EXISTS`/`COUNT` checks).
+
+---
+
+## 2026-12-05 — target expression batch in `target_exprs.mojo`
+
+**Changed.** `mxlang` only.
+
+- New `mxlang/target_exprs.mojo` owns the target expression handlers (moved
+  `NUM`/`TEXT`/`EQ`/`GET`/`EXISTS`/`COUNT` there) and adds
+  `NE`, `LT`/`LE`/`GT`/`GE`, `ADD`/`SUB`/`MUL` (int/float promotion),
+  `DIV`/`MOD` (integer, checked), `AND`/`OR`/`NOT`, `CONCAT`.
+- Arithmetic reuses `numbers` checked helpers; comparisons use
+  `compare_numbers_ordered`; `EQ`/`NE` share one numeric/bool/text equality.
+- `ActivationMachine` registers the batch; `tag_ctx`/kernel unchanged.
+
+**Honest status.** No `LEN`/`SUBSTR`/string ops beyond `CONCAT`, no
+`TO_FLOAT`/rounding, no `GET_DOCUMENT`. Loops and call remain.
+
+**Proof.** `pixi run test` **501 passed, 0 failed + import guard green** (485
+prior + 16 arith/compare/logic/concat checks).

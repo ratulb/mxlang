@@ -65,6 +65,28 @@ from .op_spec import OpSpec
 from .paths import get_path, path_attr, set_path
 from .registry import FrozenRegistry, Registry
 from .tag_ctx import EvalChildFn, TagCtx
+from .target_exprs import (
+    target_add_eval,
+    target_and_eval,
+    target_concat_eval,
+    target_count_eval,
+    target_div_eval,
+    target_eq_eval,
+    target_exists_eval,
+    target_ge_eval,
+    target_get_eval,
+    target_gt_eval,
+    target_le_eval,
+    target_lt_eval,
+    target_mod_eval,
+    target_mul_eval,
+    target_ne_eval,
+    target_not_eval,
+    target_num_eval,
+    target_or_eval,
+    target_sub_eval,
+    target_text_eval,
+)
 from .unit import Unit
 
 
@@ -79,83 +101,6 @@ def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
 
 
 # ---- standard target ops for this slice ------------------------------------
-
-def _literal_value(node: XMLform) raises -> Value:
-    var tag = x_tag(node)
-    if tag == "TEXT":
-        return Value.from_text(x_text(node))
-    if tag == "NUM":
-        var n = parse_number(x_text(node))
-        if n.kind == KIND_INT:
-            return Value.from_int(n.int_value)
-        return Value.from_float(n.float_value)
-    raise Error("mxlang::target unsupported literal <" + tag + ">")
-
-
-def target_num_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    _ = ctx
-    return _literal_value(node)
-
-
-def target_text_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    _ = ctx
-    return Value.from_text(x_text(node))
-
-
-def _value_equal(a: Value, b: Value) raises -> Bool:
-    if (
-        a.kind == KIND_INT
-        or a.kind == KIND_FLOAT
-        or b.kind == KIND_INT
-        or b.kind == KIND_FLOAT
-    ):
-        return numbers_equal(number_from_value(a), number_from_value(b))
-    if a.kind == KIND_BOOL and b.kind == KIND_BOOL:
-        return a.flag == b.flag
-    return a.canonical() == b.canonical()
-
-
-def target_eq_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    var a = ctx.eval(x_child(node, 0))
-    var b = ctx.eval(x_child(node, 1))
-    return Value.from_bool(_value_equal(a, b))
-
-
-def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    var path = x_attr(node, "path", "")
-    var attr = path_attr(path)
-    var found = ctx.read(path)
-    if found:
-        if attr.byte_length() > 0:
-            if found.value().hasAttribute(attr):
-                return Value.from_text(found.value().getAttribute(attr, ""))
-            raise Error("path: undefined path '" + path + "'")
-        return Value.from_text(x_text(found.value()))
-    if node.hasAttribute("default"):
-        return Value.from_text(x_attr(node, "default", ""))
-    raise Error("path: undefined path '" + path + "'")
-
-
-def target_exists_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    var path = x_attr(node, "path", "")
-    var attr = path_attr(path)
-    var found = ctx.read(path)
-    if not found:
-        return Value.from_bool(False)
-    if attr.byte_length() > 0:
-        return Value.from_bool(found.value().hasAttribute(attr))
-    return Value.from_bool(True)
-
-
-def target_count_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    var path = x_attr(node, "path", "")
-    var found = ctx.read(path)
-    if not found:
-        if node.hasAttribute("default"):
-            return Value.from_int(parse_int(x_attr(node, "default", "")))
-        raise Error("path: undefined path '" + path + "'")
-    return Value.from_int(len(found.value()))
-
 
 def _child_by_tag(node: XMLform, tag: String) raises -> Optional[XMLform]:
     for i in range(x_count(node)):
@@ -250,6 +195,20 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("GET", "path default", "", eval=target_get_eval))
     reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))
     reg.register_op(OpSpec("COUNT", "path default", "", eval=target_count_eval))
+    reg.register_op(OpSpec("ADD", "", "E E", eval=target_add_eval))
+    reg.register_op(OpSpec("SUB", "", "E E", eval=target_sub_eval))
+    reg.register_op(OpSpec("MUL", "", "E E", eval=target_mul_eval))
+    reg.register_op(OpSpec("DIV", "", "E E", eval=target_div_eval))
+    reg.register_op(OpSpec("MOD", "", "E E", eval=target_mod_eval))
+    reg.register_op(OpSpec("GT", "", "E E", eval=target_gt_eval))
+    reg.register_op(OpSpec("LT", "", "E E", eval=target_lt_eval))
+    reg.register_op(OpSpec("GE", "", "E E", eval=target_ge_eval))
+    reg.register_op(OpSpec("LE", "", "E E", eval=target_le_eval))
+    reg.register_op(OpSpec("NE", "", "E E", eval=target_ne_eval))
+    reg.register_op(OpSpec("AND", "", "E E", eval=target_and_eval))
+    reg.register_op(OpSpec("OR", "", "E E", eval=target_or_eval))
+    reg.register_op(OpSpec("NOT", "", "E", eval=target_not_eval))
+    reg.register_op(OpSpec("CONCAT", "", "E*", eval=target_concat_eval))
     reg.register_op(
         OpSpec(
             "IF",

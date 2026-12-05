@@ -411,6 +411,55 @@ def main() raises:
     t.check("get missing message", m16.fault.message.find("undefined path") >= 0)
 
 
+    var m17 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"sum\"><ADD><NUM>2</NUM><NUM>3</NUM></ADD></SET>"
+            "<SET path=\"sub\"><SUB><NUM>9</NUM><NUM>4</NUM></SUB></SET>"
+            "<SET path=\"mul\"><MUL><NUM>6</NUM><NUM>7</NUM></MUL></SET>"
+            "<SET path=\"div\"><DIV><NUM>7</NUM><NUM>2</NUM></DIV></SET>"
+            "<SET path=\"mod\"><MOD><NUM>7</NUM><NUM>2</NUM></MOD></SET>"
+            "<SET path=\"flt\"><ADD><NUM>1.5</NUM><NUM>2</NUM></ADD></SET>"
+            "<SET path=\"lt\"><LT><NUM>1</NUM><NUM>2</NUM></LT></SET>"
+            "<SET path=\"ge\"><GE><NUM>2</NUM><NUM>2</NUM></GE></SET>"
+            "<SET path=\"ne\"><NE><NUM>1</NUM><NUM>2</NUM></NE></SET>"
+            "<SET path=\"and\"><AND><EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
+            "<EQ><NUM>2</NUM><NUM>2</NUM></EQ></AND></SET>"
+            "<SET path=\"or\"><OR><EQ><NUM>1</NUM><NUM>0</NUM></EQ>"
+            "<EQ><NUM>2</NUM><NUM>2</NUM></EQ></OR></SET>"
+            "<SET path=\"not\"><NOT><EQ><NUM>1</NUM><NUM>2</NUM></EQ></NOT></SET>"
+            "<SET path=\"cat\"><CONCAT><TEXT>a</TEXT><NUM>1</NUM><TEXT>b</TEXT></CONCAT></SET>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m17.run()
+    t.check("arith runs", m17.status == STATUS_DONE)
+    t.check("add", path_text(m17.data(), "sum") == "5")
+    t.check("sub", path_text(m17.data(), "sub") == "5")
+    t.check("mul", path_text(m17.data(), "mul") == "42")
+    t.check("div int", path_text(m17.data(), "div") == "3")
+    t.check("mod int", path_text(m17.data(), "mod") == "1")
+    t.check("float add", path_text(m17.data(), "flt") == "3.5")
+    t.check("lt", path_text(m17.data(), "lt") == "true")
+    t.check("ge", path_text(m17.data(), "ge") == "true")
+    t.check("ne", path_text(m17.data(), "ne") == "true")
+    t.check("and", path_text(m17.data(), "and") == "true")
+    t.check("or", path_text(m17.data(), "or") == "true")
+    t.check("not", path_text(m17.data(), "not") == "true")
+    t.check("concat", path_text(m17.data(), "cat") == "a1b")
+
+    var m18 = ActivationMachine(
+        XMLform.parse("<SET path=\"x\"><DIV><NUM>1</NUM><NUM>0</NUM></DIV></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m18.run()
+    t.check("div by zero faults", m18.status == STATUS_FAULTED)
+    t.check("div by zero message", m18.fault.message.find("division by zero") >= 0)
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
