@@ -9,7 +9,9 @@ version = "0.1.0"
 [tasks]
 test-core = "mojo run -I . tests/test_core.mojo"
 test-graph = "mojo run -I . tests/test_graph.mojo"
-test = { depends-on = ["test-core", "test-graph"] }
+test-conformance = "mojo run -I . tests/test_conformance.mojo"
+check-no-forbidden-imports = "python3 tools/check_imports.py"
+test = { depends-on = ["test-core", "test-graph", "test-conformance", "check-no-forbidden-imports"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
 

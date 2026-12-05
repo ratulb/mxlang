@@ -663,3 +663,15 @@ User said no doc after doc. Appended only; no `mxlang` code.
 ### First concrete action now
 
 When leaving plan mode: `cd ~/mxlang && pixi run test`, then implement **Track A conformance runner + import guard**, followed by **Track B `<EQ>` before `<IF>`.** Capture results here in `mxlang/docs/DESIGN_LOG.md`. No `mxcore`.
+
+### Result — `mxlang`-only Track A first slice
+
+- Appended plan captured + pushed before code: `mxlang main 059b592`.
+- Added `tests/test_conformance.mojo`, standalone `mxlang` conformance baseline on current seed. No `mxcore`. No `xrule` target requirement in this slice. No `<workflow>` target requirement in this slice; current baseline uses current `<workflow>`.
+- Cases: `<EQ>`, `<IF>`, `RETURN`, `BREAK`, `CONTINUE`, `FINALLY`, `CATCH`, `FAIL`, `CALL`, `SEND` effect parking, effect `seq`, fuel suspension, `budget`, unknown tag rejection. Current `CATCH code=` baseline. Current `CALL rule=` baseline. Current `SEND` baseline, not target slim `mxlang::Effect`.
+- Added `tools/check_imports.py`; `pixi run check-no-forbidden-imports`. Rejects `mxcore`, `mxactors`, `mxdb`, `mxdb-pg`, `mxdb-mongo`, `mxpersist`, `mx-http`, `mx_http`, `mxwork`, `mxlang.db`, `mxlang.std`, `mxlang.kernel`, `mxlang::mxcore`, `mxlang::db`, `mxlang::std`, `mxlang::kernel`. Scans `.mojo` + `pixi.toml`, excludes `.git/.pixi/dist`. No `mxlang::mxcore`.
+- `pixi run test-conformance`: **24 passed, 0 failed**.
+- `pixi run check-no-forbidden-imports`: **green**.
+- `pixi run test`: **288 + 28 + 24 passed, 0 failed** + import guard **green** = **340 passed, 0 failed**.
+- `test` now depends on `test-core`, `test-graph`, `test-conformance`, `check-no-forbidden-imports`.
+- **Next:** Track B `<EQ>` before `<IF>` spike; then rewrite one tag/concept per commit. No `mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement. No `mxlang::mxcore`. No `mxlang::db/std/kernel`. No `mxwork`. No `mxdb-mongo`.
