@@ -1237,3 +1237,26 @@ prior + 6 `WHILE` checks).
 
 **Proof.** `pixi run test` **515 passed, 0 failed + import guard green** (507
 prior + 8 break/continue checks).
+
+---
+
+## 2026-12-05 — target `<FOR>`/`<FOREACH>` + subtree write
+
+**Changed.** `mxlang` only.
+
+- `target_write_path` now writes a value tree: empty/attribute-only trees set
+  text (unchanged `SET`), otherwise it replaces the path contents with the
+  tree's children/attributes (needed to bind an element variable).
+- `FOR var=` reads `FROM`/`TO` clause exprs into `act.s0`/`act.s1`, writes the
+  var, pushes `BODY`; `resume` increments and pushes the next body or `DONE`.
+- `FOREACH var= path=` snapshots the count into `s1` and re-reads the path each
+  step (v1), binding the element subtree to `var`; `resume` advances.
+- Both use one `_loop_unwind` (`BREAK -> DONE`, `CONTINUE -> STAY`, else PASS).
+- `tests/test_activation_loop.mojo` now 94 checks.
+
+**Honest status.** `FOREACH` re-reads the live path per step rather than a
+cloned snapshot (body mutation can change iteration). No `FROM`/`TO`/`SEP`
+expression beyond the simple clauses, no key/value foreach, no loop labels.
+
+**Proof.** `pixi run test` **525 passed, 0 failed + import guard green** (515
+prior + 10 `FOR`/`FOREACH` checks).

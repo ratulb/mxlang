@@ -62,7 +62,7 @@ from .numbers import (
     parse_number,
 )
 from .op_spec import OpSpec
-from .paths import get_path, path_attr, set_path
+from .paths import get_path, path_attr, replace_path_contents, set_path
 from .registry import FrozenRegistry, Registry
 from .tag_ctx import EvalChildFn, TagCtx
 from .target_exprs import (
@@ -98,7 +98,10 @@ def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
 
 
 def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
-    set_path(ctx.data, path, x_text(tree))
+    if x_count(tree) == 0 and len(tree.attributeNames()) == 0:
+        set_path(ctx.data, path, x_text(tree))
+    else:
+        replace_path_contents(ctx.data, path, tree)
 
 
 # ---- standard target ops for this slice ------------------------------------
@@ -195,6 +198,109 @@ def target_continue_exec(
     _ = act
     _ = node
     return Directive(DIRECTIVE_RAISE, UNWIND_CONTINUE)
+
+
+def _loop_unwind(kind: Int) -> Directive:
+    if kind == UNWIND_BREAK:
+        return Directive(DIRECTIVE_DONE)
+    if kind == UNWIND_CONTINUE:
+        return Directive(DIRECTIVE_STAY)
+    return Directive(DIRECTIVE_PASS)
+
+
+def _for_write_var(mut ctx: TagCtx, node: XMLform, value: Int) raises:
+    var box = XMLform("v")
+    _ = box.setText(String(value))
+    ctx.write(x_attr(node, "var", ""), box)
+
+
+def target_for_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    var frm = _child_by_tag(node, "FROM")
+    var to = _child_by_tag(node, "TO")
+    if not frm or not to:
+        raise Error("mxlang::FOR needs FROM and TO")
+    var lo = ctx.eval_int(x_child(frm.value(), 0))
+    var hi = ctx.eval_int(x_child(to.value(), 0))
+    if lo > hi:
+        return Directive(DIRECTIVE_DONE)
+    act.s0 = lo
+    act.s1 = hi
+    _for_write_var(ctx, node, lo)
+    return Directive(DIRECTIVE_STAY)
+
+
+def target_for_enter(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    var body = _child_by_tag(node, "BODY")
+    if not body:
+        return Directive(DIRECTIVE_DONE)
+    return Directive(DIRECTIVE_PUSH, body.value().nodeId())
+
+
+def target_for_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    act.s0 += 1
+    if act.s0 > act.s1:
+        return Directive(DIRECTIVE_DONE)
+    _for_write_var(ctx, node, act.s0)
+    return target_for_enter(ctx, act, node)
+
+
+def target_for_unwind(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return _loop_unwind(kind)
+
+
+def _foreach_write_var(
+    mut ctx: TagCtx, node: XMLform, index: Int
+) raises -> Bool:
+    var path = x_attr(node, "path", "")
+    var source = ctx.read(path)
+    if not source:
+        raise Error("path: undefined path '" + path + "'")
+    if index < 0 or index >= len(source.value()):
+        return False
+    ctx.write(x_attr(node, "var", ""), source.value().child(index))
+    return True
+
+
+def target_foreach_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    var path = x_attr(node, "path", "")
+    var source = ctx.read(path)
+    if not source:
+        raise Error("path: undefined path '" + path + "'")
+    var count = len(source.value())
+    if count == 0:
+        return Directive(DIRECTIVE_DONE)
+    act.s0 = 0
+    act.s1 = count - 1
+    _ = _foreach_write_var(ctx, node, 0)
+    return Directive(DIRECTIVE_STAY)
+
+
+def target_foreach_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    act.s0 += 1
+    if act.s0 > act.s1:
+        return Directive(DIRECTIVE_DONE)
+    if not _foreach_write_var(ctx, node, act.s0):
+        return Directive(DIRECTIVE_DONE)
+    var body = _child_by_tag(node, "BODY")
+    if not body:
+        return Directive(DIRECTIVE_DONE)
+    return Directive(DIRECTIVE_PUSH, body.value().nodeId())
 
 
 def target_seq_exec(
@@ -316,6 +422,28 @@ def target_registry() raises -> FrozenRegistry:
     )
     reg.register_op(OpSpec("BREAK", "", "", exec=target_break_exec))
     reg.register_op(OpSpec("CONTINUE", "", "", exec=target_continue_exec))
+    reg.register_op(
+        OpSpec(
+            "FOR",
+            "var",
+            "FROM TO BODY",
+            exec=target_for_exec,
+            enter=target_for_enter,
+            resume=target_for_resume,
+            unwind=target_for_unwind,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "FOREACH",
+            "var path",
+            "BODY",
+            exec=target_foreach_exec,
+            enter=target_for_enter,
+            resume=target_foreach_resume,
+            unwind=target_for_unwind,
+        )
+    )
     reg.register_op(
         OpSpec(
             "BODY",

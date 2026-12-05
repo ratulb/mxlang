@@ -552,6 +552,84 @@ def main() raises:
     t.check("bare break code", m24.fault_code() == "unwind")
 
 
+    var m25 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"sum\"><NUM>0</NUM></SET>"
+            "<FOR var=\"i\"><FROM><NUM>1</NUM></FROM><TO><NUM>3</NUM></TO><BODY>"
+            "<SET path=\"sum\"><ADD><GET path=\"sum\"/><GET path=\"i\"/></ADD></SET>"
+            "</BODY></FOR>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m25.run()
+    t.check("for runs", m25.status == STATUS_DONE)
+    t.check("for sums range", path_text(m25.data(), "sum") == "6")
+
+    var m26 = ActivationMachine(
+        XMLform.parse(
+            "<FOR var=\"i\"><FROM><NUM>3</NUM></FROM><TO><NUM>1</NUM></TO>"
+            "<BODY><SET path=\"ran\"><TEXT>yes</TEXT></SET></BODY></FOR>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m26.run()
+    t.check("for empty range DONE", m26.status == STATUS_DONE)
+    t.check("for empty range skips body", path_text(m26.data(), "ran") == "")
+
+    var m27 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SET path=\"n\"><NUM>0</NUM></SET>"
+            "<FOR var=\"i\"><FROM><NUM>1</NUM></FROM><TO><NUM>5</NUM></TO><BODY>"
+            "<IF><EQ><GET path=\"i\"/><NUM>3</NUM></EQ><THEN><BREAK/></THEN></IF>"
+            "<SET path=\"n\"><GET path=\"i\"/></SET>"
+            "</BODY></FOR></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m27.run()
+    t.check("for break DONE", m27.status == STATUS_DONE)
+    t.check("for break stops", path_text(m27.data(), "n") == "2")
+
+    var m28 = ActivationMachine(
+        XMLform.parse(
+            "<FOREACH path=\"items\" var=\"it\"><BODY>"
+            "<SET path=\"log\"><CONCAT><GET path=\"log\"/><GET path=\"it/name\"/></CONCAT></SET>"
+            "</BODY></FOREACH>"
+        ),
+        XMLform.parse(
+            "<data><items><item><name>a</name></item><item><name>b</name></item>"
+            "</items><log></log></data>"
+        ),
+        target_registry(),
+    )
+    m28.run()
+    t.check("foreach runs", m28.status == STATUS_DONE)
+    t.check("foreach binds element", path_text(m28.data(), "log") == "ab")
+
+    var m29 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SET path=\"log\"><TEXT></TEXT></SET>"
+            "<FOREACH path=\"items\" var=\"it\"><BODY>"
+            "<IF><EQ><GET path=\"it/name\"/><NUM>2</NUM></EQ><THEN><CONTINUE/></THEN></IF>"
+            "<SET path=\"log\"><CONCAT><GET path=\"log\"/><GET path=\"it/name\"/></CONCAT></SET>"
+            "</BODY></FOREACH></SEQ>"
+        ),
+        XMLform.parse(
+            "<data><items><item><name>1</name></item><item><name>2</name></item>"
+            "<item><name>3</name></item></items><log></log></data>"
+        ),
+        target_registry(),
+    )
+    m29.run()
+    t.check("foreach continue DONE", m29.status == STATUS_DONE)
+    t.check("foreach continue skips", path_text(m29.data(), "log") == "13")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
