@@ -6,7 +6,10 @@ from .grammar import make_entry, make_nodes, validate_all
 from .binding import Binding, make_binding, make_rule_defs
 from .callable import Callable
 from .link_check import link_check
-from .registry import Registry
+from .op_spec import OpSpec
+from .invokables import InvokableTable
+from .op_spec import OpSpec
+from .registry import FrozenRegistry, Registry
 from .unit import Unit
 from mxtree import XMLform
 
@@ -31,6 +34,7 @@ struct Program(Movable):
     var rule_defs: Dict[String, XMLform]
     var binding: Binding
     var registry: ArcPointer[Registry]
+    var frozen: FrozenRegistry
     var symbols: List[Callable]
 
     def __init__(
@@ -55,8 +59,7 @@ struct Program(Movable):
         self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
         self.symbols = List[Callable]()
-        link_check(self.symbols)
-        self.symbols = List[Callable]()
+        self.frozen = self.registry[].freeze()
         link_check(self.symbols)
 
     def __init__(
@@ -81,7 +84,21 @@ struct Program(Movable):
         self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
         self.symbols = List[Callable]()
+        self.frozen = self.registry[].freeze()
         link_check(self.symbols)
+
+
+    def op_table(self) -> List[OpSpec]:
+        return self.frozen.op_table.copy()
+
+    def native_table(self) -> InvokableTable:
+        return self.frozen.native_table.copy()
+
+    def op_fingerprint(self) -> String:
+        return self.frozen.op_fingerprint.copy()
+
+    def native_fingerprint(self) -> String:
+        return self.frozen.native_fingerprint.copy()
 
     def add_symbol(mut self, symbol: Callable) raises:
         var candidate = self.symbols.copy()
