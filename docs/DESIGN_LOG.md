@@ -405,3 +405,90 @@ Not implemented. Host receives request; `mxlang` no I/O; no hidden side effects.
 ### Where placed
 
 `DESIGN.md` **Appendix A** lay explanation + **Appendix B** request mapping. `DESIGN_LOG` appended. No `/tmp` canonical. 
+
+---
+
+## 2026-12-05 — Plan captured: `<IF>` + `<EQ>` under tag-owned contract
+
+**Source:** user + assistant.  
+**Status:** appended plan; **not implemented**; current `<IF>` + `<EQ>` already shipped seed.  
+**Placement:** append-only `mxlang/docs/DESIGN_LOG.md`. No new doc. No `mxlang` code changed.  
+**Choice:** expression handler = **`<EQ>`.**  
+**User `Go`:** proceed to append/capture; not silently rewrite code.  
+
+### Current seed already has `<IF>` + `<EQ>`
+
+`mxlang/mxlang/builtins.mojo`:
+
+```text
+IF register_stmt("IF","id","E THEN ELSE?",do_if,checks.none)
+EQ register_expr("EQ","","E E",equal[E_EQ],checks.none)
+```
+
+`mxlang/mxlang/ops_stmt.mojo` `do_if`: `ctx.eval_bool(child0)`; `<THEN>`; optional `<ELSE>`; `SIG_NEXT` or `SIG_ENTER(block)`.  
+`mxlang/mxlang/ops_expr.mojo` `equal[E_EQ]`: `ctx.eval(child0)`,`ctx.eval(child1)`,`value_equal`,`Value.from_bool`.  
+Current `<IF>` not proven target; current `<EQ>` not proven target. 
+
+### What should already exist?
+
+Current: `mxtree`,`XMLform`,`Value`,`Registry`,`OpSpec`,`Machine`,`MachineCtx`,`Signal`,`StepResult`,`Frame`,`FR_BLOCK`,`SIG_ENTER`,`SIG_NEXT`,`SIG_*`,`CTL_*`,`frame_rule`,`control_kind`,`Machine.control`,`_push_block`,`_exhaust_frame`,`checks.none`,`grammar`,`POS_*`,`THEN`,`ELSE`,`LITERAL`,`eval_bool`,`fail`,`fail_static`,`x_child`,`x_tag`,`child_by_tag`,`need_clause`,`numbers_equal`,`number_from_value`,`Value.from_bool`,`canonical`,`charge`,`Fault`,`Machine.edit`,`DOC_*`,`DOC_RULES`,`rule_defs`,`graph_mode`,`Doc`,`Program`,`before`,`after`,`check`. 
+
+Target first: `Unit`,`Program`,`Symbol`,`Callable`,`Registry.freeze`,`op_table`,`native_table`,`op_fingerprint`,`native_fingerprint`,`Unit.binding`,`Program.symbols`,`Directive`,`Activation`,`UnwindStack`,`validate`,`exec`,`eval`,`enter`,`resume`,`unwind`,noop `DONE`,`PASS`,`PUSH`,`link_check`,no `check:Int`,no `Registry.checks`,no `before/after`,no `Signal`,no `Frame`,no `StepResult`,no `Machine._push_*`,`_advance_*`,`_finish_*`,`_unwind`,`_return_at`,`_handle_fault`,`control_kind`,`frame_rule`,`FR_*`,`SIG_*`,`CTL_*`,no `Machine.edit`,no hidden I/O,no `CAP_*`,no `mxactors`/`mxdb` in `mxlang`. 
+
+### `<IF>` handler plan
+
+Semantics: one condition `E`; `<THEN>` required `S*`; optional `<ELSE>` `S*`; `id` currently allowed; `<EQ>` bool + `as_bool`; no else false `DONE`; no caps/effects; no `Machine` knows `IF`; non-local exits propagate. 
+
+Current mapping `SIG_NEXT→DONE`, `SIG_ENTER→PUSH`, `FR_BLOCK→...` replaced `PUSH`+`resume`. 
+
+Target `OpSpec`: `validate=if_validate`, `exec=if_exec`, `enter=noop_DONE`, `resume=if_resume`, `unwind=noop_PASS`, no `eval`, `activation_slots=1` reconsiderable, `opens=true` reconsiderable. 
+
+Clean target `exec` pushes cond; `s0=IF_COND→IF_BRANCH`; `resume` on cond `as_bool` pushes `THEN`/`ELSE`/`DONE`; `resume` on branch `DONE`. Alternative current-style synchronous cond + `PUSH(branch)`. No `Machine` `FR_BLOCK`. 
+
+`if_validate`: no bad attrs; `id`; exactly one `POS_EXPR`; exactly one `THEN`; optional `ELSE`; `POS_CLAUSE`; `S*`; no extra; recurse; `link_check`. No `checks.none`,`check:Int`,`LITERAL`,`workflow`,`xrules`,`DOC_RULES`,`is_node_tag`. 
+
+`unwind` `PASS`; no catch. `RETURN`,`BREAK`,`CONTINUE`,`FINALLY`. no effects/caps. 
+
+### `<EQ>` handler plan
+
+Semantics: `POS_EXPR`; no attrs; exactly two `E`; pure; `Value.from_bool(value_equal(a,b))`; no `NE`; no effects/caps. 
+
+Current `value_equal`: any `KIND_INT`/`KIND_FLOAT` → `numbers_equal(number_from_value(a),number_from_value(b))`; both `KIND_BOOL` → `flag`; else `canonical==canonical`. `eq_validate`. `eval` dense op. 
+
+Target `OpSpec`: `validate`,`eval=eq_eval`, no `exec`, noop `enter/resume`,`unwind=PASS`, `activation_slots=0`, `opaque_children=false`, `opens=false`, no effects/caps. `eq_validate` two exprs; no attr; recurse. No `checks.none`. 
+
+Fuel: `MachineCtx.eval` charges; `<IF>` statement charges; push; re-baseline. `<EQ>` no effects. Child faults + type + budget. `unwind` `PASS`. 
+
+### What would have to change in current `mxlang`?
+
+Literal adding current `<IF>`+`<EQ>`: already present; add tests. Target migration: 
+
+`OpSpec` add `validate`, `exec`,`eval`,`enter`,`resume`,`unwind`; remove `check`,`Registry.checks`,`before`,`after`; `stmt`→`exec`,`expr`→`eval`; noops; `IF` `checks.none`→`if_validate`; `EQ`→`eq_validate`. 
+`Signal`→`Directive`,`StepResult`→Directive,`Frame`→`Activation`,`FR_*`,`SIG_*`,`CTL_*`. 
+`Machine.control`→apply; `_push_block`,`_exhaust_frame`,`_push_*`,`_advance_*`,`_finish_*`,`_unwind`,`_return_at`,`_handle_fault`,`control_kind`,`frame_rule`. 
+`SIG_NEXT`→`DONE`,`SIG_ENTER`→`PUSH`. 
+`grammar.mojo`/`checks.mojo` special cases→per-tag `validate`+`link_check`; `LITERAL`,`WHILE`,`FOR`,`FOREACH`,`workflow`,`xrules`,`DOC_RULES`,`is_node_tag`. 
+`EQ` string op→dense `op_table`; `MachineCtx.eval`. 
+`Doc`→`Unit`; `Program`; `Unit.binding`,`Program.symbols`,`Registry.freeze`,`op_table`,`native_table`,`op_fingerprint`,`native_fingerprint`,`default_entry`; remove `DOC_PROGRAM`,`DOC_RULES`,`DOC_RULES`,`rule_defs`,`rules`,`graph_mode`,`main=`. 
+Slim `Effect`,`EffectResult`,`EffectPart`,`resume`,`UnwindStack`,`op==bind`,`Machine.edit`. No `CAP_*`. 
+
+### What would it entail?
+
+Phase0 baseline current `IF`,`EQ`,`FINALLY`,`RETURN`,`BREAK`,`CALL`,fuel. Phase1 current tests. Phase2 `OpSpec`. Phase3 `<EQ>`. Phase4 `<IF>`. Phase5 `Machine`. Phase6 validation. Phase7 `Unit`/`Program`. Phase8 effects/snapshot. Phase9 conformance + M1.5. 
+
+**Order:** `<EQ>` before `<IF>`. Noop vs absent measured. No `ValidateFn`,`OpEntry` collapse,`kind_flags`,`NativeEntry`,`effects_mask`,`DONE=0`. 
+
+### Tests
+
+`<IF>`: no else true/false, empty, nested, `EQ`, cond fault, inside `THEN`/`ELSE` fault, `RETURN`/`BREAK`/`CONTINUE`, `FINALLY`, `id`, no else, missing `THEN`, extra child, dup `THEN`/`ELSE`, invalid cond/clause, no `Machine` `IF`, fuel, snapshot. 
+`<EQ>`: two exprs, no attr, exactly two, static child, numeric int/float, bool, canonical, order, child fault, fuel, inside `IF`, no `NE`, no effects/caps, `unwind`. Differential current/target. 
+
+### What it proves
+
+`<IF>` tag-owned validation + push + resume + noop unwind; `<EQ>` pure own-validation noop lifecycle; kernel five. 
+
+### Restart
+
+If `exec`,`eval`,`validate`,`enter`,`resume`,`unwind`,`Directive`,`Activation`,`UnwindStack`,`PASS`,`PUSH`,`op`,`Unit.kind`,`Unit.binding`,`Program.symbols`,`op_table`,`native_table`,`op_fingerprint`,`native_fingerprint`,`link_check`,`THEN`,`ELSE`,`id`,`CALL rule=`,`EQ` `value_equal`,`numbers_equal`,`as_bool`,`activation_slots`,`opens`,`pos`,`opaque_children`,`effects`,`caps`,`needs`,`noop`,`MachineCtx`,`Fault`,`fuel`, etc removed, append why + what breaks + restore + re-prove. 
+
+**No code changed in this entry.**
