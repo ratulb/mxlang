@@ -933,7 +933,7 @@ The engine step still uses `mxlang::Frame`, `mxlang::Control`, `mxlang::MachineC
 
 ## 2026-12-05 — `mxlang::TagCtx`; context-aware target `OpSpec`
 
-**Changed.** Working-tree slice (commit pending); no `mxcore`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `<workflow>` target requirement.
+**Changed.** `mxlang main 89bd779`; no `mxcore`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `<workflow>` target requirement.
 
 ### Done
 
@@ -948,4 +948,4 @@ The engine step still uses `mxlang::Frame`, `mxlang::Control`, `mxlang::MachineC
 
 ### Proof
 
-`pixi run test` **402 passed, 0 failed + import guard green** (working tree).
+`pixi run test` **402 passed, 0 failed + import guard green** (verified at `89bd779`).
