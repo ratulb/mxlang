@@ -149,6 +149,18 @@ from .link_unit import link_unit
 from .link_check import link_check
 from .capability import Capability, CapabilitySet
 from .activation import Activation
+from .activation_loop import (
+    ActivationMachine,
+    target_halt_exec,
+    target_num_eval,
+    target_read_path,
+    target_registry,
+    target_seq_exec,
+    target_seq_resume,
+    target_set_exec,
+    target_text_eval,
+    target_write_path,
+)
 from .directive import (
     DIRECTIVE_DONE,
     DIRECTIVE_PUSH,

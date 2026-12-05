@@ -1,0 +1,337 @@
+# `mxlang::ActivationMachine`: v1 target activation loop (scaffolding).
+#
+# This is the first slice of the VISION §2.1 target kernel, placed beside the
+# legacy `mxlang::Machine`. It runs a `Unit` through the tag direction:
+#
+#   exec(ctx, act, node)     -> Directive   statement entry (leaf or STAY)
+#   enter(ctx, act, node)    -> Directive   activation start (after STAY)
+#   resume(ctx, act, node)   -> Directive   child/effect continuation
+#   unwind(ctx, act, node, kind) -> Directive  non-local exit (PASS falls through)
+#
+# v1 rule (documented, not yet final):
+#   * every reached node starts with `exec`;
+#   * `exec -> STAY` means "open an activation"; the kernel pushes it, then calls
+#     `enter` to start it (spike D's `enter` model);
+#   * `exec -> DONE/HALT/RAISE` is an inline leaf: no activation is pushed;
+#   * `PUSH(child)` runs the child via `exec`; a leaf that completes inline is not
+#     kept on the stack (VISION §2.1.3 leaf rule);
+#   * `STAY` from `enter`/`resume` asks the kernel to resume that activation;
+#   * `unwind` is the only non-local exit; `PASS` pops and keeps unwinding.
+#
+# Not wired yet: slim `Effect`/YIELD parking, scopes, `Program.units`, general
+# expression eval through `TagCtx`. This slice proves SEQ/SET/HALT and unwind.
+
+from mxtree import XMLform
+
+from .activation import Activation
+from .bind import bind
+from .common import (
+    KIND_INT,
+    STATUS_DONE,
+    STATUS_FAULTED,
+    STATUS_RUNNING,
+    STATUS_SUSPENDED,
+    x_attr,
+    x_child,
+    x_count,
+    x_tag,
+    x_text,
+)
+from .directive import (
+    DIRECTIVE_DONE,
+    DIRECTIVE_HALT,
+    DIRECTIVE_PASS,
+    DIRECTIVE_PUSH,
+    DIRECTIVE_RAISE,
+    DIRECTIVE_STAY,
+    DIRECTIVE_YIELD,
+    Directive,
+)
+from .fault import Fault
+from .link_unit import link_unit
+from .numbers import Value, parse_number
+from .op_spec import OpSpec
+from .paths import get_path, set_path
+from .registry import FrozenRegistry, Registry
+from .tag_ctx import TagCtx
+from .unit import Unit
+
+
+# ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
+
+def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
+    return get_path(ctx.data, path)
+
+
+def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
+    set_path(ctx.data, path, x_text(tree))
+
+
+# ---- standard target ops for this slice ------------------------------------
+
+def _literal_value(node: XMLform) raises -> Value:
+    var tag = x_tag(node)
+    if tag == "TEXT":
+        return Value.from_text(x_text(node))
+    if tag == "NUM":
+        var n = parse_number(x_text(node))
+        if n.kind == KIND_INT:
+            return Value.from_int(n.int_value)
+        return Value.from_float(n.float_value)
+    raise Error("mxlang::target unsupported literal <" + tag + ">")
+
+
+def target_num_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    _ = ctx
+    return _literal_value(node)
+
+
+def target_text_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    _ = ctx
+    return Value.from_text(x_text(node))
+
+
+def target_seq_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_STAY)
+
+
+def target_seq_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    if act.cursor < x_count(node):
+        var child = x_child(node, act.cursor)
+        act.cursor += 1
+        return Directive(DIRECTIVE_PUSH, child.nodeId())
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_set_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var path = x_attr(node, "to", "")
+    if path.byte_length() == 0:
+        raise Error("mxlang::SET missing 'to'")
+    var value = _literal_value(x_child(node, 0))
+    var box = XMLform("v")
+    _ = box.setText(value.canonical())
+    ctx.write(path, box)
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_halt_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_HALT)
+
+
+def target_registry() raises -> FrozenRegistry:
+    var reg = Registry()
+    reg.register_op(
+        OpSpec(
+            "SEQ",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
+    reg.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
+    reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
+    reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
+    reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
+    return reg.freeze()
+
+
+# ---- kernel ----------------------------------------------------------------
+
+struct ActivationMachine(Movable):
+    var unit: Unit
+    var frozen: FrozenRegistry
+    var ctx: TagCtx
+    var stack: List[Activation]
+    var root: Int
+    var status: Int
+    var steps: Int
+    var max_steps: Int
+    var pending: Directive
+    var fault: Fault
+    var started: Bool
+
+    def __init__(
+        out self,
+        var tree: XMLform,
+        var data: XMLform,
+        frozen: FrozenRegistry,
+        max_steps: Int = 100000,
+    ) raises:
+        var unit = Unit(tree^)
+        _ = link_unit(unit, frozen)
+        var root = unit.tree.nodeId()
+        _ = bind(unit, root)
+        self.unit = unit^
+        self.frozen = frozen.copy()
+        self.ctx = TagCtx(
+            data^,
+            read_path=target_read_path,
+            write_path=target_write_path,
+            steps=0,
+            fuel=max_steps,
+        )
+        self.stack = List[Activation]()
+        self.root = root
+        self.status = STATUS_RUNNING
+        self.steps = 0
+        self.max_steps = max_steps
+        self.pending = Directive(DIRECTIVE_DONE)
+        self.fault = Fault()
+        self.started = False
+
+    def data(self) raises -> XMLform:
+        return self.ctx.data.copy()
+
+    def fault_code(self) -> String:
+        return self.fault.code.copy()
+
+    def _spec_at(self, node_id: Int) raises -> OpSpec:
+        var op = bind(self.unit, node_id)
+        if op < 0 or op >= len(self.frozen.op_table):
+            raise Error("mxlang::loop bad op id " + String(op))
+        return self.frozen.op_table[op].copy()
+
+    def _start(mut self, node_id: Int) raises -> Directive:
+        var act = Activation(bind(self.unit, node_id), node_id)
+        var node = self.unit.tree.nodeById(node_id)
+        var spec = self._spec_at(node_id)
+        var d = spec.exec(self.ctx, act, node)
+        if d.code == DIRECTIVE_STAY:
+            d = spec.enter(self.ctx, act, node)
+            if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
+                self.stack.append(act^)
+            return d^
+        if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_YIELD:
+            self.stack.append(act^)
+        return d^
+
+    def _resume_top(mut self) raises -> Directive:
+        var top = len(self.stack) - 1
+        var act = self.stack[top].copy()
+        var node = self.unit.tree.nodeById(act.node)
+        var spec = self._spec_at(act.node)
+        var d = spec.resume(self.ctx, act, node)
+        if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
+            self.stack[top] = act^
+        return d^
+
+    def _unwind_top(mut self, kind: Int) raises -> Directive:
+        var top = len(self.stack) - 1
+        var act = self.stack[top].copy()
+        var node = self.unit.tree.nodeById(act.node)
+        var spec = self._spec_at(act.node)
+        var d = spec.unwind(self.ctx, act, node, kind)
+        if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
+            self.stack[top] = act^
+        return d^
+
+    def _unwind(mut self, kind: Int) raises -> Directive:
+        while len(self.stack) > 0:
+            var d = self._unwind_top(kind)
+            if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
+                return d^
+            if d.code == DIRECTIVE_DONE:
+                _ = self.stack.pop()
+                if len(self.stack) == 0:
+                    self.status = STATUS_DONE
+                    return Directive(DIRECTIVE_DONE)
+                return self._resume_top()
+            _ = self.stack.pop()
+        self.fault.code = "unwind"
+        self.fault.message = "uncaught unwind kind " + String(kind)
+        self.fault.step = self.steps
+        self.status = STATUS_FAULTED
+        return Directive(DIRECTIVE_DONE)
+
+    def _fail(mut self, code: String, message: String):
+        self.fault.code = code.copy()
+        self.fault.message = message.copy()
+        self.fault.step = self.steps
+        self.status = STATUS_FAULTED
+
+    def _budget(mut self):
+        self.fault.code = "budget"
+        self.fault.message = "fuel exhausted"
+        self.fault.step = self.steps
+        self.status = STATUS_SUSPENDED
+
+    def run(mut self) raises:
+        if self.status != STATUS_RUNNING:
+            return
+        var d: Directive
+        if not self.started:
+            self.started = True
+            try:
+                d = self._start(self.root)
+            except e:
+                self._fail("fault", String(e))
+                return
+            if d.code == DIRECTIVE_DONE:
+                self.status = STATUS_DONE
+                return
+        else:
+            d = self.pending.copy()
+        try:
+            while True:
+                self.steps += 1
+                if self.steps > self.max_steps:
+                    self._budget()
+                    return
+                self.ctx.steps = self.steps
+                self.ctx.fuel = self.max_steps - self.steps
+                if d.code == DIRECTIVE_DONE:
+                    if len(self.stack) == 0:
+                        self.status = STATUS_DONE
+                        return
+                    _ = self.stack.pop()
+                    if len(self.stack) == 0:
+                        self.status = STATUS_DONE
+                        return
+                    d = self._resume_top()
+                elif d.code == DIRECTIVE_PUSH:
+                    var child = self._start(d.arg)
+                    if child.code == DIRECTIVE_DONE:
+                        if len(self.stack) == 0:
+                            self.status = STATUS_DONE
+                            return
+                        d = self._resume_top()
+                    else:
+                        d = child^
+                elif d.code == DIRECTIVE_STAY:
+                    d = self._resume_top()
+                elif d.code == DIRECTIVE_HALT:
+                    self.status = STATUS_DONE
+                    return
+                elif d.code == DIRECTIVE_RAISE:
+                    d = self._unwind(d.arg)
+                    if self.status != STATUS_RUNNING:
+                        return
+                elif d.code == DIRECTIVE_YIELD:
+                    self._fail("state", "YIELD is not wired in the v1 activation loop")
+                    return
+                elif d.code == DIRECTIVE_PASS:
+                    self._fail("state", "PASS outside unwind")
+                    return
+                else:
+                    self._fail("state", "bad directive code " + String(d.code))
+                    return
+        except e:
+            self._fail("fault", String(e))

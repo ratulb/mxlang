@@ -1020,3 +1020,47 @@ the standard built-in registry still registers legacy rows.
 ### Proof
 
 `pixi run test` **411 passed, 0 failed + import guard green** (verified at `c8598a8`).
+
+---
+
+## 2026-12-05 — `mxlang::ActivationMachine` v1 target loop (SEQ/SET/HALT)
+
+**Changed.** `mxlang` only; no `mxcore`. No `mxlang::mxcore`. No
+`mxlang::kernel`. Legacy `Machine`/`MachineCtx` untouched.
+
+### Done
+
+- Added `mxlang/activation_loop.mojo` with `mxlang::ActivationMachine`, the
+  first target activation loop beside the legacy engine. It owns a `Unit`,
+  `FrozenRegistry`, `TagCtx`, and a fixed-size `List[Activation]`; it charges
+  fuel and records `Fault`.
+- v1 directive rule (documented in the module header): every reached node
+  starts with `exec`; `exec -> STAY` opens an activation and the kernel calls
+  `enter` once to start it; `exec -> DONE/HALT/RAISE` is an inline leaf and is
+  not pushed; `PUSH(child)` runs the child via `exec`; `STAY` from
+  `enter`/`resume` resumes the top activation; `unwind` is the only non-local
+  exit and `PASS` pops.
+- Added standard target ops `target_registry()`: `SEQ` (`exec -> STAY`,
+  `enter`/`resume` push children by cursor), `SET` (literal `TEXT`/`NUM` to a
+  `to=` path through `TagCtx.write`), `HALT`, plus `NUM`/`TEXT` eval handlers.
+- Exported `ActivationMachine`, `target_registry`, and the target handlers.
+- Added `tests/test_activation_loop.mojo` (18 checks): root/nested `SEQ`,
+  inline leaf `SET`, `HALT`, root leaf, empty `SEQ`, handled vs uncaught
+  unwind, and budget suspension. Wired `pixi run test-activation-loop` into
+  `pixi run test`.
+- Kernel-provided `TagCtx` read/write callbacks are free functions that act
+  only on `ctx.data`; no hidden global state.
+
+### Honest status
+
+This is scaffolding, not the final kernel. `YIELD`/slim `Effect` parking,
+scopes, `Program.units`, and general expression evaluation through
+`TagCtx.eval` are not wired; `SET` accepts only literal `TEXT`/`NUM`.
+`ActivationMachine` is the transitional name; it becomes `Machine` only when
+the legacy engine is retired. `exec`-`STAY` as "open an activation" is a v1
+convention to revisit with `Program.units`.
+
+### Proof
+
+`pixi run test` **429 passed, 0 failed + import guard green** (411 prior +
+18 new checks).
