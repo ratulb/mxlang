@@ -1125,3 +1125,33 @@ swap. `TargetProgram` is not yet consumed by `ActivationMachine`.
 
 **Proof.** `pixi run test` **461 passed, 0 failed + import guard green** (441
 prior + 20 target-program checks).
+
+---
+
+## 2026-12-05 — target eval dispatch + `<EQ>` / `<IF>`
+
+**Changed.** `mxlang` only.
+
+- `TagCtx` now carries an optional `Unit` plus a dense `List[EvalChildFn]`
+  (built by `ActivationMachine` from `frozen.op_table`). `ctx.eval(node)` binds
+  `node -> op` and calls that op's `eval`; the explicit `eval_child` callback
+  remains the fallback when no table is installed. No `registry` import in
+  `tag_ctx` (avoids the `tag_ctx -> registry -> op_spec -> tag_ctx` cycle) and
+  no hidden global state.
+- `SET` now evaluates its expression through `ctx.eval` instead of the literal
+  helper.
+- Added target expr `<EQ>` (`eval`, legacy numeric/bool/text equality) and
+  target stmt `<IF>` (`exec` evaluates child 0, pushes the chosen `THEN`/`ELSE`,
+  `resume` returns `DONE`, unwind stays default `PASS`). `THEN`/`ELSE` are
+  registered as sequence containers.
+- `tests/test_activation_loop.mojo` now 45 checks: numeric/text/nested `EQ`
+  through the dispatcher, unknown-tag fault, true/false/absent-`ELSE` `IF`.
+
+**Honest status.** Expressions are `NUM`/`TEXT`/`EQ` only; no `GET`, paths as
+expressions, arithmetic, or `AND`/`OR`. Statements are `SEQ`/`SET`/`HALT`/`IF`;
+`IF` ignores `id=` and does not catch unwind (so it passes outward). Loops,
+`CALL`, `TRY`/`CATCH`, and general value scope are still absent. Handlers land
+one tag per commit from here.
+
+**Proof.** `pixi run test` **476 passed, 0 failed + import guard green** (461
+prior + 6 eval-dispatcher + 9 `IF` checks).

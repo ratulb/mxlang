@@ -294,6 +294,86 @@ def main() raises:
     t.check("effect run DONE", m9.status == STATUS_DONE)
     t.check("second effect resumed", path_text(m9.data(), "b") == "B")
 
+    var m10 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET to=\"e\"><EQ><NUM>2</NUM><NUM>2.0</NUM></EQ></SET>"
+            "<SET to=\"f\"><EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ></SET>"
+            "<SET to=\"g\"><EQ>"
+            "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
+            "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
+            "</EQ></SET>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m10.run()
+    t.check("eval dispatch runs", m10.status == STATUS_DONE)
+    t.check("eq numeric true", path_text(m10.data(), "e") == "true")
+    t.check("eq text false", path_text(m10.data(), "f") == "false")
+    t.check("eq nested bool true", path_text(m10.data(), "g") == "true")
+
+    var m11 = ActivationMachine(
+        XMLform.parse("<SET to=\"x\"><NOPE/></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m11.run()
+    t.check("unknown eval tag faults", m11.status == STATUS_FAULTED)
+    t.check("unknown eval tag code", m11.fault_code() == "fault")
+
+
+    var m12 = ActivationMachine(
+        XMLform.parse(
+            "<IF>"
+            "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
+            "<THEN><SET to=\"t\"><TEXT>yes</TEXT></SET></THEN>"
+            "<ELSE><SET to=\"e\"><TEXT>no</TEXT></SET></ELSE>"
+            "</IF>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m12.run()
+    t.check("if true runs THEN", m12.status == STATUS_DONE)
+    t.check("if true wrote t", path_text(m12.data(), "t") == "yes")
+    t.check("if true skipped ELSE", path_text(m12.data(), "e") == "")
+
+    var m13 = ActivationMachine(
+        XMLform.parse(
+            "<IF>"
+            "<EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ>"
+            "<THEN><SET to=\"t\"><TEXT>yes</TEXT></SET></THEN>"
+            "<ELSE><SET to=\"e\"><TEXT>no</TEXT></SET></ELSE>"
+            "</IF>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m13.run()
+    t.check("if false runs ELSE", m13.status == STATUS_DONE)
+    t.check("if false wrote e", path_text(m13.data(), "e") == "no")
+    t.check("if false skipped THEN", path_text(m13.data(), "t") == "")
+
+    var m14 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<IF><EQ><NUM>0</NUM><NUM>1</NUM></EQ>"
+            "<THEN><SET to=\"x\"><TEXT>bad</TEXT></SET></THEN>"
+            "</IF>"
+            "<SET to=\"after\"><TEXT>ok</TEXT></SET>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m14.run()
+    t.check("if without ELSE continues", m14.status == STATUS_DONE)
+    t.check("if without ELSE skipped THEN", path_text(m14.data(), "x") == "")
+    t.check("if without ELSE ran after", path_text(m14.data(), "after") == "ok")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

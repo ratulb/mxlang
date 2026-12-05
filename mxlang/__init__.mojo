@@ -151,7 +151,10 @@ from .capability import Capability, CapabilitySet
 from .activation import Activation
 from .activation_loop import (
     ActivationMachine,
+    target_eq_eval,
     target_halt_exec,
+    target_if_exec,
+    target_if_resume,
     target_num_eval,
     target_read_path,
     target_registry,

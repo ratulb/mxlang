@@ -26,6 +26,8 @@ from mxtree import XMLform
 from .activation import Activation
 from .bind import bind
 from .common import (
+    KIND_BOOL,
+    KIND_FLOAT,
     KIND_INT,
     STATUS_DONE,
     STATUS_EFFECT,
@@ -52,11 +54,11 @@ from .effect import KernelEffect
 from .effect_result import EffectResult
 from .fault import Fault
 from .link_unit import link_unit
-from .numbers import Value, parse_number
+from .numbers import Value, number_from_value, numbers_equal, parse_number
 from .op_spec import OpSpec
 from .paths import get_path, set_path
 from .registry import FrozenRegistry, Registry
-from .tag_ctx import TagCtx
+from .tag_ctx import EvalChildFn, TagCtx
 from .unit import Unit
 
 
@@ -94,6 +96,55 @@ def target_text_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     return Value.from_text(x_text(node))
 
 
+def _value_equal(a: Value, b: Value) raises -> Bool:
+    if (
+        a.kind == KIND_INT
+        or a.kind == KIND_FLOAT
+        or b.kind == KIND_INT
+        or b.kind == KIND_FLOAT
+    ):
+        return numbers_equal(number_from_value(a), number_from_value(b))
+    if a.kind == KIND_BOOL and b.kind == KIND_BOOL:
+        return a.flag == b.flag
+    return a.canonical() == b.canonical()
+
+
+def target_eq_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var a = ctx.eval(x_child(node, 0))
+    var b = ctx.eval(x_child(node, 1))
+    return Value.from_bool(_value_equal(a, b))
+
+
+def _child_by_tag(node: XMLform, tag: String) raises -> Optional[XMLform]:
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) == tag:
+            return Optional[XMLform](child)
+    return Optional[XMLform]()
+
+
+def target_if_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var cond = ctx.eval_bool(x_child(node, 0))
+    var block = _child_by_tag(node, "ELSE")
+    if cond:
+        block = _child_by_tag(node, "THEN")
+    if not block:
+        return Directive(DIRECTIVE_DONE)
+    return Directive(DIRECTIVE_PUSH, block.value().nodeId())
+
+
+def target_if_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_DONE)
+
+
 def target_seq_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -121,7 +172,7 @@ def target_set_exec(
     var path = x_attr(node, "to", "")
     if path.byte_length() == 0:
         raise Error("mxlang::SET missing 'to'")
-    var value = _literal_value(x_child(node, 0))
+    var value = ctx.eval(x_child(node, 0))
     var box = XMLform("v")
     _ = box.setText(value.canonical())
     ctx.write(path, box)
@@ -153,6 +204,36 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
     reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
+    reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
+    reg.register_op(
+        OpSpec(
+            "IF",
+            "",
+            "E THEN ELSE?",
+            exec=target_if_exec,
+            resume=target_if_resume,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "THEN",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "ELSE",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
     return reg.freeze()
 
 
@@ -192,6 +273,10 @@ struct ActivationMachine(Movable):
             steps=0,
             fuel=max_steps,
         )
+        var eval_ops = List[EvalChildFn]()
+        for i in range(len(self.frozen.op_table)):
+            eval_ops.append(self.frozen.op_table[i].eval)
+        self.ctx.set_eval(self.unit.copy(), eval_ops^)
         self.stack = List[Activation]()
         self.root = root
         self.status = STATUS_RUNNING

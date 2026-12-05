@@ -4,9 +4,11 @@
 
 from mxtree import XMLform
 
+from .bind import bind
 from .effect import KernelEffect
 from .effect_result import EffectResult
 from .numbers import Value
+from .unit import Unit
 
 
 comptime EvalChildFn = def(mut TagCtx, XMLform) raises thin -> Value
@@ -45,6 +47,8 @@ struct TagCtx(Movable):
     var effect_seq: Int
     var pending_effect: Optional[KernelEffect]
     var effect_result: Optional[EffectResult]
+    var unit: Optional[Unit]
+    var eval_ops: List[EvalChildFn]
 
     def __init__(
         out self,
@@ -69,8 +73,21 @@ struct TagCtx(Movable):
         self.effect_seq = effect_seq
         self.pending_effect = Optional[KernelEffect]()
         self.effect_result = Optional[EffectResult]()
+        self.unit = Optional[Unit]()
+        self.eval_ops = List[EvalChildFn]()
+
+    def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
+        self.unit = Optional[Unit](unit^)
+        self.eval_ops = ops^
 
     def eval(mut self, node: XMLform) raises -> Value:
+        if len(self.eval_ops) > 0:
+            if not self.unit:
+                raise Error("mxlang::TagCtx eval without a unit")
+            var op = bind(self.unit.value(), node.nodeId())
+            if op < 0 or op >= len(self.eval_ops):
+                raise Error("mxlang::TagCtx bad eval op " + String(op))
+            return self.eval_ops[op](self, node)
         return self.eval_child(self, node)
 
     def eval_bool(mut self, node: XMLform) raises -> Bool:
