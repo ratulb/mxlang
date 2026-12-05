@@ -152,8 +152,10 @@ from .activation import Activation
 from .activation_loop import (
     ActivationMachine,
     target_add_eval,
+    target_break_exec,
     target_and_eval,
     target_concat_eval,
+    target_continue_exec,
     target_count_eval,
     target_div_eval,
     target_eq_eval,
@@ -182,6 +184,7 @@ from .activation_loop import (
     target_while_enter,
     target_while_exec,
     target_while_resume,
+    target_while_unwind,
     target_write_path,
 )
 from .directive import (

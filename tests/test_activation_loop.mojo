@@ -503,6 +503,55 @@ def main() raises:
     t.check("while budget code", m21.fault_code() == "budget")
 
 
+    var m22 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"n\"><NUM>0</NUM></SET>"
+            "<WHILE><LT><GET path=\"n\"/><NUM>5</NUM></LT><BODY>"
+            "<SET path=\"n\"><ADD><GET path=\"n\"/><NUM>1</NUM></ADD></SET>"
+            "<IF><EQ><GET path=\"n\"/><NUM>2</NUM></EQ><THEN><BREAK/></THEN></IF>"
+            "</BODY></WHILE>"
+            "<SET path=\"after\"><TEXT>ok</TEXT></SET>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m22.run()
+    t.check("break runs", m22.status == STATUS_DONE)
+    t.check("break stops loop", path_text(m22.data(), "n") == "2")
+    t.check("break continues after loop", path_text(m22.data(), "after") == "ok")
+
+    var m23 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"n\"><NUM>0</NUM></SET>"
+            "<SET path=\"sum\"><NUM>0</NUM></SET>"
+            "<WHILE><LT><GET path=\"n\"/><NUM>3</NUM></LT><BODY>"
+            "<SET path=\"n\"><ADD><GET path=\"n\"/><NUM>1</NUM></ADD></SET>"
+            "<IF><EQ><GET path=\"n\"/><NUM>2</NUM></EQ><THEN><CONTINUE/></THEN></IF>"
+            "<SET path=\"sum\"><ADD><GET path=\"sum\"/><NUM>10</NUM></ADD></SET>"
+            "</BODY></WHILE>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m23.run()
+    t.check("continue runs", m23.status == STATUS_DONE)
+    t.check("continue count", path_text(m23.data(), "n") == "3")
+    t.check("continue skipped body", path_text(m23.data(), "sum") == "20")
+
+    var m24 = ActivationMachine(
+        XMLform.parse("<SEQ><BREAK/></SEQ>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m24.run()
+    t.check("bare break faults", m24.status == STATUS_FAULTED)
+    t.check("bare break code", m24.fault_code() == "unwind")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

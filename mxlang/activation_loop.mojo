@@ -88,6 +88,7 @@ from .target_exprs import (
     target_text_eval,
 )
 from .unit import Unit
+from .unwind import UNWIND_BREAK, UNWIND_CONTINUE
 
 
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
@@ -163,6 +164,37 @@ def target_while_resume(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
     return _while_step(ctx, act, node)
+
+
+def target_while_unwind(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    if kind == UNWIND_BREAK:
+        return Directive(DIRECTIVE_DONE)
+    if kind == UNWIND_CONTINUE:
+        return Directive(DIRECTIVE_STAY)
+    return Directive(DIRECTIVE_PASS)
+
+
+def target_break_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_RAISE, UNWIND_BREAK)
+
+
+def target_continue_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_RAISE, UNWIND_CONTINUE)
 
 
 def target_seq_exec(
@@ -279,8 +311,11 @@ def target_registry() raises -> FrozenRegistry:
             exec=target_while_exec,
             enter=target_while_enter,
             resume=target_while_resume,
+            unwind=target_while_unwind,
         )
     )
+    reg.register_op(OpSpec("BREAK", "", "", exec=target_break_exec))
+    reg.register_op(OpSpec("CONTINUE", "", "", exec=target_continue_exec))
     reg.register_op(
         OpSpec(
             "BODY",

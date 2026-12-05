@@ -1215,3 +1215,25 @@ container, so loop unwind currently falls through.
 
 **Proof.** `pixi run test` **507 passed, 0 failed + import guard green** (501
 prior + 6 `WHILE` checks).
+
+---
+
+## 2026-12-05 — target `<BREAK>`/`<CONTINUE>` via unwind kinds
+
+**Changed.** `mxlang` only.
+
+- `BREAK`/`CONTINUE` are leaf statements that return
+  `RAISE(UNWIND_BREAK|UNWIND_CONTINUE)`; they never touch the stack.
+- `WHILE` now has an `unwind`: `BREAK -> DONE` (pop loop, resume parent),
+  `CONTINUE -> STAY` (keep loop, re-check condition), else `PASS`. The kernel
+  `_unwind` walk already gives nearest-loop semantics because it visits the
+  stack top-down and stops when a tag keeps or consumes the activation.
+- `tests/test_activation_loop.mojo` now 84 checks: break exits loop + continues
+  after, continue skips the rest of the body, bare `BREAK` is an uncaught
+  `unwind` fault.
+
+**Honest status.** No `RETURN`, no loop `id=`/labeled break, no `FOR`/`FOREACH`.
+`PASS` from non-loop tags still yields `uncaught unwind` at the root.
+
+**Proof.** `pixi run test` **515 passed, 0 failed + import guard green** (507
+prior + 8 break/continue checks).
