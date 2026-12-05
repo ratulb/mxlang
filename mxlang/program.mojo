@@ -4,6 +4,8 @@ from .builtins import builtin_registry
 from .common import DOC_PROGRAM, DOC_RULES
 from .grammar import make_entry, make_nodes, validate_all
 from .binding import Binding, make_binding, make_rule_defs
+from .callable import Callable
+from .link_check import link_check
 from .registry import Registry
 from mxtree import XMLform
 
@@ -28,6 +30,7 @@ struct Program(Movable):
     var rule_defs: Dict[String, XMLform]
     var binding: Binding
     var registry: ArcPointer[Registry]
+    var symbols: List[Callable]
 
     def __init__(
         out self,
@@ -50,6 +53,10 @@ struct Program(Movable):
         self.entry = make_entry(self.program.tree, self.nodes)
         self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
+        self.symbols = List[Callable]()
+        link_check(self.symbols)
+        self.symbols = List[Callable]()
+        link_check(self.symbols)
 
     def __init__(
         out self,
@@ -72,3 +79,14 @@ struct Program(Movable):
         self.entry = make_entry(self.program.tree, self.nodes)
         self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
+        self.symbols = List[Callable]()
+        link_check(self.symbols)
+
+    def add_symbol(mut self, symbol: Callable) raises:
+        var candidate = self.symbols.copy()
+        candidate.append(symbol.copy())
+        link_check(candidate)
+        self.symbols = candidate.copy()
+
+    def link_check(self) raises:
+        link_check(self.symbols)
