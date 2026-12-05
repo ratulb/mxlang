@@ -51,6 +51,8 @@ struct TagCtx(Movable):
     var eval_ops: List[EvalChildFn]
     var fault_code: String
     var fault_subcode: String
+    var has_return: Bool
+    var return_value: Value
 
     def __init__(
         out self,
@@ -79,6 +81,8 @@ struct TagCtx(Movable):
         self.eval_ops = List[EvalChildFn]()
         self.fault_code = String("")
         self.fault_subcode = String("")
+        self.has_return = False
+        self.return_value = Value()
 
     def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
         self.unit = Optional[Unit](unit^)
@@ -117,6 +121,15 @@ struct TagCtx(Movable):
         var effect = self.pending_effect.value().copy()
         self.pending_effect = Optional[KernelEffect]()
         return effect^
+
+    def set_return(mut self, value: Value):
+        self.has_return = True
+        self.return_value = value.copy()
+
+    def returned_value(self) raises -> Value:
+        if not self.has_return:
+            raise Error("mxlang::TagCtx no return value")
+        return self.return_value.copy()
 
     def set_result(mut self, result: EffectResult):
         self.effect_result = Optional[EffectResult](result.copy())

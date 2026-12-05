@@ -105,7 +105,7 @@ from .target_exprs import (
     target_text_eval,
 )
 from .unit import Unit
-from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT
+from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT, UNWIND_RETURN
 
 
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
@@ -344,11 +344,14 @@ def _try_run_finally(
 ) raises -> Directive:
     _ = ctx
     var fin = _try_finally(node)
-    if fin:
+    if fin and act.s1 == 0:
+        act.s1 = 1
         return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
-    if act.s2 == 1:
-        act.s2 = 0
-        return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+    act.s1 = 0
+    if act.s2 >= 0:
+        var kind = act.s2
+        act.s2 = -1
+        return Directive(DIRECTIVE_RAISE, kind)
     return Directive(DIRECTIVE_DONE)
 
 
@@ -358,7 +361,8 @@ def target_try_exec(
     _ = ctx
     _ = node
     act.s0 = 0
-    act.s2 = 0
+    act.s1 = 0
+    act.s2 = -1
     return Directive(DIRECTIVE_STAY)
 
 
@@ -376,10 +380,7 @@ def target_try_resume(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
     if act.s0 == 2:
-        if act.s2 == 1:
-            act.s2 = 0
-            return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
-        return Directive(DIRECTIVE_DONE)
+        return _try_run_finally(ctx, act, node)
     act.s0 = 2
     return _try_run_finally(ctx, act, node)
 
@@ -387,27 +388,31 @@ def target_try_resume(
 def target_try_unwind(
     mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
 ) raises -> Directive:
-    if kind != UNWIND_FAULT:
+    if act.s0 == 2:
         return Directive(DIRECTIVE_PASS)
-    if act.s0 == 0:
+    if kind == UNWIND_FAULT and act.s0 == 0:
         var caught = _try_catch(node, ctx.fault_code, ctx.fault_subcode)
         if caught:
             act.s0 = 1
             return Directive(DIRECTIVE_PUSH, caught.value().nodeId())
-        var fin = _try_finally(node)
-        if fin:
-            act.s0 = 2
-            act.s2 = 1
-            return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
-        return Directive(DIRECTIVE_PASS)
-    if act.s0 == 1:
-        var fin = _try_finally(node)
-        if fin:
-            act.s0 = 2
-            act.s2 = 1
-            return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
-        return Directive(DIRECTIVE_PASS)
+    var fin = _try_finally(node)
+    if fin:
+        act.s0 = 2
+        act.s1 = 1
+        act.s2 = kind
+        return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
     return Directive(DIRECTIVE_PASS)
+
+
+def target_return_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var value = Value()
+    if x_count(node) > 0:
+        value = ctx.eval(x_child(node, 0))
+    ctx.set_return(value)
+    return Directive(DIRECTIVE_RAISE, UNWIND_RETURN)
 
 
 def target_seq_exec(
@@ -477,6 +482,9 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
     reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
     reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
+    reg.register_op(
+        OpSpec("RETURN", "expr?", "E E", exec=target_return_exec)
+    )
     reg.register_op(
         OpSpec(
             "TRY",
@@ -694,6 +702,12 @@ struct ActivationMachine(Movable):
     def fault_code(self) -> String:
         return self.fault.code.copy()
 
+    def has_result(self) -> Bool:
+        return self.ctx.has_return
+
+    def result(self) raises -> Value:
+        return self.ctx.returned_value()
+
     def _spec_at(self, node_id: Int) raises -> OpSpec:
         var op = bind(self.unit, node_id)
         if op < 0 or op >= len(self.frozen.op_table):
@@ -746,6 +760,9 @@ struct ActivationMachine(Movable):
                     return Directive(DIRECTIVE_DONE)
                 return self._resume_top()
             _ = self.stack.pop()
+        if kind == UNWIND_RETURN:
+            self.status = STATUS_DONE
+            return Directive(DIRECTIVE_DONE)
         if kind != UNWIND_FAULT or self.fault.code.byte_length() == 0:
             self.fault.code = "unwind"
             self.fault.message = "uncaught unwind kind " + String(kind)

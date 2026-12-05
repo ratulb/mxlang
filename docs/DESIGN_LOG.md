@@ -1327,3 +1327,26 @@ still bypass it. Faults carry no `subcode` producer yet (matching is ready).
 
 **Proof.** `pixi run test` **565 passed, 0 failed + import guard green** (551
 prior + 14 TRY/CATCH/FINALLY checks).
+
+---
+
+## 2026-12-05 — target `<RETURN>`
+
+**Changed.** `mxlang` only.
+
+- `RETURN` evaluates an optional expression child (default empty text), stores
+  it on `TagCtx` (`has_return`/`return_value`), and raises `UNWIND_RETURN`.
+  At the root the loop completes `STATUS_DONE` instead of faulting;
+  `ActivationMachine.has_result()`/`result()` expose the value.
+- `TRY` now runs `FINALLY` for every non-local exit (`RETURN`, `BREAK`,
+  `CONTINUE`, faults), not just faults, and rethrows the original kind.
+  `act.s1` tracks "finally already entered"; `act.s2` holds the pending kind.
+- `tests/test_activation_loop.mojo` now 143 checks.
+
+**Honest status.** `RETURN` is single-unit only; `CALL` (multi-unit call
+frames) is not implemented, so a return cannot yet stop just a callee.
+`FINALLY` is skipped for `YIELD` parking (effects resume through the same
+stack, so this is usually fine).
+
+**Proof.** `pixi run test` **574 passed, 0 failed + import guard green** (565
+prior + 9 RETURN/finally checks).

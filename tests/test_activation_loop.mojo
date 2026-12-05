@@ -794,6 +794,42 @@ def main() raises:
     t.check("fault in catch finally", path_text(m39.data(), "fin") == "yes")
 
 
+    var m40 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SET path=\"before\"><TEXT>1</TEXT></SET>"
+            "<RETURN><NUM>42</NUM></RETURN>"
+            "<SET path=\"after\"><TEXT>2</TEXT></SET></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m40.run()
+    t.check("return DONE", m40.status == STATUS_DONE)
+    t.check("return value", m40.has_result() and m40.result().canonical() == "42")
+    t.check("return stops seq", path_text(m40.data(), "before") == "1")
+    t.check("return skips after", path_text(m40.data(), "after") == "")
+
+    var m41 = ActivationMachine(
+        XMLform.parse(
+            "<TRY><BODY><RETURN><TEXT>early</TEXT></RETURN></BODY>"
+            "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m41.run()
+    t.check("return through finally DONE", m41.status == STATUS_DONE)
+    t.check("return through finally value", m41.result().canonical() == "early")
+    t.check("return through finally ran", path_text(m41.data(), "fin") == "yes")
+
+    var m42 = ActivationMachine(
+        XMLform.parse("<RETURN/>"), XMLform("data"), target_registry()
+    )
+    m42.run()
+    t.check("bare return DONE", m42.status == STATUS_DONE)
+    t.check("bare return empty", m42.result().canonical() == "")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
