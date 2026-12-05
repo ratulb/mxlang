@@ -630,6 +630,52 @@ def main() raises:
     t.check("foreach continue skips", path_text(m29.data(), "log") == "13")
 
 
+    var m30 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"len\"><LEN><TEXT>h\u00e9llo</TEXT></LEN></SET>"
+            "<SET path=\"sub\"><SUBSTR><TEXT>abcdef</TEXT><NUM>2</NUM><NUM>3</NUM></SUBSTR></SET>"
+            "<SET path=\"has\"><CONTAINS><TEXT>hello</TEXT><TEXT>ell</TEXT></CONTAINS></SET>"
+            "<SET path=\"sw\"><STARTS_WITH><TEXT>hello</TEXT><TEXT>he</TEXT></STARTS_WITH></SET>"
+            "<SET path=\"ew\"><ENDS_WITH><TEXT>hello</TEXT><TEXT>lo</TEXT></ENDS_WITH></SET>"
+            "<SET path=\"up\"><UPPER><TEXT>ab</TEXT></UPPER></SET>"
+            "<SET path=\"low\"><LOWER><TEXT>AB</TEXT></LOWER></SET>"
+            "<SET path=\"tr\"><TRIM><TEXT>  x  </TEXT></TRIM></SET>"
+            "<SET path=\"rep\"><REPLACE><TEXT>a-b-c</TEXT><TEXT>-</TEXT><TEXT>+</TEXT></REPLACE></SET>"
+            "<SET path=\"idx\"><INDEX_OF><TEXT>abcabc</TEXT><TEXT>c</TEXT></INDEX_OF></SET>"
+            "<SET path=\"q\"><QUOT><NUM>7</NUM><NUM>2</NUM></QUOT></SET>"
+            "<SET path=\"tf\"><TO_FLOAT><NUM>5</NUM></TO_FLOAT></SET>"
+            "<SET path=\"fl\"><FLOOR><NUM>-2.5</NUM></FLOOR></SET>"
+            "<SET path=\"ce\"><CEIL><NUM>-2.5</NUM></CEIL></SET>"
+            "<SET path=\"ro\"><ROUND><NUM>2.5</NUM></ROUND></SET>"
+            "<SET path=\"tc\"><TRUNC><NUM>-2.5</NUM></TRUNC></SET>"
+            "<SET path=\"join\"><JOIN path=\"words\" sep=\",\"/></SET>"
+            "</SEQ>"
+        ),
+        XMLform.parse("<data><words><w>a</w><w>b</w></words></data>"),
+        target_registry(),
+    )
+    m30.run()
+    t.check("strings run", m30.status == STATUS_DONE)
+    t.check("len codepoints", path_text(m30.data(), "len") == "5")
+    t.check("substr", path_text(m30.data(), "sub") == "bcd")
+    t.check("contains", path_text(m30.data(), "has") == "true")
+    t.check("starts_with", path_text(m30.data(), "sw") == "true")
+    t.check("ends_with", path_text(m30.data(), "ew") == "true")
+    t.check("upper", path_text(m30.data(), "up") == "AB")
+    t.check("lower", path_text(m30.data(), "low") == "ab")
+    t.check("trim", path_text(m30.data(), "tr") == "x")
+    t.check("replace", path_text(m30.data(), "rep") == "a+b+c")
+    t.check("index_of", path_text(m30.data(), "idx") == "3")
+    t.check("quot", path_text(m30.data(), "q") == "3.5")
+    t.check("to_float", path_text(m30.data(), "tf") == "5.0")
+    t.check("floor", path_text(m30.data(), "fl") == "-3")
+    t.check("ceil", path_text(m30.data(), "ce") == "-2")
+    t.check("round half even", path_text(m30.data(), "ro") == "2")
+    t.check("trunc", path_text(m30.data(), "tc") == "-2")
+    t.check("join", path_text(m30.data(), "join") == "a,b")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

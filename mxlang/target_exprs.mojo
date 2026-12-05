@@ -6,7 +6,24 @@ from mxtree import XMLform
 from .common import (
     E_ADD,
     E_AND,
+    E_CEIL,
+    E_CONTAINS,
     E_DIV,
+    E_ENDS_WITH,
+    E_FLOOR,
+    E_INDEX_OF,
+    E_JOIN,
+    E_LEN,
+    E_LOWER,
+    E_QUOT,
+    E_REPLACE,
+    E_ROUND,
+    E_STARTS_WITH,
+    E_SUBSTR,
+    E_TO_FLOAT,
+    E_TRIM,
+    E_TRUNC,
+    E_UPPER,
     E_GE,
     E_GT,
     E_LE,
@@ -30,7 +47,9 @@ from .numbers import (
     checked_div,
     checked_float_add,
     checked_float_mul,
+    checked_float_quot,
     checked_float_sub,
+    float_to_int,
     checked_mod,
     checked_mul,
     checked_sub,
@@ -225,3 +244,158 @@ def target_concat_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     for child in node.children():
         out += ctx.eval(child).canonical()
     return Value.from_text(out)
+
+
+def _eval_string(mut ctx: TagCtx, node: XMLform, index: Int) raises -> String:
+    return ctx.eval(x_child(node, index)).canonical()
+
+
+def _codepoints(s: String) raises -> List[String]:
+    var out = List[String]()
+    for cp in s.codepoint_slices():
+        out.append(String(cp))
+    return out^
+
+
+def _starts_with(s: String, prefix: String) -> Bool:
+    var hit: Optional[Int] = s.find(prefix)
+    if not hit:
+        return False
+    return hit.value() == 0
+
+
+def _ends_with(s: String, suffix: String) -> Bool:
+    if suffix.byte_length() > s.byte_length():
+        return False
+    var at = s.byte_length() - suffix.byte_length()
+    var hit: Optional[Int] = s.find(suffix, at)
+    if not hit:
+        return False
+    return hit.value() == at
+
+
+def target_len_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_int(len(_codepoints(_eval_string(ctx, node, 0))))
+
+
+def target_upper_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_text(_eval_string(ctx, node, 0).upper())
+
+
+def target_lower_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_text(_eval_string(ctx, node, 0).lower())
+
+
+def target_trim_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_text(String(_eval_string(ctx, node, 0).strip()))
+
+
+def target_contains_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var hay = _eval_string(ctx, node, 0)
+    var needle = _eval_string(ctx, node, 1)
+    var hit: Optional[Int] = hay.find(needle)
+    if hit:
+        return Value.from_bool(True)
+    return Value.from_bool(False)
+
+
+def target_starts_with_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_bool(
+        _starts_with(_eval_string(ctx, node, 0), _eval_string(ctx, node, 1))
+    )
+
+
+def target_ends_with_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_bool(
+        _ends_with(_eval_string(ctx, node, 0), _eval_string(ctx, node, 1))
+    )
+
+
+def target_replace_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var text = _eval_string(ctx, node, 0)
+    var old = _eval_string(ctx, node, 1)
+    var new = _eval_string(ctx, node, 2)
+    return Value.from_text(text.replace(old, new))
+
+
+def target_index_of_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var hay = _eval_string(ctx, node, 0)
+    var needle = _eval_string(ctx, node, 1)
+    var hit: Optional[Int] = hay.find(needle)
+    if not hit:
+        return Value.from_int(0)
+    var byte_at = hit.value()
+    var seen = 0
+    var index = 1
+    for cp in hay.codepoint_slices():
+        if seen == byte_at:
+            return Value.from_int(index)
+        seen += cp.byte_length()
+        index += 1
+    return Value.from_int(0)
+
+
+def target_substr_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var cps = _codepoints(_eval_string(ctx, node, 0))
+    var start = ctx.eval_int(x_child(node, 1))
+    var length = ctx.eval_int(x_child(node, 2))
+    if start < 1 or length < 0:
+        raise Error("arith: bad substring range")
+    if start - 1 >= len(cps) or length == 0:
+        return Value.from_text(String(""))
+    var last = start - 1 + length
+    if last > len(cps):
+        last = len(cps)
+    var out = String("")
+    for i in range(start - 1, last):
+        out += cps[i]
+    return Value.from_text(out)
+
+
+def target_join_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var path = x_attr(node, "path", "")
+    var found = ctx.read(path)
+    if not found:
+        raise Error("path: undefined path '" + path + "'")
+    var sep = x_attr(node, "sep", "")
+    var joined = String("")
+    var first = True
+    for child in found.value().children():
+        if not first:
+            joined += sep
+        joined += x_text(child)
+        first = False
+    return Value.from_text(joined)
+
+
+def target_quot_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var a = number_as_float(number_from_value(ctx.eval(x_child(node, 0))))
+    var b = number_as_float(number_from_value(ctx.eval(x_child(node, 1))))
+    return Value.from_float(checked_float_quot(a, b))
+
+
+def _rounding[op: Int](v: Value) raises -> Value:
+    var num = number_from_value(v)
+    if num.kind == KIND_INT:
+        return Value.from_int(num.int_value)
+    return Value.from_int(float_to_int(num.float_value, op))
+
+
+def target_to_float_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return Value.from_float(ctx.eval(x_child(node, 0)).as_float())
+
+
+def target_floor_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return _rounding[E_FLOOR](ctx.eval(x_child(node, 0)))
+
+
+def target_ceil_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return _rounding[E_CEIL](ctx.eval(x_child(node, 0)))
+
+
+def target_round_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return _rounding[E_ROUND](ctx.eval(x_child(node, 0)))
+
+
+def target_trunc_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    return _rounding[E_TRUNC](ctx.eval(x_child(node, 0)))

@@ -1260,3 +1260,24 @@ expression beyond the simple clauses, no key/value foreach, no loop labels.
 
 **Proof.** `pixi run test` **525 passed, 0 failed + import guard green** (515
 prior + 10 `FOR`/`FOREACH` checks).
+
+---
+
+## 2026-12-05 — target string + conversion expressions
+
+**Changed.** `mxlang` only.
+
+- Added `LEN` (codepoints), `SUBSTR` (1-based start/length), `CONTAINS`,
+  `STARTS_WITH`, `ENDS_WITH`, `UPPER`, `LOWER`, `TRIM`, `REPLACE`,
+  `INDEX_OF` (1-based, 0 = not found), `JOIN` (path + sep), `QUOT`
+  (float), `TO_FLOAT`, `FLOOR`, `CEIL`, `ROUND` (ties-to-even), `TRUNC`.
+- Mojo gotcha recorded: `var hit = s.find(...)` infers a value where `if not
+  hit` treats a match at offset 0 as false; annotate `Optional[Int]` before
+  testing (legacy already did; target now does).
+- `tests/test_activation_loop.mojo` now 112 checks.
+
+**Honest status.** Codepoint indexing matches legacy for the exercised cases;
+no `CHAR`, `PRINT`, `COPY`/`APPEND`/`REMOVE`/`SPLIT`.
+
+**Proof.** `pixi run test` **543 passed, 0 failed + import guard green** (525
+prior + 18 string/conversion checks).

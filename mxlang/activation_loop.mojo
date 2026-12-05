@@ -67,6 +67,23 @@ from .registry import FrozenRegistry, Registry
 from .tag_ctx import EvalChildFn, TagCtx
 from .target_exprs import (
     target_add_eval,
+    target_ceil_eval,
+    target_contains_eval,
+    target_ends_with_eval,
+    target_floor_eval,
+    target_index_of_eval,
+    target_join_eval,
+    target_len_eval,
+    target_lower_eval,
+    target_quot_eval,
+    target_replace_eval,
+    target_round_eval,
+    target_starts_with_eval,
+    target_substr_eval,
+    target_to_float_eval,
+    target_trim_eval,
+    target_trunc_eval,
+    target_upper_eval,
     target_and_eval,
     target_concat_eval,
     target_count_eval,
@@ -380,6 +397,23 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("OR", "", "E E", eval=target_or_eval))
     reg.register_op(OpSpec("NOT", "", "E", eval=target_not_eval))
     reg.register_op(OpSpec("CONCAT", "", "E*", eval=target_concat_eval))
+    reg.register_op(OpSpec("LEN", "", "E", eval=target_len_eval))
+    reg.register_op(OpSpec("SUBSTR", "", "E E E", eval=target_substr_eval))
+    reg.register_op(OpSpec("CONTAINS", "", "E E", eval=target_contains_eval))
+    reg.register_op(OpSpec("STARTS_WITH", "", "E E", eval=target_starts_with_eval))
+    reg.register_op(OpSpec("ENDS_WITH", "", "E E", eval=target_ends_with_eval))
+    reg.register_op(OpSpec("UPPER", "", "E", eval=target_upper_eval))
+    reg.register_op(OpSpec("LOWER", "", "E", eval=target_lower_eval))
+    reg.register_op(OpSpec("TRIM", "", "E", eval=target_trim_eval))
+    reg.register_op(OpSpec("REPLACE", "", "E E E", eval=target_replace_eval))
+    reg.register_op(OpSpec("INDEX_OF", "", "E E", eval=target_index_of_eval))
+    reg.register_op(OpSpec("JOIN", "path sep", "", eval=target_join_eval))
+    reg.register_op(OpSpec("QUOT", "", "E E", eval=target_quot_eval))
+    reg.register_op(OpSpec("TO_FLOAT", "", "E", eval=target_to_float_eval))
+    reg.register_op(OpSpec("FLOOR", "", "E", eval=target_floor_eval))
+    reg.register_op(OpSpec("CEIL", "", "E", eval=target_ceil_eval))
+    reg.register_op(OpSpec("ROUND", "", "E", eval=target_round_eval))
+    reg.register_op(OpSpec("TRUNC", "", "E", eval=target_trunc_eval))
     reg.register_op(
         OpSpec(
             "IF",
