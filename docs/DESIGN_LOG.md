@@ -862,3 +862,26 @@ Full `mxlang::Program` `mxlang::Unit` rewrite; `mxlang::Machine`; `mxlang::link_
 Current `mxlang::Doc` struct remains; `mxlang::DOC_PROGRAM`, `mxlang::DOC_RULES`, `mxlang::Program.rules`, `mxlang::Program.rule_defs`, `mxlang::Program.graph_mode`, `mxlang::Program.binding`, `mxlang::Program.registry`, `mxlang::Binding`, `mxlang::CALL rule=`, `mxlang::xrule`, `<workflow>` current. No `mxlang::Program.units`; no `mxlang::Unit` list; no removing `mxlang::Doc`; no dense `mxlang::Unit.kind`; no `mxlang::Unit.binding[root]`; no `mxlang::Program.entry` rework; no `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `mxlang::xrules`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::OpEntry`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`.
 
 **`mxlang::Machine` not rewritten.** `mxlang::Machine` still `mxlang::Doc`, `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Frame`, `mxlang::Machine.edit`, `mxlang::MachineCtx`, `mxlang::Binding`, `mxlang::DOC_PROGRAM`, `mxlang::DOC_RULES`, `mxlang::SIG_*`, `mxlang::CTL_*`, `mxlang::FR_*`, `mxlang::CAP_*`; no `mxlang::Activation`, `mxlang::Directive`, `mxlang::UnwindStack` loop. No slim `mxlang::Effect{kind,payload,seq}`. No `CATCH subcode=`. `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS` not target wired.
+
+---
+
+## 2026-12-05 — `mxlang::Machine.step_directive` `mxlang::Directive` result slice
+
+**Did it.** committed `mxlang main c79b5fa`; pushed below. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.
+
+### Done
+
+- `mxlang::Machine.step_directive(mut self) raises -> mxlang::Directive`.
+- reuses current `mxlang::Machine.step`; maps `mxlang::StepResult`:
+  - done -> `mxlang::DIRECTIVE_DONE`
+  - effect -> `mxlang::DIRECTIVE_YIELD`
+  - faulted -> `mxlang::DIRECTIVE_RAISE` + `mxlang::UNWIND_FAULT`
+  - aborted -> `mxlang::DIRECTIVE_HALT`
+  - otherwise -> `mxlang::DIRECTIVE_STAY`
+- no `mxlang::Signal`, no `mxlang::StepResult` **result from `mxlang::Machine.step_directive`**, no `mxlang::Frame`, no `mxlang::Machine.edit`, no `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::Machine`, no `mxlang::Directive`.
+- `mxlang::Directive{code,arg}`; `arg=0` default; `mxlang` no; no `mxlang::mxcore`, no `mxlang::mxlang`.
+- proof `tests/test_machine_directive.mojo`; pixi `test-machine-directive`; `pixi run test` **380 passed, 0 failed + import guard green**.
+
+### Honest status — not full `mxlang::Machine` revamp
+
+Legacy `mxlang::Machine.step` still `mxlang::StepResult`; `mxlang::Signal`; `mxlang::Frame`; `mxlang::Machine.edit`; `mxlang::MachineCtx`; `mxlang::Binding`; `mxlang::DOC_PROGRAM`; `mxlang::DOC_RULES`; `mxlang::CAP_*`; `mxlang` no. Current `mxlang::Machine` uses `mxlang::Machine` no; `mxlang::Machine`. `mxlang::Activation` not wired; `mxlang::UnwindStack` not wired; `mxlang::OpSpec` legacy dispatch; `mxlang::Directive` loop not target; slim `mxlang::Effect{kind,payload,seq}` not; `CATCH subcode=` not; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS` not. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>` target requirement, no `mxlang::xrules`, no `mxlang::Doc`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::OpEntry`, no `main=`, no `mxlang::mxcore`, no `mxlang::mxlang`.
