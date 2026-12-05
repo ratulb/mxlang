@@ -12,7 +12,7 @@ from .common import (
 )
 from .numbers import parse_int, parse_number
 from .paths import child_by_tag, has_token, parse_path, split_root, split_tokens, valid_name
-from .registry import CheckCtx, OpSpec, Registry
+from .registry import CheckCtx, LegacyOpSpec, Registry
 
 
 comptime GT_EXPR = 0
@@ -206,13 +206,13 @@ def can_match(child: XMLform, token: GrammarToken, registry: Registry) raises ->
     return spec.value().pos == token_pos(token)
 
 
-def check_attrs(node: XMLform, spec: OpSpec) raises:
+def check_attrs(node: XMLform, spec: LegacyOpSpec) raises:
     for name in node.attributeNames():
         if not has_token(spec.attrs, name):
             fail_static(node, "unknown attribute '" + name + "' on <" + spec.tag + ">")
 
 
-def check_grammar(node: XMLform, spec: OpSpec, registry: Registry, mut env: CheckCtx) raises:
+def check_grammar(node: XMLform, spec: LegacyOpSpec, registry: Registry, mut env: CheckCtx) raises:
     var kids = List[XMLform]()
     for c in node.children():
         kids.append(c.copy())

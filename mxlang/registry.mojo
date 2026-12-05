@@ -208,7 +208,7 @@ struct CheckCtx(Movable):
         self.allowed_caps = CAP_ALL
 
 
-struct OpSpec(Copyable, Movable):
+struct LegacyOpSpec(Copyable, Movable):
     var tag: String
     var pos: Int
     var attrs: String
@@ -246,7 +246,7 @@ struct OpSpec(Copyable, Movable):
 
 
 struct FrozenRegistry(Copyable, Movable):
-    var op_table: List[OpSpec]
+    var op_table: List[LegacyOpSpec]
     var native_table: InvokableTable
     var op_fingerprint: String
     var native_fingerprint: String
@@ -254,7 +254,7 @@ struct FrozenRegistry(Copyable, Movable):
 
     def __init__(
         out self,
-        op_table: List[OpSpec],
+        op_table: List[LegacyOpSpec],
         native_table: InvokableTable,
         op_fingerprint: String,
         native_fingerprint: String,
@@ -275,7 +275,7 @@ def fnv1a(text: String) -> String:
     return String(h)
 
 
-def op_fingerprint(specs: List[OpSpec]) -> String:
+def op_fingerprint(specs: List[LegacyOpSpec]) -> String:
     var s = String("")
     for spec in specs:
         s += spec.tag + "\x1f" + String(spec.pos) + "\x1f" + spec.attrs
@@ -285,9 +285,9 @@ def op_fingerprint(specs: List[OpSpec]) -> String:
 
 
 struct Registry(Copyable, Movable):
-    var specs: List[OpSpec]
-    var stmt_specs: List[OpSpec]
-    var expr_specs: List[OpSpec]
+    var specs: List[LegacyOpSpec]
+    var stmt_specs: List[LegacyOpSpec]
+    var expr_specs: List[LegacyOpSpec]
     var spec_ids: Dict[String, Int]
     var stmt_ids: Dict[String, Int]
     var expr_ids: Dict[String, Int]
@@ -296,9 +296,9 @@ struct Registry(Copyable, Movable):
     var allowed_caps: Int
 
     def __init__(out self):
-        self.specs = List[OpSpec]()
-        self.stmt_specs = List[OpSpec]()
-        self.expr_specs = List[OpSpec]()
+        self.specs = List[LegacyOpSpec]()
+        self.stmt_specs = List[LegacyOpSpec]()
+        self.expr_specs = List[LegacyOpSpec]()
         self.spec_ids = Dict[String, Int]()
         self.stmt_ids = Dict[String, Int]()
         self.expr_ids = Dict[String, Int]()
@@ -307,9 +307,9 @@ struct Registry(Copyable, Movable):
         self.allowed_caps = CAP_ALL
 
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
-        self.specs = List[OpSpec]()
-        self.stmt_specs = List[OpSpec]()
-        self.expr_specs = List[OpSpec]()
+        self.specs = List[LegacyOpSpec]()
+        self.stmt_specs = List[LegacyOpSpec]()
+        self.expr_specs = List[LegacyOpSpec]()
         self.spec_ids = Dict[String, Int]()
         self.stmt_ids = Dict[String, Int]()
         self.expr_ids = Dict[String, Int]()
@@ -322,7 +322,7 @@ struct Registry(Copyable, Movable):
         self.checks.append(check)
         return id
 
-    def add_spec(mut self, spec: OpSpec):
+    def add_spec(mut self, spec: LegacyOpSpec):
         self.spec_ids[spec.tag] = len(self.specs)
         self.specs.append(spec.copy())
 
@@ -337,7 +337,7 @@ struct Registry(Copyable, Movable):
         after: Hook = noop_hook,
     ) -> Int:
         var op = len(self.stmt_specs)
-        var spec = OpSpec(
+        var spec = LegacyOpSpec(
             tag,
             POS_STMT,
             attrs,
@@ -365,7 +365,7 @@ struct Registry(Copyable, Movable):
         after: Hook = noop_hook,
     ) -> Int:
         var op = len(self.expr_specs)
-        var spec = OpSpec(
+        var spec = LegacyOpSpec(
             tag,
             POS_EXPR,
             attrs,
@@ -383,10 +383,10 @@ struct Registry(Copyable, Movable):
         return op
 
     def register_decl(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
-        self.add_spec(OpSpec(tag, POS_DECL, attrs, grammar, -1, check))
+        self.add_spec(LegacyOpSpec(tag, POS_DECL, attrs, grammar, -1, check))
 
     def register_clause(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
-        self.add_spec(OpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
+        self.add_spec(LegacyOpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
 
     def freeze(self) -> FrozenRegistry:
         return FrozenRegistry(
@@ -397,9 +397,9 @@ struct Registry(Copyable, Movable):
             self.allowed_caps,
         )
 
-    def spec(self, tag: String) raises -> Optional[OpSpec]:
+    def spec(self, tag: String) raises -> Optional[LegacyOpSpec]:
         if tag in self.spec_ids:
-            return Optional[OpSpec](self.specs[self.spec_ids[tag]].copy())
+            return Optional[LegacyOpSpec](self.specs[self.spec_ids[tag]].copy())
         return None
 
     def stmt_op(self, tag: String) raises -> Int:

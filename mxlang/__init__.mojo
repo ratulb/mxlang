@@ -255,6 +255,7 @@ from .checks import (
 )
 from .builtins import builtin_registry, validate, validate_path_attr_for_effect
 from .binding import Binding, make_binding, make_rule_defs
+from .op_spec import OpSpec
 from .registry import (
     CheckCtx,
     CheckFn,
@@ -265,7 +266,7 @@ from .registry import (
     op_fingerprint,
     Hook,
     MachineCtx,
-    OpSpec,
+    LegacyOpSpec,
     Registry,
     Signal,
     StepResult,
