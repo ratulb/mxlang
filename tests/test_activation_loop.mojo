@@ -104,8 +104,8 @@ def main() raises:
     var m1 = ActivationMachine(
         XMLform.parse(
             "<SEQ>"
-            "<SET to=\"x\"><TEXT>hello</TEXT></SET>"
-            "<SET to=\"y\"><NUM>41</NUM></SET>"
+            "<SET path=\"x\"><TEXT>hello</TEXT></SET>"
+            "<SET path=\"y\"><NUM>41</NUM></SET>"
             "</SEQ>"
         ),
         XMLform("data"),
@@ -121,9 +121,9 @@ def main() raises:
     var m2 = ActivationMachine(
         XMLform.parse(
             "<SEQ>"
-            "<SET to=\"a\"><NUM>1</NUM></SET>"
-            "<SEQ><SET to=\"b\"><NUM>2</NUM></SET></SEQ>"
-            "<SET to=\"c\"><NUM>3</NUM></SET>"
+            "<SET path=\"a\"><NUM>1</NUM></SET>"
+            "<SEQ><SET path=\"b\"><NUM>2</NUM></SET></SEQ>"
+            "<SET path=\"c\"><NUM>3</NUM></SET>"
             "</SEQ>"
         ),
         XMLform("data"),
@@ -140,9 +140,9 @@ def main() raises:
     var m3 = ActivationMachine(
         XMLform.parse(
             "<SEQ>"
-            "<SET to=\"a\"><NUM>1</NUM></SET>"
+            "<SET path=\"a\"><NUM>1</NUM></SET>"
             "<HALT/>"
-            "<SET to=\"b\"><NUM>2</NUM></SET>"
+            "<SET path=\"b\"><NUM>2</NUM></SET>"
             "</SEQ>"
         ),
         XMLform("data"),
@@ -156,7 +156,7 @@ def main() raises:
 
     # 4. Root leaf: no activation pushed; inline DONE.
     var m4 = ActivationMachine(
-        XMLform.parse("<SET to=\"only\"><TEXT>z</TEXT></SET>"),
+        XMLform.parse("<SET path=\"only\"><TEXT>z</TEXT></SET>"),
         XMLform("data"),
         target_registry(),
     )
@@ -222,9 +222,9 @@ def main() raises:
     var m8 = ActivationMachine(
         XMLform.parse(
             "<SEQ>"
-            "<SET to=\"a\"><NUM>1</NUM></SET>"
-            "<SET to=\"b\"><NUM>2</NUM></SET>"
-            "<SET to=\"c\"><NUM>3</NUM></SET>"
+            "<SET path=\"a\"><NUM>1</NUM></SET>"
+            "<SET path=\"b\"><NUM>2</NUM></SET>"
+            "<SET path=\"c\"><NUM>3</NUM></SET>"
             "</SEQ>"
         ),
         XMLform("data"),
@@ -297,9 +297,9 @@ def main() raises:
     var m10 = ActivationMachine(
         XMLform.parse(
             "<SEQ>"
-            "<SET to=\"e\"><EQ><NUM>2</NUM><NUM>2.0</NUM></EQ></SET>"
-            "<SET to=\"f\"><EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ></SET>"
-            "<SET to=\"g\"><EQ>"
+            "<SET path=\"e\"><EQ><NUM>2</NUM><NUM>2.0</NUM></EQ></SET>"
+            "<SET path=\"f\"><EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ></SET>"
+            "<SET path=\"g\"><EQ>"
             "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
             "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
             "</EQ></SET>"
@@ -315,7 +315,7 @@ def main() raises:
     t.check("eq nested bool true", path_text(m10.data(), "g") == "true")
 
     var m11 = ActivationMachine(
-        XMLform.parse("<SET to=\"x\"><NOPE/></SET>"),
+        XMLform.parse("<SET path=\"x\"><NOPE/></SET>"),
         XMLform("data"),
         target_registry(),
     )
@@ -328,8 +328,8 @@ def main() raises:
         XMLform.parse(
             "<IF>"
             "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
-            "<THEN><SET to=\"t\"><TEXT>yes</TEXT></SET></THEN>"
-            "<ELSE><SET to=\"e\"><TEXT>no</TEXT></SET></ELSE>"
+            "<THEN><SET path=\"t\"><TEXT>yes</TEXT></SET></THEN>"
+            "<ELSE><SET path=\"e\"><TEXT>no</TEXT></SET></ELSE>"
             "</IF>"
         ),
         XMLform("data"),
@@ -344,8 +344,8 @@ def main() raises:
         XMLform.parse(
             "<IF>"
             "<EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ>"
-            "<THEN><SET to=\"t\"><TEXT>yes</TEXT></SET></THEN>"
-            "<ELSE><SET to=\"e\"><TEXT>no</TEXT></SET></ELSE>"
+            "<THEN><SET path=\"t\"><TEXT>yes</TEXT></SET></THEN>"
+            "<ELSE><SET path=\"e\"><TEXT>no</TEXT></SET></ELSE>"
             "</IF>"
         ),
         XMLform("data"),
@@ -360,9 +360,9 @@ def main() raises:
         XMLform.parse(
             "<SEQ>"
             "<IF><EQ><NUM>0</NUM><NUM>1</NUM></EQ>"
-            "<THEN><SET to=\"x\"><TEXT>bad</TEXT></SET></THEN>"
+            "<THEN><SET path=\"x\"><TEXT>bad</TEXT></SET></THEN>"
             "</IF>"
-            "<SET to=\"after\"><TEXT>ok</TEXT></SET>"
+            "<SET path=\"after\"><TEXT>ok</TEXT></SET>"
             "</SEQ>"
         ),
         XMLform("data"),
@@ -372,6 +372,43 @@ def main() raises:
     t.check("if without ELSE continues", m14.status == STATUS_DONE)
     t.check("if without ELSE skipped THEN", path_text(m14.data(), "x") == "")
     t.check("if without ELSE ran after", path_text(m14.data(), "after") == "ok")
+
+
+    var m15 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"name\"><GET path=\"user/name\"/></SET>"
+            "<SET path=\"id\"><GET path=\"n@id\"/></SET>"
+            "<SET path=\"missing\"><GET path=\"user/nope\" default=\"dflt\"/></SET>"
+            "<SET path=\"has\"><EXISTS path=\"user/name\"/></SET>"
+            "<SET path=\"no\"><EXISTS path=\"user/nope\"/></SET>"
+            "<SET path=\"cnt\"><COUNT path=\"list\"/></SET>"
+            "</SEQ>"
+        ),
+        XMLform.parse(
+            "<data><user><name>Ann</name></user>"
+            "<n id=\"7\">42</n>"
+            "<list><item>a</item><item>b</item></list></data>"
+        ),
+        target_registry(),
+    )
+    m15.run()
+    t.check("get path runs", m15.status == STATUS_DONE)
+    t.check("get text", path_text(m15.data(), "name") == "Ann")
+    t.check("get attribute", path_text(m15.data(), "id") == "7")
+    t.check("get default", path_text(m15.data(), "missing") == "dflt")
+    t.check("exists true", path_text(m15.data(), "has") == "true")
+    t.check("exists false", path_text(m15.data(), "no") == "false")
+    t.check("count children", path_text(m15.data(), "cnt") == "2")
+
+    var m16 = ActivationMachine(
+        XMLform.parse("<SET path=\"z\"><GET path=\"nope\"/></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m16.run()
+    t.check("get missing faults", m16.status == STATUS_FAULTED)
+    t.check("get missing message", m16.fault.message.find("undefined path") >= 0)
 
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

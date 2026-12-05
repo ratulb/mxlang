@@ -1155,3 +1155,25 @@ one tag per commit from here.
 
 **Proof.** `pixi run test` **476 passed, 0 failed + import guard green** (461
 prior + 6 eval-dispatcher + 9 `IF` checks).
+
+---
+
+## 2026-12-05 — target `<GET>`/`<EXISTS>`/`<COUNT>` + `SET path=`
+
+**Changed.** `mxlang` only.
+
+- Target `SET` now uses `path=` (VISION/legacy spelling); the earlier `to=` was
+  a v1 mistake. Target tests updated.
+- Added target read expressions through `ctx.read`:
+  `GET path= default=` (text, attribute via `path@attr`),
+  `EXISTS path=` (attribute-aware), `COUNT path= default=` (element count).
+  Missing paths raise `path: ...`; the loop currently records that as
+  `fault.code == "fault"` (code-prefix parsing is a later CATCH dependency).
+- `tests/test_activation_loop.mojo` now 54 checks.
+
+**Honest status.** No `GET_DOCUMENT`/`:root` forms, no `LEN`/string/arith ops
+yet, no `ctx.input`/`ctx.message` path roots beyond `ctx.data`. Fault codes are
+still generic on the loop side.
+
+**Proof.** `pixi run test` **485 passed, 0 failed + import guard green** (476
+prior + 9 `GET`/`EXISTS`/`COUNT` checks).

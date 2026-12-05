@@ -54,9 +54,15 @@ from .effect import KernelEffect
 from .effect_result import EffectResult
 from .fault import Fault
 from .link_unit import link_unit
-from .numbers import Value, number_from_value, numbers_equal, parse_number
+from .numbers import (
+    Value,
+    number_from_value,
+    numbers_equal,
+    parse_int,
+    parse_number,
+)
 from .op_spec import OpSpec
-from .paths import get_path, set_path
+from .paths import get_path, path_attr, set_path
 from .registry import FrozenRegistry, Registry
 from .tag_ctx import EvalChildFn, TagCtx
 from .unit import Unit
@@ -115,6 +121,42 @@ def target_eq_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     return Value.from_bool(_value_equal(a, b))
 
 
+def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var path = x_attr(node, "path", "")
+    var attr = path_attr(path)
+    var found = ctx.read(path)
+    if found:
+        if attr.byte_length() > 0:
+            if found.value().hasAttribute(attr):
+                return Value.from_text(found.value().getAttribute(attr, ""))
+            raise Error("path: undefined path '" + path + "'")
+        return Value.from_text(x_text(found.value()))
+    if node.hasAttribute("default"):
+        return Value.from_text(x_attr(node, "default", ""))
+    raise Error("path: undefined path '" + path + "'")
+
+
+def target_exists_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var path = x_attr(node, "path", "")
+    var attr = path_attr(path)
+    var found = ctx.read(path)
+    if not found:
+        return Value.from_bool(False)
+    if attr.byte_length() > 0:
+        return Value.from_bool(found.value().hasAttribute(attr))
+    return Value.from_bool(True)
+
+
+def target_count_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    var path = x_attr(node, "path", "")
+    var found = ctx.read(path)
+    if not found:
+        if node.hasAttribute("default"):
+            return Value.from_int(parse_int(x_attr(node, "default", "")))
+        raise Error("path: undefined path '" + path + "'")
+    return Value.from_int(len(found.value()))
+
+
 def _child_by_tag(node: XMLform, tag: String) raises -> Optional[XMLform]:
     for i in range(x_count(node)):
         var child = x_child(node, i)
@@ -169,9 +211,9 @@ def target_set_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
     _ = act
-    var path = x_attr(node, "to", "")
+    var path = x_attr(node, "path", "")
     if path.byte_length() == 0:
-        raise Error("mxlang::SET missing 'to'")
+        raise Error("mxlang::SET missing 'path'")
     var value = ctx.eval(x_child(node, 0))
     var box = XMLform("v")
     _ = box.setText(value.canonical())
@@ -205,6 +247,9 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
     reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
+    reg.register_op(OpSpec("GET", "path default", "", eval=target_get_eval))
+    reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))
+    reg.register_op(OpSpec("COUNT", "path default", "", eval=target_count_eval))
     reg.register_op(
         OpSpec(
             "IF",

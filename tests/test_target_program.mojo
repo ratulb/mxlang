@@ -37,7 +37,7 @@ def main() raises:
     var sources = List[XMLform]()
     sources.append(
         XMLform.parse(
-            "<SEQ name=\"greet\"><SET to=\"x\"><TEXT>hi</TEXT></SET></SEQ>"
+            "<SEQ name=\"greet\"><SET path=\"x\"><TEXT>hi</TEXT></SET></SEQ>"
         )
     )
     sources.append(XMLform.parse("<SEQ name=\"other\"/>"))
