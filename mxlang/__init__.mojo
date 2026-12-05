@@ -145,6 +145,7 @@ from .effect_sink import EffectSink
 from .unit import Symbol, Unit
 from .callable import Callable
 from .bind import bind
+from .link_check import link_check
 from .capability import Capability, CapabilitySet
 from .activation import Activation
 from .directive import (

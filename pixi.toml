@@ -13,8 +13,9 @@ test-conformance = "mojo run -I . tests/test_conformance.mojo"
 test-op-spec-registry = "mojo run -I . tests/test_op_spec_registry.mojo"
 test-callable = "mojo run -I . tests/test_callable.mojo"
 test-bind = "mojo run -I . tests/test_bind.mojo"
+test-link-check = "mojo run -I . tests/test_link_check.mojo"
 check-no-forbidden-imports = "python3 tools/check_imports.py"
-test = { depends-on = ["test-core", "test-graph", "test-conformance", "test-op-spec-registry", "test-callable", "test-bind", "check-no-forbidden-imports"] }
+test = { depends-on = ["test-core", "test-graph", "test-conformance", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "check-no-forbidden-imports"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
 
