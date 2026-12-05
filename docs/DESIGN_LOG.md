@@ -622,3 +622,44 @@ If `mxlang` starts hardcoding `workflow`, `mxcore::Workflow`, `WorkflowHandler`,
 ### Captured not written to DESIGN.md
 
 User said no doc after doc. Appended only; no `mxlang` code.
+
+---
+
+## 2026-12-05 — M1 implementation plan: strict `mxlang`, Track A first, then Track B, rewrite, M1.5, M2
+
+**Status:** plan captured; implementation starts with `mxlang`-only Track A. No `mxcore`. No `mxwork`. No `mxdb-mongo`.
+**Source:** conversation + append-only revision; no new doc; no plan file.
+
+### Scope lock
+
+- `mxlang` pure, standalone, depends only on `mxtree`; no hidden I/O; no `mxcore`, `mxactors`, `mxdb`, `mxpersist`, `mx-http`, `mxlang.db`, `mxlang.std`, `mxlang.kernel`.
+- `mxlang::Unit` = one parsed source; `mxlang::Program` = linked image + `entry`; `mxlang::Callable`, `mxlang::Symbol`.
+- `mxlang::Registry` + `mxlang::OpSpec`; `Registry.freeze`; frozen `op_table`, `native_table`, fingerprints. No `mxlang::xrule`. No `xrule` requirement. No `<workflow>` requirement. No `main=`.
+- Kernel knows no tag/kind names. `mxlang::OpSpec`: `validate`, `eval`, `exec`, `enter`, `resume`, `unwind`, `activation_slots`, `caps`, `effects`, `grammar`, `pos`, `root`, `opaque_children`, `opens`, `needs`.
+- `mxlang::Directive{code,arg}` `DONE/PUSH/STAY/YIELD/HALT/RAISE/PASS`. `mxlang::Activation{op,node,cursor,s0,s1,s2,scope}`. `mxlang::UnwindStack{kind/fault/value}`.
+- `s0`,`s1`,`s2` are **three fixed integer tag-owned scratch slots**. No universal semantics; no strings/`Value`/`Fault`. `cursor` separate child index; `scope` separate handle; `op`/`node` identity; `UnwindStack` separate. `activation_slots` records use; provider >3 integer state uses **blob escape keyed by activation**; not wider kernel record.
+- slim `mxlang::Effect{kind,payload,seq}`; `mxlang::EffectResult`; `mxlang::EffectSink` host-side. No kernel `CAP_*`. `mxlang::Capability`,`mxlang::Native`,`mxlang::Fault`; `CATCH subcode=`. No `mxlang::Signal`,`Frame`,`StepResult`,`Machine.edit`,`Machine.before/after`,`mxlang::mxcore`,`mxlang::Task`,`WorkflowHandler`,`TaskHandler`,`mxlang::Workflow`.
+- XML program requires at least one registered callable root `mxlang::OpSpec`; otherwise reject. `mxcore` can't redefine `mxlang::OpSpec`; no raw `mxcore` XML passthrough.
+- Current `mxlang` seed is evidence only, not target. Track A captures baseline; it doesn't freeze old names. `mxlang` currently has `Doc`,`Program(workflow,rules)`,`Frame`,`Signal`,`StepResult`,`check`,`before`,`after`,wide `Effect`,`CAP_*`,`Machine.edit`,`xrule`,`<workflow>`,`CATCH code=`,`next node=`,`CALL rule=`,`DOC_*`,`graph_mode`; those are not target.
+
+### Full plan
+
+0. **Repo state first.** `mxlang` only. Check `git status`; commit/push pending before revamp. Run `cd ~/mxlang && pixi run test`.
+1. **M1 Track A — `mxlang`-only conformance corpus + import guard.**
+   - Build standalone conformance runner + engine adapter; no `mxcore`.
+   - Capture baseline current `mxlang`: `<EQ>`, `<IF>`, `RETURN`, `BREAK`, `CONTINUE`, `FINALLY`, `CATCH`, `FAIL`, `CALL`, `xrules`/`xrule` current, `<workflow>` current, `CALL rule=`, `next node=`, `INVOKE_STATIC`, `SEND`, `EffectResult`, effect order, fuel, suspension, faults, `CATCH` behavior.
+   - `mxlang`-compatible pure cases run; provider/native cases reject loudly unless provider registered.
+   - Pure tasks copied from `mxcore/tests/tasks` are **test data only**, not `mxcore` dependency.
+   - **Import guard** forbids `mxcore`, `mxactors`, `mxdb`, `mxdb-mongo`, `mxpersist`, `mx-http`, `mxwork`, `mxlang.db`, `mxlang.std`, `mxlang.kernel`, `mxlang::mxcore`, `mxlang::db`, `mxlang::std`, `mxlang::kernel`.
+   - `mxlang` builds/tests alone with only `mxtree`.
+2. **M1 Track B — standalone kernel spike.** `mxlang/spikes`, not normative. Prove `<EQ>` first: pure `eval`, no-op `exec`/`enter`/`resume`/`unwind`, no hardcoded tag. Then `<IF>`: `exec`+`resume`, `THEN`/`ELSE`, no-op `eval`, `unwind=PASS`, `Activation`, `UnwindStack`, fuel, faults. No `WorkflowHandler`.
+3. **Rewrite one tag/concept per commit.** `mxlang::OpSpec` -> `mxlang::Registry` merge/freeze -> `mxlang::Unit`/`mxlang::Program`/`mxlang::Callable` -> `mxlang::Activation` -> `mxlang::Directive` -> `mxlang::UnwindStack` -> slim `mxlang::Effect`/`mxlang::EffectResult` -> `mxlang::Fault`/subcodes -> `mxlang::Capability`/`mxlang::Native` -> `mxlang::bind` -> `mxlang::link_check` -> fuel/faults -> `mxlang::Machine` loop -> `<EQ>` -> `<IF>` -> tiny registered callable-root smoke test. No `mxlang::xrule`, no `<workflow>`, no `mxcore`, no `Machine.edit`.
+4. **Unit->Program smoke test.** `XML -> Unit -> Registry.freeze -> link_check -> Program -> Machine(entry=...)`. No `mxcore`. No hidden I/O. No app tag names.
+5. **Effects/extensions.** `mxlang` parks `mxlang::Effect`; host `mxlang::EffectSink` returns `mxlang::EffectResult`. `mxactors`, `mxdb`, `mxpersist`, `mx-http`, `mxcore` later providers/hosts, not prerequisites. No `mxlang::mxcore`. No `mxlang.db/std`. No `mxlang::xrule` special type; `xrule` only if registered `mxlang::OpSpec`.
+6. **M1.5 before M2.** full corpus green; import guard green; snapshot round-trip; stable fingerprints; no throughput regression vs baseline; docs match; `mxlang` alone builds/tests; deterministic output/effects order.
+7. **M2 extension proof.** only after M1.5 sign-off. Registry merge/freeze; provider registration; extension faults/subcodes/caps; no kernel changes; no `mxlang::mxcore`; no `mxlang.db/std`; provider smoke outside `mxlang`.
+8. **Later, not now.** `mxcore` rewiring; `mxcore::Workflow.emit`; `mxcore` service containers; `mxactors`; `mxdb`; `mxdb-pg`; `mxdb-mongo` deferred; `mxpersist`; `mx-http`; `mxwork`.
+
+### First concrete action now
+
+When leaving plan mode: `cd ~/mxlang && pixi run test`, then implement **Track A conformance runner + import guard**, followed by **Track B `<EQ>` before `<IF>`.** Capture results here in `mxlang/docs/DESIGN_LOG.md`. No `mxcore`.
