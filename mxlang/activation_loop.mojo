@@ -85,6 +85,7 @@ from .target_exprs import (
     target_trunc_eval,
     target_upper_eval,
     target_and_eval,
+    target_char_eval,
     target_concat_eval,
     target_count_eval,
     target_div_eval,
@@ -688,6 +689,7 @@ def target_registry() raises -> FrozenRegistry:
     )
     reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
+    reg.register_op(OpSpec("CHAR", "code", "", eval=target_char_eval))
     reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
     reg.register_op(OpSpec("GET", "path default", "", eval=target_get_eval))
     reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))

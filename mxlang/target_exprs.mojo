@@ -80,6 +80,20 @@ def target_num_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     return _literal_value(node)
 
 
+def target_char_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    _ = ctx
+    var code = parse_int(x_attr(node, "code", ""))
+    if (
+        code < 1
+        or code > 0x10FFFF
+        or (code >= 0xD800 and code <= 0xDFFF)
+        or code == 0xFFFE
+        or code == 0xFFFF
+    ):
+        raise Error("type: invalid CHAR code")
+    return Value.from_text(chr(code))
+
+
 def target_text_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     _ = ctx
     return Value.from_text(x_text(node))

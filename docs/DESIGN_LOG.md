@@ -1456,3 +1456,15 @@ recursion example. Still open in the target: graph `next`, `SEND`/`INVOKE_STATIC
 (native invocation), scope-handle reuse, and snapshot round-trip.
 
 **Proof.** `pixi run test` **607 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — target `CHAR`
+
+**Changed.** `mxlang` only. `CHAR code=` parses a Unicode scalar, rejects
+`0`, surrogates, `0xFFFE`, `0xFFFF`, and out-of-range values with a `type`
+fault, and returns the one-character text. This closes the last missing
+standard expression from the VISION list. `tests/test_activation_loop.mojo`
+now 177 checks.
+
+**Proof.** `pixi run test` **611 passed, 0 failed + import guard green**.

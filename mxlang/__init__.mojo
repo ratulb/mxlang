@@ -155,6 +155,7 @@ from .activation_loop import (
     target_append_exec,
     target_break_exec,
     target_and_eval,
+    target_char_eval,
     target_concat_eval,
     target_call_exec,
     target_call_resume,

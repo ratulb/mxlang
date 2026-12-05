@@ -1041,6 +1041,25 @@ def main() raises:
     t.check("gcd result", path_text(m54.data(), "answer") == "6")
 
 
+    var m55 = ActivationMachine(
+        XMLform.parse("<SEQ><SET path=\"c\"><CHAR code=\"65\"/></SET></SEQ>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m55.run()
+    t.check("char DONE", m55.status == STATUS_DONE)
+    t.check("char value", path_text(m55.data(), "c") == "A")
+
+    var m56 = ActivationMachine(
+        XMLform.parse("<SET path=\"x\"><CHAR code=\"0\"/></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m56.run()
+    t.check("bad char faults", m56.status == STATUS_FAULTED)
+    t.check("bad char code", m56.fault_code() == "type")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
