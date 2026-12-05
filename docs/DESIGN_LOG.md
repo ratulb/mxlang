@@ -843,3 +843,22 @@ Not full `mxlang::Program` revamp. Current `mxlang::Program` still `mxlang::Doc`
 ### Next
 
 Full `mxlang::Program` `mxlang::Unit` rewrite; `mxlang::Machine`; `mxlang::link_check` arity/param/graph/collision; slim `mxlang::Effect`; `CATCH subcode=`; `<IF>`; M1.5; M2.
+
+---
+
+## 2026-12-05 — `mxlang::Program` uses `mxlang::Unit` + frozen tables (revamp slice, not complete)
+
+**Changed.** committed/pushed `mxlang main 70a3523`; intermediate `mxlang::Unit` inside `mxlang::Program`. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement yet. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.
+
+### Done
+
+- `mxlang::Program.program: mxlang::Unit`; `mxlang::Program.rules: Optional[mxlang::Unit>`. No `mxlang::Program.program.registry`; `mxlang::Program.registry` separate. No `XMLform.clone`; current `mxlang::Unit` no `mxlang::Doc` for program/rules.
+- `mxlang::Program.frozen: mxlang::FrozenRegistry`; `mxlang::Registry.freeze`; `mxlang::Program.op_table`, `mxlang::Program.native_table`, `mxlang::Program.op_fingerprint`, `mxlang::Program.native_fingerprint`; `mxlang::FrozenRegistry.op_table`, `native_table`; `mxlang::OpSpec`.
+- `mxlang::Program.symbols`, `mxlang::Program.entry`, `mxlang::Program.link_check`, `mxlang::link_check`.
+- `pixi run test` **379 passed, 0 failed + import guard green**.
+
+### Still not full `mxlang::Program` revamp
+
+Current `mxlang::Doc` struct remains; `mxlang::DOC_PROGRAM`, `mxlang::DOC_RULES`, `mxlang::Program.rules`, `mxlang::Program.rule_defs`, `mxlang::Program.graph_mode`, `mxlang::Program.binding`, `mxlang::Program.registry`, `mxlang::Binding`, `mxlang::CALL rule=`, `mxlang::xrule`, `<workflow>` current. No `mxlang::Program.units`; no `mxlang::Unit` list; no removing `mxlang::Doc`; no dense `mxlang::Unit.kind`; no `mxlang::Unit.binding[root]`; no `mxlang::Program.entry` rework; no `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `mxlang::xrules`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::OpEntry`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`.
+
+**`mxlang::Machine` not rewritten.** `mxlang::Machine` still `mxlang::Doc`, `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Frame`, `mxlang::Machine.edit`, `mxlang::MachineCtx`, `mxlang::Binding`, `mxlang::DOC_PROGRAM`, `mxlang::DOC_RULES`, `mxlang::SIG_*`, `mxlang::CTL_*`, `mxlang::FR_*`, `mxlang::CAP_*`; no `mxlang::Activation`, `mxlang::Directive`, `mxlang::UnwindStack` loop. No slim `mxlang::Effect{kind,payload,seq}`. No `CATCH subcode=`. `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS` not target wired.
