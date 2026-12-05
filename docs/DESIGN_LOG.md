@@ -352,3 +352,56 @@ Keep appending; don't delete.
 - `mxcore` assembly. 
 - `test_edit_keeps_cursor_identity`. 
 - `mxcore/docs/VISION.md` updates. 
+
+---
+
+## 2026-12-05 — `/tmp/explain.md` reviewed; two cents consolidated; request→Unit/Program mapping
+
+**Source:** `/tmp/explain.md` (812 lines) + user + assistant.  
+**Status:** append-only.  
+**Placement:** **not a new document.** Canonical consolidation added to existing `mxlang/docs/DESIGN.md` under **Appendix A** + **Appendix B**. `/tmp/explain.md` left scratch.  
+**No new doc after doc.** No `mxlang` code changed in this entry.  
+
+### What `/tmp/explain.md` got right
+
+- `Unit` vs `Program` distinction; `Registry`. 
+- Unit keeps tree+binding together; avoids stale separate tree/binding. 
+- `Unit` one source; `Program` multiple. 
+- `binding` operation ids; illustrative not actual. 
+- `Unit.symbols` vs `Program.symbols`. 
+- `op_table`; `ArcPointer`; `native_table`; `op_fingerprint`; `native_fingerprint`; `default_entry`. 
+- `OpEntry` lifecycle fields. 
+- Compiler/linker/runtime analogy rough; proposed not proven. 
+
+### Corrections / two cents
+
+- `Unit.kind` duplicate candidate with `binding[root]` if `kind==op(root)` + every-node binding. **Not proven; current seed root not bound.** 
+- `origin` vs `name`; target `name`; origin optional source id. 
+- `Unit` proposed; current seed `Doc`, no `Unit`. 
+- `Program` current shipped differs: `Doc`,`rules`,`nodes`,`entry`,`graph_mode`,`rule_defs`,`binding`,`registry`,`DOC_*`. 
+- `binding:List[Int>` `-1` is target simplification; current `Binding{stmt_ops,expr_ops,node_keys}`; root not bound. 
+- `kind` current not target. 
+- `CALL name=` in `/tmp` illustrative; current `mxlang` `CALL rule=`. 
+- `<xrule name=... params=...>`; `xrules`. 
+- `Registry` not `Dialect`. 
+- `OpSpec` authoring + `OpEntry` frozen; don’t collapse. 
+- `validate`, not `ValidateFn`. Current `CheckFn`. 
+- `effects`, not `effects_mask`. `caps`,`caps_mask`, no `CAP_*`. `Native`, not `NativeEntry`. 
+- `pos`,`activation_slots`,`opaque_children`,`opens`,`effects`,`op`,`caps_mask`,`Unit.kind`,`Symbol+Callable`,`link_check`,`PASS`,`UnwindStack`,`op` reconsiderable. 
+- `caps_mask` separate security. 
+- `opaque_children` central walker; `opens` duplicates `enter`. 
+- `activation_slots` fixed s0..s2. 
+- `pos` current POS_* + stmt_ops/expr_ops. 
+- `main=` target removed; current shipped mentions; `default_entry` optional. 
+- `DOC_RULES`,`rule_defs`,`rules`,`graph_mode`,`DOC_PROGRAM` target removed; current present. 
+- `Machine.edit` target removed. `op==bind`. `op_fingerprint`+`native_fingerprint`. 
+- no `Module`,`Document`,`Compiled`,`Task`,`Dialect`,`TagSpec`,`mxwork`,`mxdb-mongo`. 
+- no `mxlang.db/std`. no `mxlang` actors/DB. 
+
+### Request → Unit/Program mapping captured
+
+Not implemented. Host receives request; `mxlang` no I/O; no hidden side effects. Program XML vs data XML. Parse once; registered kinds; `freeze`; parse→kind→name/origin/content_hash→validate→resolve→bind→symbols→global symbols→link_check→snapshot→entry→Program→Machine. Current shipped vs target. See `DESIGN.md` Appendix B. 
+
+### Where placed
+
+`DESIGN.md` **Appendix A** lay explanation + **Appendix B** request mapping. `DESIGN_LOG` appended. No `/tmp` canonical. 

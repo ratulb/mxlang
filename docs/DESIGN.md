@@ -670,3 +670,219 @@ Append on vocabulary adopted/rejected, field proposed/removed, simplification, c
 `Doc→Unit`; `Program→Program`; `Frame→Activation`; `Signal→Directive`; `StepResult→Directive`; `check:Int→validate`; `Registry.checks→remove`; `stmt+expr→exec/eval`; `CheckFn→validate`; `Hook→narrow-only before/after`; `before/after→target drop`; `Machine.edit→remove`; `DOC_PROGRAM/DOC_RULES→kind`; `DOC_RULES→remove`; `rule_defs→remove`; `rules→remove`; `graph_mode→per-Unit`; `main=→entry argument`; `FR_*→op-defined`; `FrameRule→remove`; `SIG_*`,`CTL_*→remove`; `_push_*`,`_advance_*`,`_finish_*`,`control_kind`,`frame_rule→remove`; `DOC...→...`; wide `Effect→slim`; `CAP_*→names/bits`; `InvokableTable→native table`; `mxlang.db→mxdb`; `mxlang.std→standard registry`. 
 
 Not adopted: `ValidateFn`,`kind_flags`,`NativeEntry`,`OpEntry`-collapse,`Dialect`,`TagSpec`,`Module`,`Image`,`Document`(program),`DocumentKind`,`Compiled`,`main=`,`Task`,`mxlang.db`,`mxlang.std`,`mxlang.kernel`,`mxwork`,`mxdb-mongo`. 
+
+---
+
+## 21. Appendix A — lay explanation: `Unit`, `Program`, `OpSpec`/`OpEntry`, `Registry`
+
+This is the **corrected, polished** version of the `/tmp/explain.md` draft. It is **not a new document**; it lives here under one header. `/tmp` is scratch. **No compiler knowledge required.** 
+
+### 21.1 Two-file intuition
+
+File A `greeting.xml`:
+
+```xml
+<workflow name="greet">
+    <PRINT>Hello</PRINT>
+    <CALL rule="calculate"/>
+</workflow>
+```
+
+File B `calculations.xml`:
+
+```xml
+<xrules>
+    <xrule name="calculate">
+        <PRINT>Calculating...</PRINT>
+    </xrule>
+</xrules>
+```
+
+*(Illustration; `/tmp` uses `<CALL name="calculate"/>`, current `mxlang` shipped `CALL` uses `rule=`; exact target `CALL` attr remains a detail. Two XML files. One refers to something defined in another.)*
+
+Before execution, runtime must: read both; know tags; validate; find `calculate`; pick start; use same frozen operations. 
+
+**Some work belongs to an individual file. Other work requires looking at all files together.** That distinction is `Unit` vs `Program`. 
+
+### 21.2 `Unit` — one prepared XML source
+
+A **`Unit`** is **one source file/string after parse + prepare**. It packages related data together so they can't accidentally get separated. Not whole app. Not a `Module`. Not `Document`. 
+
+**Simplified target (not current code):**
+
+```text
+Unit {
+    tree
+    kind
+    binding
+    symbols
+    name              // diagnostics/entry; `origin` in draft is optional source id
+    content_hash      // snapshot identity
+}
+```
+
+- **`tree: XMLform`.** Actual XML structure. 
+- **`kind`.** Registered kind of unit. `<workflow>` vs `<xrules>` vs provider. VISION says target `kind` = dense op id of root tag. **No hardcoded `<workflow>` root.** 
+- **`binding`.** `node id -> dense op id`; `-1` for non-tags if single list. **Current seed differs:** `Binding{doc,stmt_ops,expr_ops,node_keys}`; only `POS_STMT`/`POS_EXPR`; root `POS_DECL` not bound; `node_keys` snapshot. 
+- **`symbols`.** Names this unit exports/defines; `Symbol` name + target. 
+- **`name`.** Source name; duplicate callable diagnostics. 
+- **`content_hash`.** Fingerprint source; detect change before restoring snapshot. 
+
+### 21.3 `Unit.kind` vs `binding[root]`
+
+`kind` separate? If `kind == op(root)` **and** `binding` includes root, **duplicate**. Keep one source. **But current seed isn't target:** no `Unit.kind`; root `<workflow>` `POS_DECL` not bound. Possible `kind` separate + executable-only binding; or derive `kind`; or `kind` registered unit kind + every-node binding. **Review candidate; not proven redundant.** Don’t drop `kind` without checking `root`, unit registration, symbols, default entry, `workflow`/`xrules`/`xrule`, provider kinds. 
+
+### 21.4 Why not just keep XML tree?
+
+If tree + binding separate, tree can change and binding stale → wrong op. `Unit` keeps tree + binding + symbols + kind + source identity together. Keeping related data together; not compiler magic. 
+
+### 21.5 `Program` — all files together
+
+A **`Program`** is complete assembled linked program ready to execute. 
+
+**Simplified target (not current code):**
+
+```text
+Program {
+    units
+    symbols              // global callable lookup
+    op_table
+    native_table
+    op_fingerprint
+    native_fingerprint
+    default_entry?
+}
+```
+
+- `units`: all `Unit`s; one or many. 
+- `symbols`: `Dict[String,Callable>` global; `Unit.symbols` local per file. `<CALL ...>` finds callable; duplicate global hard error. 
+- `op_table`: shared dense operations; `ArcPointer` shares immutable table; not operation itself. 
+- `native_table`: shared pure Mojo/host helpers; e.g. `Json.parse`; **not** XML tag. 
+- `op_fingerprint`: op table compatibility; prevent `12` changing `PRINT`→other. 
+- `native_fingerprint`: native table compatibility. 
+- `default_entry`: optional; else explicit `Machine(entry=...)`/`mxrun --entry`; default unique callable→unique workflow→error; **no `main=`.** 
+- `Registry` **not** field. 
+
+### 21.6 `Registry` — catalogue, then freeze
+
+`Registry` = available **`OpSpec`** rows + registered unit kinds + capabilities + natives. Standard tags `PRINT`,`SET`,`GET`,`IF`,`WHILE`,`CALL`,`RETURN`,...; providers add `GET_DOCUMENT`,`PUT_DOCUMENT`,`SCAN`,`SEND`,...; **no `Dialect`.** 
+
+After registration, **`freeze()`**: sort; hard duplicate; dense op ids; capability bits sorted; `op_table`; `native_table`; fingerprints; immutable. Units bind against finalized ids. Program records which frozen tables it was built against. 
+
+### 21.7 `OpSpec` vs `OpEntry` — authoring vs frozen dispatch
+
+Draft called third structure `OpEntry`. Correctly separate:
+
+- **`OpSpec`**: authoring record provider registers.
+- **`OpEntry`**: frozen hot-path entry in `op_table`. Exact Mojo TBD. 
+
+`/tmp` shows `OpEntry` fields; **not verbatim VISION.** 
+
+**VISION `OpSpec`:** `tag`,`pos`,`attrs`,`grammar`,`validate`,`eval`,`exec`,`enter`,`resume`,`unwind`,`activation_slots`,`caps`,`effects`,`root`,`opaque_children`,`opens`,`needs`. 
+
+**Correct names:** `validate`, not invented `ValidateFn`; current `CheckFn`; no `ExecFn`/`EnterFn`/`ResumeFn`/`UnwindFn`/`EvalFn` unless adopted; `caps` not `CAP_*`; `effects`, not invented `effects_mask`; `Native`, not invented `NativeEntry`. 
+
+### 21.8 What each lifecycle field means
+
+- **`tag`.** Concrete uppercase name. Not kernel hot-path string matching. 
+- **`pos`.** allowed position (statement/expression/unit/clause). **Reconsiderable** under strict self-validation + `eval`/`exec` split. Current `POS_*` + `stmt_ops`/`expr_ops`. 
+- **`validate`.** tag-owned load-time check. No `check:Int`. Noop allowed. 
+- **`eval`.** expression → `Value`. Pure/hot. Not every tag. Not fake noop. 
+- **`exec`.** statement → `Directive`. Inline leaf. Not every tag. 
+- **`enter`.** initialize activation → `Directive`. Simple leaves don’t need. Noop `DONE`. 
+- **`resume`.** child/effect finished → `Directive`. Noop `DONE`. 
+- **`unwind`.** `RETURN`/`BREAK`/`CONTINUE`/fault → `Directive`. Noop `PASS`. 
+- **`activation_slots`.** remember integer state. Fixed `s0..s2`. **Reconsiderable redundancy**; kernel needn’t prescribe. 
+- **`caps_mask`.** capability bits checked. Tag-owned `caps` + frozen check. **Kernel safety; not automatically redundant. No kernel `CAP_*`.** 
+- **`effects`.** kinds it may emit. **`effects_mask` invented; reconsiderable.** `YIELD` carries kind. 
+- **`opaque_children`.** generic walker shouldn't interpret children. **Reconsiderable** if no central walking. 
+- **`opens`.** opens activation. **Reconsiderable redundancy** if `enter` returns `PUSH` vs `DONE`. 
+- **`root`.** can be unit root. 
+- **`needs`.** load facts. Reconsiderable. 
+- **`op`.** cached op id; `op==bind(unit,node)`. 
+- **`cursor`.** child index. 
+- **`scope`.** scope handle. 
+
+### 21.9 Three responsibilities not mixed
+
+1. **`Unit`.** What one XML source contains + executable nodes + local symbols. 
+2. **`Program`.** How files fit together + global names + start + shared frozen tables. 
+3. **`Registry`/`OpSpec`/`OpEntry`.** What operations language supports + tag-owned behavior + dispatch. 
+
+### 21.10 Lay analogy
+
+- `Registry` = catalogue of available instructions, finalized. 
+- `Unit` = one prepared source file. 
+- `Program` = combined linked application. 
+- `Machine` = execution engine. 
+
+Like compiler/linker/runtime **rough analogy only**; not necessarily conventional compiler. **Proposed architecture; not fully implemented/proven.** 
+
+---
+
+## 22. Appendix B — request with XML code → `Unit` / `Program` mapping
+
+**Not implemented yet.** This is target pipeline, not claim `mxlang` accepts arbitrary request XML today. `mxlang` performs no I/O. A host/front-end receives request; `mxlang` receives already-available program source(s). 
+
+### 22.1 What counts as program vs data?
+
+- **Program XML**: source to run; root tag registered; tags known; will become `Unit`. 
+- **Data XML**: `$in`,`$msg`,`$out`,scratch,DB row; not program source; `Document` reserved; doesn’t create `Unit`. 
+- **Unknown tag** = static fault; no runtime fallback. 
+
+### 22.2 Current shipped `mxlang` mapping (evidence)
+
+Current `mxlang/mxlang/program.mojo`: 
+
+- `Program(program:XMLform, rules:Optional[XMLform], registry?)`. 
+- program `<workflow>`; rules `<xrules>`; **no `Unit`**. 
+- `Doc{tree,label,registry}`; `DOC_PROGRAM`,`DOC_RULES`. 
+- `validate_all(program,rules_tree,registry)`. 
+- `make_nodes(program)`. 
+- `make_binding(program,DOC_PROGRAM,registry)`. 
+- `make_entry(program,nodes)`. 
+- `make_rule_defs(rules_tree)`. 
+- `nodes`, `entry`, `graph_mode`, `rule_defs`, `binding`, `registry`. 
+- `rules` separate; `rule_defs`; `graph_mode`; no global callable table as target. 
+- `graph_mode = len(nodes)>0`. 
+- `main=` historically relevant in shipped code; target removes `main=`. 
+- Current `Binding` not `List[Int>` every node. 
+- `mxrun` CLI parses XML file; `mxlang` itself doesn’t fetch. 
+
+### 22.3 Target mapping when a request supplies XML code
+
+1. **Receive source(s).** Host passes raw XML string(s)/already parsed `XMLform`. Not network/file I/O in `mxlang`. 
+2. **Parse once.** `mxtree` builds `XMLform`. No repeated serialize/reparse. 
+3. **Registry first.** Standard + provider `OpSpec`s registered; **`freeze()`** before binding. 
+4. **Split sources into units.** One XML source → one `Unit`. Two files → two `Unit`s. Even one file has `Program` + `Unit`. 
+5. **Determine `Unit.kind`.** Registered root kind; `<workflow>`,`<xrules>`,`xrule`,provider. No hardcoded workflow-only. `Unit.kind` duplicate question with `binding[root]`. 
+6. **Name/origin.** source name + optional `origin`/`name`; **`content_hash`.** 
+7. **Validate shape.** `validate` per tag; `pos`,`attrs`,`grammar`,`root`,`opaque_children`. 
+8. **Resolve references.** `CALL`,`next`,`symbol:<kind>`,graph `entry=`,unit kinds,global callables. Current `CALL rule=`; `/tmp` `name=` illustration. 
+9. **Build `binding`.** `node_id -> op_id`; `-1` non-tags if single list. Current separate `stmt_ops`,`expr_ops`,`node_keys`. 
+10. **Collect symbols.** `Unit.symbols`. 
+11. **Merge globally.** `Program.symbols`. 
+12. **`link_check`.** duplicate globals; local/global collision; arity; param names; graph targets; no shadowing. 
+13. **Snapshot identity.** unit content hash + node ids. 
+14. **Select entry.** argument; `default_entry`; unique callable→unique workflow→error. Graph `entry=` inside callable is separate. No `main=`. 
+15. **Build `Program`.** units + symbols + `op_table` + `native_table` + `op_fingerprint` + `native_fingerprint`. 
+16. **Run `Machine`.** `machine.resume`, `Effect` etc. No `Machine.edit`. 
+
+### 22.4 Mapping example
+
+```text
+Request XML (File A) -> XMLform -> Unit A(tree,kind,binding,symbols=greet,name,content_hash)
+Request XML (File B) -> XMLform -> Unit B(tree,kind,binding,symbols=calculate,name,content_hash)
+
+Unit A.symbols + Unit B.symbols -> Program.symbols{greet,calculate}
+<CALL rule="calculate"> in Unit A -> resolve -> Program.symbols["calculate"]
+Unit A.binding + Unit B.binding + frozen op_table -> executable nodes
+Frozen Registry -> Program.op_table + native_table + fingerprints
+entry argument/default -> Program.default_entry or Machine(entry=...)
+Machine(Program) -> run
+```
+
+### 22.5 No request side effects hidden
+
+Parsing/validation/binding can fail statically. Runtime side effects are `Effect`s. A DB tag in request doesn’t access DB unless provider + effect sink + caps; `mxlang` itself doesn’t. `mxlang` not actors. No `mxwork`. 
+ 
