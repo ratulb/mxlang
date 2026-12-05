@@ -29,7 +29,7 @@ from mxlang import (
     MachineLimits,
     NativeCtx,
     EffectResult,
-    Signal,
+    Control,
     effect_result_from_out,
     Value,
     as_optional,
@@ -142,14 +142,14 @@ def invoke_native(table: InvokableTable, tool: Int, input: XMLform, ctx: NativeC
     return effect_result_from_out(output)
 
 
-def log_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def log_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var value = ctx.eval(x_child(node, 0))
     var text = "log:" + value.canonical()
     ctx.output.append(text)
     ctx.output_bytes += text.byte_length()
     if ctx.output_bytes > ctx.limits.max_output_bytes:
         fail("limit", "output limit exceeded", as_optional(node), ctx.steps)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
 def rules(body: String = "") -> String:
