@@ -1,785 +1,360 @@
-# Architecture proposal: kernel, dialect, extension
+# Architecture — `mxlang` kernel, tags, providers (synced)
 
-**Status:** proposal for discussion. No code has been changed to match this
-document yet.
+**Status:** non-normative companion. **No code has been changed to match this
+document.** The single source of truth is **`mxcore/docs/VISION.md`** (v0.5 /
+v0.5.1). This page summarizes the architecture **in sync with VISION**; it
+introduces no new vocabulary and no new contracts. For the lay-person guide,
+see `mxlang/docs/mxlang_in_nutsell.md`. The pre-rewrite proposal (older
+`Dialect`/`TagSpec`/`Module`/`Document`/`<task kind>` vocabulary) is preserved
+verbatim in `mxlang/docs/ARCHITECTURE.history.md` for reference; it is **not**
+normative.
 
-## Objective
-
-Split the current interpreter into independent, composable pieces so that:
-
-- the execution kernel knows only generic tags, documents, tasks, handlers, and
-  effects;
-- the standard language (Workflow + XRules) is a dialect on top of that kernel;
-- newer tags, such as database tags, arrive as extensions supplied by consumer
-  modules;
-- the workflow graph is expressed as generic `task` nodes whose `kind`
-  attribute selects behavior;
-- control structures such as `<IF>` become ordinary tag handlers that request
-  block execution instead of constructing frame state directly.
+`mxlang` has no `docs/VISION.md`; VISION lives in the `mxcore` repo.
 
 ---
 
 ## 1. The core reframe
 
-Today `mxlang` entangles three independent things:
+Three independent concerns are kept separate:
 
-| Axis | What it is today | Problem |
+| Axis | Today (seed, evidence) | Target (VISION v0.5) |
 |---|---|---|
-| **Syntax/schema** | `OpSpec` rows + a string mini-grammar | Fine internally, but not a public extension contract |
-| **Behavior** | Function pointers in `Registry` returning a wide `Signal` | Handlers can construct arbitrary control state |
-| **Orchestration** | `Program(workflow, rules)`, graph mode inferred from `start/node/decision/end` | Hard-codes Workflow/XRules/graph into the kernel |
-
-The target splits them:
+| **Syntax/schema** | `OpSpec` rows + string mini-grammar; `check:Int` | `OpSpec` (owns `validate`, declarative attrs/grammar, `symbol:<kind>`); `link_check`; **no `check:Int`/`Registry.checks`** |
+| **Behavior** | function pointers returning wide `Signal` | tags own `eval`/`exec`/`enter`/`resume`/`unwind`; return small **`Directive`** |
+| **Orchestration** | `Program(workflow, rules)`, inferred `graph_mode`, privileged `<workflow>` root, `rule_defs`, `DOC_RULES` | **`Program` of `Unit`s**; no privileged root; **callable unification**; entry is an argument |
 
 ```text
-mxtree          data: XMLform, JSON, canonical XML
-mxlang.kernel   execution: values, paths, faults, effects, frames, directives, registry
-mxlang.std      language: the standard dialect (SET, IF, GET, workflow, xrules, task kinds)
-mxlang.db       extension: GET_DOCUMENT, PUT_DOCUMENT, SCAN, REFERRERS, TXN, db effect
-mxcore/host     effects: actors, services, persistence, I/O, transport
+mxtree        data: XMLform, typed JSON, XML, canonical XML
+mxlang        pure kernel + standard tag set + Effect; depends only on mxtree
+providers     OpSpecs + effect kinds added before freeze; no kernel edit
+              (mxdb = DB provider; mxactors = actor provider; LLM = EffectSink)
+mxcore        assembly: scheduler, service, host, router; NOT interpreter/persistence/SQL
 ```
 
-Dependency direction is always downward. The kernel never imports `std`, `db`,
-or `mxcore`.
+Dependency direction is always downward. **The kernel never imports a provider,
+`mxcore`, `mxdb*`, `mxactors`, `mxpersist`, or `mx_http`.** No hidden I/O. No
+`mxlang.db`/`mxlang.std` package split in v1; no `mxwork`; `mxdb-mongo`
+deferred.
 
-**The most important decision:** the kernel knows only generic tag, document,
-task, and handler contracts. It does not know `workflow`, `xrules`, `start`,
-`node`, `decision`, `end`, `IF`, or `GET_DOCUMENT`.
-
-The shipped `mxlang` product still knows Workflow and XRules because it ships
-the standard dialect. That knowledge lives in a dialect, not in the engine.
+**Most important decision:** the kernel knows only the contracts, **not names.**
+It does not know `workflow`, `xrules`, `xrule`, `start`, `node`, `decision`,
+`end`, `IF`, `SET`, `GET`, `CALL`, `TRY`, `GET_DOCUMENT`, `SEND`, or any
+document-kind name.
 
 ---
 
-## 2. Workflow, XRules, and tags
+## 2. Kernel = five things; tag = self-sufficient
 
-Short answer:
+### Kernel owns only
 
-- **Kernel: only tags and structural kinds.**
-- **Standard dialect: Workflow and XRules are document kinds.**
-- **User-facing language: yes, it knows them, but as registered kinds, not
-  hard-coded names.**
+1. **execution loop**;
+2. **activation stack** (`Activation`);
+3. **scope/value table**;
+4. **effect parking + resumption** (`Effect`);
+5. **fuel + faults** (`Fault`).
 
-A document must not be validated by hard-coded root checks such as:
+No per-step string lookup. No boxed trait dispatch. No `Machine._push_*`/
+`_advance_*`/`_finish_*`, no `control_kind`, no `frame_rule`. **`Machine.edit`
+is removed.**
 
-```mojo
-if x_tag(program) != "workflow":
-    fail_static(program, "program root must be <workflow>")
-```
+### Tag contract (`OpSpec`)
 
-Instead the dialect declares:
-
-```text
-DocumentKind "workflow"  -> root tag "workflow",  exports tasks,    selects entry
-DocumentKind "xrules"    -> root tag "xrules",    exports callables
-DocumentKind "service"   -> possible later
-DocumentKind "agent"     -> possible later
-```
-
-That gives a generic `Document`, `Module`, and `Machine` without privileging
-two names.
-
-### What the kernel owns
+Every tag owns a fixed method set and is **self-validating**:
 
 ```text
-XMLform document handles and document ids
-Value kinds and value conversion
-Path read/write primitives ($in, $msg, $out, data)
-Fault / Effect / EffectResult
-Frame / Directive / StepResult / status table
-Dialect, TagSpec, HandlerRef, Binding
-schema-driven validation walker
-step loop and frame interpreter
+validate(ctx, node)              // attrs, children, refs, static faults; no check:Int
+eval(ctx, node) -> Value         // expressions, pure/hot
+exec(ctx, node) -> Directive     // statements; opens no activation unless it yields
+enter(ctx, act) -> Directive     // opens activation, or DONE
+resume(ctx, act, kind, arg) -> Directive
+unwind(ctx, act, kind, arg) -> Directive   // RETURN/BREAK/CONTINUE/fault; PASS falls through
 ```
 
-### What the kernel does not own
+A tag returns only **`Directive { code, arg }`**; it never mutates the stack.
+There is **no `exit`**; `unwind` is the single non-local exit. **No
+`Machine.before/after`.** (`OpSpec.before`/`after` already exists in current
+code; it is removed in target and reintroducible only **narrowly** —
+`-> None`, `before→exec→after`, own-scope, no effects, no `Directive`
+override, no cross-tag ordering; see VISION §2.1.7.)
+
+### `OpSpec` shape (target)
 
 ```text
-"workflow", "xrules", "xrule"
-"start", "node", "decision", "end"
-"IF", "SET", "GET", "CALL", "RETURN"
-"GET_DOCUMENT", "PUT_DOCUMENT", "SCAN", "REFERRERS", "TXN"
-graph_mode
-rule_params / rule effects
+OpSpec {
+  tag, pos, attrs, grammar,
+  validate, eval, exec, enter, resume, unwind,
+  activation_slots, caps, effects,
+  root, opaque_children, opens, needs
+}
 ```
 
-The engine knows tags, document kinds, task kinds, and handlers. The standard
-dialect defines Workflow and XRules on top of that.
+- `attrs` declared types: `path | name | int | expr | symbol:<kind> | bool | enum | literal`.
+- `root` — may be a unit root (no hardcoded `<workflow>`-only check; no `is_node_tag`).
+- `opaque_children` — loader doesn't walk into it.
+- `opens` — pushes child activations.
+- `needs` — declared load facts (read-only facts bag; no `CheckCtx` soup).
+- `caps` — **named capabilities** (not kernel `CAP_*`).
+- `effects` — effect kinds it may emit.
+- **No `check:Int`, no `stmt`+`expr` split, no `before`/`after` in target, no `Dialect`, no `TagSpec`, no `HandlerRef`.**
+
+### `Directive`
+
+```text
+DONE | PUSH(child) | STAY | YIELD(effect) | HALT | RAISE(kind) | PASS
+```
+
+- **Leaf rule:** `PUSH(leaf)` runs inline; temporary activation only if the leaf yields an effect.
+- **Unwind:** pop top-to-bottom asking `unwind(kind)`; first non-`PASS` wins.
+- **`FINALLY`:** `RETURN`/fault inside replaces in-flight; `DONE` preserves; still runs.
+- **Fault attribution:** innermost `PUSH` node, not parent.
+
+### `Activation` (replaces `Frame`)
+
+```text
+Activation { op, node, cursor, s0, s1, s2, scope }   // fixed-size integers
+```
+
+`Value`/`Fault` never in slots; `Value`/`Fault` in scope table or
+**`UnwindStack = List[UnwindState{kind,fault,value}]`**. `op == bind(unit,
+node)`. No `Frame`, no `FR_*`, no `FrameRule`, no `StepResult`, no byte arena,
+no provider serialization. Flat-op lowering rejected for now. Provider needing
+>3 slots uses a blob escape hatch, not a wider record.
 
 ---
 
-## 3. Program, module, workflow, xrules
+## 3. Registry, freeze, dense op table, fingerprints
 
-A compiled execution bundle is still required, but `Program` should stop
-meaning "one workflow plus optional xrules".
+A **`Registry`** is the **authoring** collection of `OpSpec`s (and registered
+unit kinds). It is mutable during registration and immutable after **`freeze()`**.
+No `Dialect`; no `DialectBuilder`/`DialectSnapshot`; no `TagSpec`.
 
-Today:
+`freeze()`:
 
-```mojo
-Program(program: XMLform, rules: Optional[XMLform])
-```
+1. normalize/sort registration order (deterministic);
+2. hard error on duplicate tag / unit kind / effect kind / capability;
+3. assign dense **op ids**;
+4. assign **capability bits sorted by name**;
+5. build dense **`op_table`** (`List[OpEntry]` thin fn ptrs + flags);
+6. build **`native_table`** (thin fn ptrs);
+7. compute **`op_fingerprint`** + **`native_fingerprint`**;
+8. make immutable; shared behind `ArcPointer`.
 
-Replace it with:
+Runtime dispatch = dense index. `mxlang` ships a standard tag set; providers
+merge in before freeze. Unknown tag = static error; no runtime fallback.
+**No `requires=` in v1.** Flat uppercase tags + hard collision.
 
-```text
-Document   = one validated document: kind, name, tree, binding, stable keys
-Symbol     = a named callable or task exported by a document
-Module     = dialect snapshot + documents + symbols + entry + version
-Machine    = executes a Module at an entry point
-```
+### Mojo constraints
 
-`Program` as a public concept is retired or kept only as a compatibility
-façade.
-
-`Workflow` becomes a `DocumentKind` that exports tasks and chooses an entry.
-`XRules` becomes a separate `DocumentKind` that exports callable symbols. A
-module can contain:
-
-```text
-one or more workflows
-zero or more libraries (xrules/rules)
-zero or more extension documents
-```
-
-The entry is explicit or selected by policy, never inferred from "the program
-tag".
-
-### Recommended API shape
-
-```mojo
-var module = Module(
-    documents = [workflow_doc, rules_doc],
-    dialect = Dialect.standard().extend(DB()),
-    entry = Entry(workflow="approval", task="start"),
-)
-
-var machine = Machine(module)
-```
-
-Convenience façade during migration:
-
-```mojo
-var machine = Machine.from_workflow(workflow_xml, libraries=[rules_xml])
-```
-
-So a compiled image is still needed, but not a privileged `program` concept.
-The correct name is `Module` (or `Image`), and Workflow/XRules are documents
-inside it.
+Registration-time traits only; runtime dispatch is table of **thin function
+pointers on a type alias**; concrete function types in fields; no captures;
+named module-level `def`s; no runtime trait-object vtable over unknown types;
+no `Machine[Registry]`. Trait-pack compile-time registration is authoring-only.
+`XMLform` arena ids/borrowed access; no per-step handle copies.
 
 ---
 
-## 4. Extension mechanism
+## 4. `Unit`, `Program`, callables, symbols, entry
 
-Extensions are how new tags and handlers reach the language without changing
-the kernel.
-
-### 4.1 Extension trait
-
-Conceptual shape, not final Mojo syntax:
-
-```mojo
-trait Extension:
-    fn name(self) -> String
-    fn version(self) -> Int
-    fn install(mut self, mut b: DialectBuilder) raises
-```
-
-Consumer module example:
-
-```mojo
-struct DB(Movable):
-    fn name(self) -> String:
-        return "db"
-
-    fn version(self) -> Int:
-        return 1
-
-    fn install(mut self, mut b: DialectBuilder) raises:
-        b.add_stmt(GetDocumentHandler())
-        b.add_stmt(PutDocumentHandler())
-        b.add_stmt(ScanHandler())
-        b.add_stmt(ReferrersHandler())
-        b.add_stmt(TxnHandler())
-        b.add_effect(DbEffectSpec())
-```
-
-Host composition:
-
-```mojo
-var dialect = Dialect.standard()
-dialect.extend(DB())
-dialect.extend(MyDomainTags())
-
-var module = Module(documents, dialect^)
-```
-
-This is **explicit static linking**, not filesystem/plugin discovery. That
-keeps the runtime deterministic and safe. Dynamic extension loading, if ever
-needed, belongs in a host, not in the interpreter.
-
-### 4.2 DialectBuilder
-
-`DialectBuilder` is the single registration point. It should support:
+### `Unit` (not `Module`, not `Document`)
 
 ```text
-add_expr(spec, ExprHandler)
-add_stmt(spec, TagHandler)
-add_decl(spec, DeclHandler)
-add_document(DocumentKind)
-add_task_kind(name, TaskKindHandler)
-add_frame(FrameRule)
-add_effect(EffectKindSpec)
-add_check(CheckHandler)
-freeze() -> DialectSnapshot
+Unit { tree, kind, binding /* node->op */, symbols, name? }
 ```
 
-Rules:
+One parsed program source. **`Document` is reserved for data documents**
+(`$in`,`$msg`,`$out`,scratch,DB row). Unit kind registered; standard kinds
+`workflow`, `xrules`, `xrule`; providers may add. No privileged root. No
+`Doc`. No `Module`. No `Image`. No `DocumentKind`.
 
-- Duplicate tag: hard startup error.
-- Duplicate document kind / task kind / effect kind: hard startup error.
-- Registration order is normalized before freeze so ids are deterministic.
-- After freeze, the dialect is immutable and shared behind `ArcPointer`.
-- Unknown tag at validation is a static error, never a runtime fallback.
-
-### 4.3 How newer handlers are discovered
-
-The language does not discover handlers by itself. The consumer links them:
+### `Program` (not `Compiled`)
 
 ```text
-stdio host:  Dialect.standard()
-db host:     Dialect.standard().extend(DB())
-agent host:  Dialect.standard().extend(DB()).extend(AgentTags())
+Program {
+  units, symbols,
+  op_table, native_table,
+  op_fingerprint, native_fingerprint,
+  default_entry?
+}
 ```
 
-Documents declare what they require:
+Linked image. **`Registry` is not a field.** No `main=`. No `Compiled`. No
+`Task`. No `rule_defs`. No `DOC_RULES`. No `graph_mode`. No privileged `rules`
+second document. No `main=`.
 
-```xml
-<workflow name="orders" version="1" requires="std/1 db/1">
-```
+### Callable unification
 
-The loader checks `requires` against installed dialect names and versions
-before validation. Missing `db` gives:
+`workflow`, `xrules`, `xrule`, provider kinds = **one callable family**.
+`workflow` = callable whose body is a statement sequence; `xrules` = unit kind
+exporting named `xrule` callables. `CALL`/`CALL`-style invocation unified.
+Bare `xrules` library runs if entry points at a callable. **No `Task` type.**
 
-```text
-static: document requires dialect 'db/1', but this host has only 'std/1'
-```
+### Symbols
 
-That is better than a generic "unknown tag `<GET_DOCUMENT>`".
+Callables global. `next to=` local to enclosing callable incl. nested blocks.
+Duplicate global = hard error. Local/global collision = hard error; no
+shadowing. `symbol:<kind>` attribute references resolved at load.
 
-### 4.4 Tag namespacing
+### Entry
 
-Recommendation for v1:
-
-- Keep flat uppercase code tags.
-- Keep collision detection as a hard error.
-- Use `requires` for clarity.
-- Do not introduce XML namespaces; `mxtree` rejects them.
-- If domains later collide, add an explicit prefix convention such as
-  `DB_GET_DOCUMENT` or a `group` field in the spec. Do not make the kernel
-  parse namespaces.
+Entry is an **argument** (`Machine(entry=...)`, `mxrun --entry`). Default:
+unique callable → unique workflow → error. **No `main=`.** Graph `entry=`
+(inside a callable) is graph start, separate.
 
 ---
 
-## 5. Handler traits and a generic step model
+## 5. Loading pipeline (no central special cases)
 
-The current `Signal` struct is too wide and lets a handler construct arbitrary
-frame state:
+1. **parse**;
+2. **resolve references** (callables, local `next`, `symbol:<kind>`, graph
+   targets, unit kinds, globals);
+3. **per-construct `validate`** (generic declaration-driven walker drives;
+   tag owns check);
+4. **`link_check`** (arity, param-name equality, target exists, collisions);
+5. **bind** node→op; callable→global symbol;
+6. **select entry**.
 
-```mojo
-struct Signal:
-    kind, block, owner, doc, counter, end, var_name,
-    local_data, caller_data, input_doc, into_path,
-    value, target, result_path, result_written, has_value
-```
-
-A consumer extension can accidentally create invalid frames.
-
-### 5.1 Replace `Signal` with a small `Directive` enum
-
-Handlers describe intent; the kernel applies frames.
-
-```mojo
-enum Directive:
-    Next
-    Run(BlockRef)
-    Loop(LoopSpec)
-    Call(CallSpec)
-    Try(TrySpec)
-    Transition(TaskRef)
-    Return(Value)
-    Break
-    Continue
-    Halt
-    Yield(EffectRequest, into: String)
-```
-
-Then the kernel has one table:
-
-```text
-Directive.Next        -> continue
-Directive.Run         -> push block frame
-Directive.Loop        -> push loop frame
-Directive.Call        -> push call frame
-Directive.Try         -> push try frame
-Directive.Transition  -> set task frame target
-Directive.Return      -> return/commit
-Directive.Yield       -> park machine
-```
-
-This gives:
-
-- a smaller handler surface;
-- no handler-owned stack corruption;
-- easier extension authoring;
-- one place for control-flow reasoning;
-- easy future directives (`Fork`, `Join`, `Wait`, `SubWorkflow`).
-
-### 5.2 Traits
-
-```mojo
-trait TagHandler:
-    fn spec(self) -> TagSpec
-    fn check(self, node: XMLform, env: CheckCtx) raises
-    fn step(self, ctx: MachineCtx, node: XMLform) raises -> Directive
-
-trait ExprHandler:
-    fn spec(self) -> TagSpec
-    fn check(self, node: XMLform, env: CheckCtx) raises
-    fn eval(self, ctx: MachineCtx, node: XMLform) raises -> Value
-
-trait DeclHandler:
-    fn spec(self) -> DeclSpec
-    fn declare(self, node: XMLform, module: ModuleBuilder) raises
-
-trait TaskKindHandler:
-    fn name(self) -> String
-    fn validate(self, task: XMLform, env: CheckCtx) raises
-    fn on_enter(self, ctx: MachineCtx, task: XMLform) raises
-    fn on_exhaust(self, ctx: MachineCtx, task: XMLform) raises
-
-trait FrameHandler:
-    fn exhausted(self) -> Directive
-    fn on_control(self, ctl: Control) -> ControlAction
-
-trait DocumentKind:
-    fn root_tag(self) -> String
-    fn validate(self, doc: XMLform, env: CheckCtx) raises
-    fn declare(self, doc: XMLform, module: ModuleBuilder) raises
-```
-
-Important performance note:
-
-> Traits are the authoring API. The registry resolves each tag to a dense op id
-> or function pointer at load time. Do not do a boxed trait-object lookup per
-> step.
-
-If Mojo trait dispatch is too expensive or awkward, use a thin adapter:
-
-```text
-trait handler -> function pointer + handler id at registration
-binding: interned tag id -> dense op id
-step: dense array index -> function pointer
-```
-
-### 5.3 `<IF><BLOCK/></IF>`
-
-Introduce `BLOCK` as a universal structural container.
-
-The `IF` handler does not know about `THEN`/`ELSE` frame mechanics. It:
-
-1. evaluates the condition,
-2. chooses a block,
-3. returns `Directive.Run(chosen_block)`.
-
-Sketch:
-
-```xml
-<IF>
-  <GT><GET path="total"/><NUM>100</NUM></GT>
-  <BLOCK role="then">
-    ...
-  </BLOCK>
-  <BLOCK role="else">
-    ...
-  </BLOCK>
-</IF>
-```
-
-Then:
-
-```text
-IfHandler:
-  condition = eval(child 0)
-  if condition: return Run(block role="then")
-  else:         return Run(block role="else") or Next
-```
-
-`WHILE` returns `Loop(block, condition)`. `TRY` returns `Try(body, catches,
-finally)`. `TASK` runs a block. The generic engine only knows "run this block",
-"loop this block", "call this symbol".
-
-`THEN`, `ELSE`, `BODY` can remain as compatibility aliases during migration,
-but the target model is `BLOCK` plus a `role` attribute.
-
-This is the key simplification: **control structures become handlers that
-return directives, not handlers that build frames.**
+No `validate_program`-only-workflow; no `validate_rules`-only-xrules; no
+`is_node_tag`; no walker special-cases (`LITERAL`,`WHILE`,`FOR`,`FOREACH`); no
+`Registry.checks`; no `check:Int`; no `before`/`after` load ordering. A
+**generic walker is fine; central special cases are not.** `Workflow`, `XRules`,
+`XRule` validate themselves; kernel doesn't know them.
 
 ---
 
-## 6. Generic workflow tasks with `kind`
+## 6. Effects, natives, faults, capabilities
 
-Replace:
+### Effects
 
-```xml
-<workflow name="approval" version="1" entry="start">
-  <start name="start">...</start>
-  <decision name="route">...</decision>
-  <node name="review">...</node>
-  <end name="approve"/>
-</workflow>
-```
+No hidden I/O. A tag emits **`Effect { kind, payload, seq }`**, parks
+(`STATUS_EFFECT`), host resolves, `machine.resume(EffectResult)` /
+`resume_fault`. `kind` dense id; `payload` request tree. **Slim:** no
+`into`/`scope`/`generation`/`effect_id`. Issuing tag's `resume` places result;
+kernel graft/write helpers. `EffectResult`/`EffectPart` are carriers. No
+callbacks; no trait objects. **`EffectSink` (host/actors) `submit`+`poll`;**
+not `mxlang`. `mxlang` imports no `DocStore`. 
 
-with:
+- DB provider tags `GET_DOCUMENT`/`PUT_DOCUMENT`/`SCAN`/`REFERRERS`/`TXN` emit
+  `<db>`; **`mxdb`, not `mxlang.db`.** Provider proof: no context handle;
+  `GET_DOCUMENT` never touches `DocStore`.
+- `SEND`/`REPLY`/`EMIT` = **`mxactors` provider**; `mxlang` standard tags don't
+  know actors.
+- `INVOKE_STATIC` standard generic effect call. `mxlang` performs no I/O.
 
-```xml
-<workflow name="approval" version="1" entry="start" requires="std/1">
-  <task name="start" kind="start">
-    <SET path="status"><TEXT>new</TEXT></SET>
-    <next task="route"/>
-  </task>
+### Natives
 
-  <task name="route" kind="decision">
-    <IF>
-      <GT><GET path="total"/><NUM>100</NUM></GT>
-      <BLOCK role="then"><next task="review"/></BLOCK>
-      <BLOCK role="else"><next task="approve"/></BLOCK>
-    </IF>
-  </task>
+Pure host fns (`Json.parse`,`Xml.get`,...). Frozen runtime table of thin fn
+ptrs; own `native_fingerprint`. Pure inline + fuel by input size; I/O/
+nondeterministic natives are **effects**. `InvokableTable` host-side only.
 
-  <task name="review" kind="task">
-    <SET path="status"><TEXT>review</TEXT></SET>
-    <next task="approve"/>
-  </task>
+### Faults
 
-  <task name="approve" kind="end"/>
-</workflow>
-```
+`Fault{code,subcode,message,detail,line,col,tag,node,step}`. **Fixed base
+codes** `type,arith,path,native,user,static,budget,limit,state,denied,rule,
+depth`. Catchability = base-code property. `TRY/CATCH` + `CATCH code=` +
+**`CATCH subcode=`**; `FINALLY`. **Extensions own subcodes, not base codes.**
+No fault-kind registry. No silent failure. `budget`/`limit`/`state`/`denied`/
+`rule`/`depth`/`static` non-catchable.
 
-### 6.1 Task kind registry
+### Capabilities
 
-`kind` selects a `TaskKindHandler`:
+**Named** permissions; declared; frozen to **bits sorted by name**; kernel
+checks bit. **No kernel `CAP_*`.** `NativeCtx`. `allow-*` manifest names. No
+hidden I/O. No provider-context mechanism; no `AnyProvider`.
 
-| kind | Behavior |
+---
+
+## 7. Fuel, snapshots, purity
+
+**Fuel** = observable behavior: one unit per statement, per loop iteration, per
+call entry. `Machine.run(fuel)` sets budget; `SUSPENDED + budget`; resumable.
+Budget tests assert suspend-and-resume equivalence. `mxrun`/`mxcore` add
+limits. No unmeasured perf claims; measured baseline. 
+
+**Snapshots.** Store **unit content hash + node ids**, not op ids/bit positions/
+hook identity. Restore re-binds; **fails closed**; `op==bind(unit,node)`;
+`op_fingerprint`+`native_fingerprint`. `UnwindStack` codec. No `Machine.edit`;
+new `Program` generation at activation boundary. **Pure kernel; no hidden I/O;
+no hidden global state.**
+
+---
+
+## 8. Provider model
+
+A **provider** returns `OpSpec`s + effect kinds, merges before freeze; **no
+kernel change**, no `Machine` edit, no grammar edit, no `check:Int`, no
+context handle. `validate` gets load facts via facts bag; runtime via effects.
+Hard duplicate error. No runtime plugin discovery. No `Dialect`. No `TagSpec`.
+`mxactors` is a provider; `mxlang` not actors. `mxdb` DB provider; `mxdb-pg`
+implementation; `mxpersist` contracts; `mxcore` assembly. `mxdb-mongo`
+deferred. No `mxwork`. No cycles; nothing depends on `mxcore`.
+
+---
+
+## 9. Term map: pre-rewrite → v0.5
+
+| Old (`ARCHITECTURE.history.md`) | v0.5 (`mxcore/docs/VISION.md`) |
 |---|---|
-| `start` | entry-eligible; normal body; outgoing transition |
-| `task` | normal body; explicit or implicit next |
-| `decision` | must transition; no fallthrough |
-| `end` | terminal; no body |
-| `wait` | extension: parks on an effect |
-| `fork` / `join` | extension: concurrency |
-| `subworkflow` | extension: calls a module |
-| `block` | extension: pure grouping |
+| `Dialect`, `DialectBuilder`, `DialectSnapshot`, `StdDialect` | `Registry` + `OpSpec` + frozen `op_table` + `native_table` + fingerprints |
+| `TagSpec` | `OpSpec` |
+| `Module`, `Image` | `Unit` (program source); `Program` (linked image); **no `Module`** |
+| `Document` (program source), `DocumentKind` | `Unit` + registered `kind`; `Document`=data only; **no `DocumentKind`** |
+| `mxlang.kernel`/`mxlang.std`/`mxlang.db` | `mxlang` pure; `mxdb`/`mxactors` providers; `mxcore` assembly; no `mxlang.db` |
+| `task kind="..."`, generic `<task>`, `Task` | callable unification; `workflow`/`xrule`/provider kinds; **no `Task`** |
+| `Signal` (wide) / `StepResult` | `Directive {code,arg}`; **no `Signal`** |
+| `Frame`, `FrameRule`, `add_frame`, `FR_*`, `StepResult` | `Activation` (7 ints); `UnwindStack`; no `FrameRule` |
+| `FrameHandler` | `enter`/`resume`/`unwind` |
+| `check:Int`, `Registry.checks`, `CheckCtx` | `OpSpec.validate`; `link_check`; facts bag |
+| `Handler`, `HandlerRef`, `StmtHandler`, `ExprHandler`, `CheckFn`, `Hook` | `validate`/`eval`/`exec`/`enter`/`resume`/`unwind`; `->Directive` |
+| `Effect {request,into,scope,generation,effect_id,effect_seq}` | `Effect{kind,payload,seq}` |
+| `CAP_*` kernel constants | named caps → bits; no kernel `CAP_*` |
+| `requires="std/1 db/1"` | skipped v1; hard collision |
+| `Machine.edit` | removed; generation swap; fail-closed restore |
+| `main=` | entry argument + default policy |
+| `Compiled` | `Program` |
+| `DOC_RULES`, `rule_defs`, `graph_mode` | callable unification / per-`Unit` |
+| `mxlang/db` extension example | `mxdb` provider |
+| `mxlang` std dialect | `mxlang` standard tag registry + `Registry` merge |
+| `mxstore`/`mxschema`/`mxdb-mongo` current | not chosen; `mxdb-mongo` deferred |
 
-The kernel knows none of these names. The standard dialect registers `start`,
-`task`, `decision`, `end`. An extension can register `wait`, `fork`, `join`,
-etc.
+### Not adopted (do not reintroduce)
 
-### 6.2 Entry selection is a policy, not a kernel rule
-
-`DocumentKind("workflow")` decides:
-
-```text
-if @entry exists: use it
-else: first kind="start"
-else: first task
-else: error
-```
-
-This replaces `make_entry()` hard-coding `start`.
-
-### 6.3 `next` becomes generic
-
-`next` is a standard statement handler returning `Directive.Transition(task)`.
-The current `_goto` logic that walks frames looking for `FR_GRAPH` becomes a
-generic "find current task frame and set its target" operation. No `FR_GRAPH`
-special case in the kernel; a task frame is just another registered frame kind.
-
-### 6.4 Linear vs graph
-
-Both are task lists:
-
-- **Linear:** tasks execute in declaration order unless a `next` redirects.
-- **Graph:** entry plus explicit transitions.
-
-The difference is policy in the workflow `DocumentKind`/task kinds, not a
-`graph_mode` bool in `Program`.
+`Module`,`Frame`,`Signal`,`StepResult`,`Dialect`,`TagSpec`,`Document`(program),
+`DocumentKind`,`Compiled`,`main=`,`Task`,`Doc`,`Image`,`rule_defs`,`DOC_RULES`,
+`graph_mode`,`check:Int`,`Registry.checks`,`OpSpec.stmt`+`expr`,`before/after`
+in target,`Machine.edit`,`Machine.before/after`,`exit`,`FrameRule`,`FR_*`,
+`SIG_*`,`CTL_*`,`_push_*`,`_advance_*`,`_finish_*`,`control_kind`,
+`frame_rule`,kernel `CAP_*`,`Effect.into/scope/generation/effect_id`,
+`InvokableTable` runtime,`mxlang.db`,`mxlang.std`,`mxlang.kernel`,
+`requires=`(v1),`mxwork`,`mxdb-mongo`,`mxstore`,`mxschema`. `mxcore` not
+interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 
 ---
 
-## 7. Target contracts
+## 10. Honest status
 
-### 7.1 TagSpec
-
-Instead of a string grammar as the public contract:
-
-```mojo
-struct TagSpec:
-    tag: String
-    class: TagClass        # Decl, Stmt, Expr, Clause, Block, Literal
-    attrs: List[AttrSpec]
-    children: List[ChildRule]
-    check: CheckHandler
-```
-
-```mojo
-struct ChildRule:
-    kind: ChildKind        # Expr, Stmt, Block, Tag("THEN"), Task
-    tag: String            # optional exact tag
-    quantifier: One | Optional | Many
-```
-
-Keep the existing string grammar parser as a convenience for `std`, but
-extensions should register structured rules directly.
-
-### 7.2 Dialect snapshot
-
-```mojo
-struct DialectSnapshot:
-    name: String
-    version: Int
-    tags: List[TagSpec]
-    stmt_ops: Dict[Int, Int]     # interned tag id -> dense op id
-    expr_ops: Dict[Int, Int]
-    documents: Dict[String, DocumentKind]
-    task_kinds: Dict[String, TaskKindHandler]
-    effects: Dict[String, EffectKindSpec]
-    checks: List[CheckHandler]
-    invokables: InvokableTable
-    allowed_caps: Int
-```
-
-`Module` holds `ArcPointer[DialectSnapshot]`. The dialect is frozen before
-validation.
-
-### 7.3 Module
-
-```mojo
-struct Module:
-    dialect: ArcPointer[DialectSnapshot]
-    documents: List[Document]
-    symbols: SymbolTable
-    entry: EntryPoint
-    version: Int
-```
-
-```mojo
-struct Document:
-    kind: String
-    name: String
-    tree: XMLform
-    binding: Binding
-    stable_keys: Dict[Int, String]
-```
-
-`Machine(module)` or `Machine(module, entry)`.
+- **`mxlang`** seeded, unverified; current code still has `Doc`,`Frame`,
+  `Signal`,`StepResult`,`Registry.checks`,`check:Int`,wide `Effect`,kernel
+  `CAP_*`,`Machine.edit`,`graph_mode`,`rule_defs`,`DOC_RULES`,`before/after`.
+  Not proven standalone. Not M1/M1.5/M2 yet.
+- **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
+  importing `mxlang`. `mxcore` evidence, not spec.
+- **`mxactors`,`mxdb`,`mxpersist`** not built/split yet. `mxdb-pg`,`mx-http`
+  shipped. `mxdb-mongo` deferred. No `mxwork`.
+- **`mxlang/spikes/`** (`spike_kernel`,`spike_registry`,`spike_frame_cost`)
+  run; **Track-B proof, not normative semantics**; not the M1.5 baseline.
+- **This doc** is non-normative; **VISION §0.2/§2/§8.1/§12/§13** authoritative.
 
 ---
 
-## 8. Execution flow after the change
+## 11. Relationship to other docs
 
-```text
-1. Host builds Dialect from std + extensions.
-2. Module parses documents, checks `requires`.
-3. Each DocumentKind validates its root and walks registered tags.
-4. DocumentKind declares symbols/tasks.
-5. TaskKind validates task bodies and transition targets.
-6. Module freezes bindings: interned tag id -> dense op id, task name -> task id.
-7. Machine executes:
-     task frame -> handler -> Directive -> kernel control table
-     statement handler -> Directive -> kernel control table
-     expression handler -> Value
-     Yield -> machine parks with Effect
-8. Host resolves Effect and calls machine.resume(...).
-```
-
-No per-step string lookup. No `if tag == "workflow"`. No DB code in the kernel.
-
----
-
-## 9. Database tags and effects
-
-Database tags are ordinary extension handlers that yield an effect:
-
-```text
-GetDocumentHandler.step(...)
-    -> validate SCHEMA/DOC/KEY children
-    -> build <db op="get" ...> request
-    -> return Directive.Yield(request, into)
-```
-
-Core `mxlang` only needs:
-
-```text
-Effect
-EffectResult
-Directive.Yield
-machine.resume / resume_fault
-```
-
-The host supplies a resolver:
-
-```text
-db resolver:     <db op="get">  -> DocStore    -> EffectResult
-invoke resolver: <invoke>       -> Invokable   -> EffectResult
-message resolver:<message>      -> host transport
-```
-
-This is already close to the current design. The change is formalizing
-`EffectKindSpec` in the dialect so DB request validation can live in the DB
-extension without the kernel knowing DB semantics.
-
-Consequence: **`GET_DOCUMENT`, `PUT_DOCUMENT`, `SCAN`, `REFERRERS`, and `TXN`
-belong in a separate `mxlang-db` extension package, not in `mxlang`.** That is
-the cleanest proof that the extension mechanism works.
-
----
-
-## 10. Migration plan
-
-Do this incrementally, with proof gates. Do not big-bang.
-
-### Phase 0: Freeze the design
-
-- Write this architecture document.
-- Inventory every hard-coded name in `mxlang/`.
-- Record baseline: test results, step throughput, validation time, module load
-  time.
-
-### Phase 1: Introduce dialect/registry without changing behavior
-
-- Add `Dialect`, `DialectBuilder`, `Extension`, `TagSpec`, `DocumentKind`.
-- Move all current `builtin_registry` rows into `StdDialect`.
-- Keep `builtin_registry()` as `Dialect.standard().freeze()`.
-- All existing tests must pass unchanged.
-
-### Phase 2: Handler traits and `Directive`
-
-- Add `TagHandler`, `ExprHandler`, `DeclHandler`, `TaskKindHandler`.
-- Add `Directive`.
-- Migrate expressions first, then simple statements, then control statements.
-- Keep a `Signal -> Directive` adapter during migration.
-- Prove no semantic change with the existing test suite.
-
-### Phase 3: Generic tasks and blocks
-
-- Add `BLOCK`.
-- Add `task kind="..."`.
-- Move `start/node/decision/end` to `TaskKindHandler`s.
-- Parse old graph tags as compatibility aliases:
-  `<start>` -> `<task kind="start">`, etc.
-- Move `next` to a standard transition handler.
-- Remove `is_node_tag`, `make_nodes`, `make_entry`, `_finish_graph`, and
-  `graph_mode` special cases.
-
-### Phase 4: Module/Image
-
-- Add `Document`, `Symbol`, `Module`.
-- Make `Program` a façade over `Module`.
-- Keep `Machine(program, rules)` working during migration.
-- Add `Machine(module)` and `Machine.from_workflow(...)`.
-- Move hot edit to module/document remapping.
-
-### Phase 5: Extract DB extension
-
-- Move DB tags, checks, rules, and effects into `mxlang-db` (or `mxdb-lang`).
-- `mxlang` core must contain zero DB references.
-- Add an integration test: `std + db` validates and runs a DB workflow; `std`
-  alone rejects it with a clear missing-dialect error.
-
-### Phase 6: Cleanup
-
-- Retire compatibility aliases.
-- Trim inherited docs.
-- Update `mxrun` to accept an explicit dialect/extension list.
-- Add extension examples: `std`, `std+db`, a custom task kind.
-
----
-
-## 11. Performance and determinism guardrails
-
-- **Resolve once, dispatch by integer.** Interned tag id to dense op id at
-  module freeze. No per-step `Dict[String, ...]`.
-- **Traits at registration, function pointers in the hot path.** If trait
-  dispatch is costly in Mojo, adapt to function pointers.
-- **No grammar-string parsing during execution.** Parse specs at dialect build
-  time.
-- **Keep documents immutable.** Handlers read node ids; clone only at ownership
-  boundaries.
-- **Small `Directive`.** Avoid the wide `Signal` with many optionals in the hot
-  path.
-- **Deterministic dialect composition.** Stable order, collision errors,
-  versioned snapshot.
-- **Persist tag names and dialect version, not numeric op ids.** Numeric ids are
-  build-local.
-- **Benchmark gate.** Every phase must show no meaningful regression in step
-  throughput, path lookup, validation, and module load.
-
----
-
-## 12. Recommended decisions
-
-1. **Kernel knows tags, documents, tasks, handlers, not Workflow/XRules.**
-2. **`mxlang.std` defines Workflow, XRules, `start/task/decision/end`, and all
-   current language tags.**
-3. **Extensions are explicit, compiled-in `Dialect` contributions.** No
-   auto-discovery.
-4. **`TagHandler`, `ExprHandler`, `DeclHandler`, `TaskKindHandler`,
-   `DocumentKind`, `Extension` are the public contracts.**
-5. **Handlers return `Directive`; the kernel owns frames.**
-6. **`BLOCK` is the universal statement container; `IF` becomes an `IfHandler`
-   returning `Run(block)`.**
-7. **Workflow children are `<task name kind>`; `kind` selects a registered
-   handler.**
-8. **`Program` is replaced by `Module` (documents + symbols + entry + dialect).**
-9. **DB is an extension that yields `<db>` effects; core has no DB tags.**
-10. **Compatibility aliases keep old documents running during migration.**
-
----
-
-## 13. Open decisions to settle before coding
-
-1. **Name:** `Module` vs `Image` vs keeping `Program`. Recommendation:
-   `Module`.
-2. **Task syntax:** `<task name kind>` vs capitalized `<TASK>`. Recommendation:
-   lowercase `task`, because it is a declaration/structural node.
-3. **`BLOCK` syntax:** `<BLOCK role="then">` vs positional blocks.
-   Recommendation: explicit `role`, so handlers are self-describing.
-4. **Old clause tags:** keep `THEN/ELSE/BODY` as aliases, or retire them
-   immediately? Recommendation: aliases first, retire after migration.
-5. **`kind` required?** Recommendation: optional with default `"task"`, but
-   explicit in examples and docs.
-6. **Implicit fallthrough vs explicit `next`:** Recommendation: explicit `next`
-   for graph workflows; declaration order only for linear workflows.
-7. **XRules naming:** keep `xrules`/`xrule`, or rename to `rules`/`rule`?
-   Recommendation: keep the existing names as the std dialect, model them
-   generically.
-8. **Tag collisions/namespacing:** flat tags + collision error + `requires`, or
-   prefixed extension tags. Recommendation: flat first, revisit only if real
-   collisions appear.
-9. **Trait dispatch:** traits as public authoring API, function pointers
-   internally. Needs a small Mojo spike to confirm.
-10. **Extension packaging:** keep `std` inside `mxlang` for now, extract DB and
-    domain extensions into separate repos. Recommendation: yes.
-11. **`requires` syntax and version policy:** document-level dialect
-    requirements. Recommendation: `requires="std/1 db/1"` checked at load.
-12. **Effect typing:** generic `<db>` tree request vs typed effect fields.
-    Recommendation: keep the tree request; add `EffectKindSpec` for validation,
-    not for kernel logic.
-
----
-
-## 14. Suggested next step
-
-Write this document, then do a small Phase 1 spike: wrap the existing
-`builtin_registry` as `Dialect.standard()` with no behavior change. That proves
-the seam before touching `Program`, `Machine`, or task syntax.
+- **`mxcore/docs/VISION.md`** — normative single source (kernel, tag contract,
+  `Unit`/`Program`, `before`/`after` §2.1.7, guardrails §8.1, glossary §12,
+  open questions §13, migration §9). 
+- **`mxlang/docs/mxlang_in_nutsell.md`** — lay-person guide; no reviewer refs.
+- **`mxlang/docs/ARCHITECTURE.history.md`** — pre-rewrite proposal; historical;
+  not normative; older vocabulary.
+- **`mxlang/docs/LANGUAGE.md`**, **`mxlang/docs/RUNTIME_INTERNALS.md`** —
+  shipped-seed reference; inherited; may mention removed layers; **not target**.
+- **`mxlang/AGENTS.md`**, **`mxcore/AGENTS.md`** — engineering rules +
+  agent guardrails.
