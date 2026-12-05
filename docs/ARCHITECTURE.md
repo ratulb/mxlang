@@ -185,6 +185,14 @@ Linked image. **`Registry` is not a field.** No `main=`. No `Compiled`. No
 `Task`. No `rule_defs`. No `DOC_RULES`. No `graph_mode`. No privileged `rules`
 second document.
 
+**Transitional name.** Today `mxlang::TargetProgram` is this linked image
+(`units`, `symbols`, `entry_unit`/`entry_node`, `frozen`), while the legacy
+`mxlang::Program` still holds one program `Unit` plus optional rules, graph
+`nodes`, string `entry`, `binding`, `rule_defs`, and an authoring
+`ArcPointer[Registry]`. `ActivationMachine` consumes `TargetProgram`;
+`Machine` consumes `Program`. There is no runtime mode switch; they are two
+entry points.
+
 ### Callable unification
 
 `workflow`, `xrules`, `xrule`, provider kinds = **one callable family**.
@@ -337,6 +345,10 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 
 ## 10. Honest status
 
+- **Two engines today.** Legacy `Program`+`Machine` (5 suites, `mxrun`,
+  examples) and target `TargetProgram`+`ActivationMachine` (9 suites). No mode
+  switch; the cutover is open. `mxlang` has no DB tags and no DB tests; DB is a
+  provider extension (`GET_DOCUMENT` etc. yield `<db>` effects).
 - **`mxlang`** seeded, unverified; current code still has `Doc`,`Frame`,
   `Signal`,`StepResult`,`Registry.checks`,`check:Int`,wide `Effect`,kernel
   `CAP_*`,`Machine.edit`,`graph_mode`,`rule_defs`,`DOC_RULES`,`before/after`.

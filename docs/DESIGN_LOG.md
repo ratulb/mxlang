@@ -1483,3 +1483,78 @@ stale-binding clearing. `pixi.toml` adds the task to `test`.
 are tombstoned, not compacted). Recursive calls no longer grow the handle table.
 
 **Proof.** `pixi run test` **624 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — findings: end-state cutover, DB composition, engine split
+
+**Context.** Discussion notes; no code changed. Captured so nothing is lost.
+
+### Two engines, no mode switch
+
+`mxlang` runs two entry points side by side: legacy `Program`+`Machine`
+(`mxlang/program.mojo`, `mxlang/machine.mojo`) and target
+`TargetProgram`+`ActivationMachine` (`mxlang/target_program.mojo`,
+`mxlang/activation_loop.mojo`). Tests pass because both paths are tested
+independently, not because the runtime switches modes. `tools/mxrun.mojo:258`
+still runs the legacy `Machine`.
+
+### What breaks if legacy is severed now (measured)
+
+Compile breaks (import legacy types):
+- `tests/test_core.mojo` (288 checks), `tests/test_graph.mojo` (28),
+  `tests/test_conformance.mojo` (24), `tests/test_program_symbols.mojo` (7),
+  `tests/test_machine_directive.mojo` (1) = **348 checks / 5 suites**.
+- `tools/mxrun.mojo`, `examples/wf_demo.mojo`, `examples/graph_demo.mojo`.
+- Public exports in `mxlang/__init__.mojo` (`Machine`, `Program`, `Doc`,
+  `Frame`, `Control`, `MachineLimits`, `builtin_registry`, `validate`,
+  natives, `CAP_*`, ...).
+
+Survives: 9 target/shared suites (276 checks) plus the import guard.
+
+No target equivalent yet:
+1. Graph mode + `next` (`start`/`node`/`decision`/`end`).
+2. Rules document (`xrules`, `rule_defs`, `--rules`).
+3. Effect execution/host (target parks `YIELD`; nothing resolves it).
+4. Native invocation, capability enforcement, sandbox (`INVOKE_STATIC`,
+   `CAP_*`, `NativeCtx`).
+5. `SEND` / message effects.
+6. Static validation: `link_unit` binds ops only; `OpSpec.validate` never runs
+   on the target path, so static errors become runtime errors.
+7. Limits, trace, `Machine.edit`/generation swap, snapshot round-trip.
+8. `workflow`/`xrule` declarations in the target profile (VISION §2 lists them
+   as standard tags, but `target_registry` does not register them).
+
+`Frame`, `Control`, `Doc`, `Signal` are target-removed names: their tests
+should be deleted, not ported.
+
+### Cutover plan (for discussion, not yet approved)
+
+1. Decide the declaration profile (standard vs embedder) in VISION §13.
+2. Close target gaps in order: declarations/entry policy -> graph/`next` ->
+   effect host/resolver -> native invocation + capability names -> validation
+   wiring -> `SEND`/`INVOKE_STATIC` as extensions.
+3. Retarget harness-only tests onto `ActivationMachine`/`TargetProgram`.
+4. Rewrite `mxrun`/examples for the target CLI.
+5. Prune exports; delete legacy modules; rename `TargetProgram`->`Program`,
+   `KernelEffect`->`Effect`.
+6. Gate: every removed test is ported or explicitly dropped here with sign-off.
+
+### Database composition question
+
+Would `<GET_DOCUMENT>` work inside `workflow`/`xrule` in the end state? Yes, if
+both are ordinary tag sets over the same kernel: dispatch is by dense op id;
+a DB tag yields a `<db>` `KernelEffect`, the machine parks, and the embedder's
+resolver resumes the same activation. Requirements: workflow tags and DB tags
+merged into one `Registry` before freeze; workflow/graph drivers must obey the
+tag contract and tolerate `YIELD`; capabilities (`db-read`/`db-write`) declared
+by DB tags and granted by the embedder. `mxlang` never touches `DocStore`.
+
+### DB tests in `mxlang` today
+
+None. No `<db>`, `GET_DOCUMENT`, `DocStore`, `DBStore`, SQL, or Postgres
+references in `mxlang/` or `tests/` (only docs). `tools/mxrun.mojo` states
+there is no actor, service, database, or network host. A future proof: register
+a fake `GET_DOCUMENT` extension that yields `<db>`, run it inside a
+workflow/xrule unit with a fake resolver, and assert the document mounts and
+the workflow continues.
