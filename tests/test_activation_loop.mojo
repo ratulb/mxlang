@@ -5,21 +5,26 @@ from mxlang import (
     DIRECTIVE_DONE,
     DIRECTIVE_PASS,
     DIRECTIVE_RAISE,
+    DIRECTIVE_YIELD,
     STATUS_DONE,
+    STATUS_EFFECT,
     STATUS_FAULTED,
     STATUS_SUSPENDED,
     UNWIND_FAULT,
     Activation,
     ActivationMachine,
     Directive,
+    EffectResult,
     OpSpec,
     Registry,
     TagCtx,
+    Value,
     get_path,
     target_registry,
     target_seq_exec,
     target_seq_resume,
     target_set_exec,
+    x_attr,
     x_text,
 )
 
@@ -57,6 +62,27 @@ def raise_fault_exec(
     _ = act
     _ = node
     return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+
+
+def ask_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var payload = XMLform("ask")
+    _ = payload.setText(x_attr(node, "q", ""))
+    ctx.emit(0, payload)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def ask_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var result = ctx.result()
+    var box = XMLform("v")
+    _ = box.setText(result.canonical())
+    ctx.write(x_attr(node, "to", ""), box)
+    return Directive(DIRECTIVE_DONE)
 
 
 def handle_fault_unwind(
@@ -208,6 +234,65 @@ def main() raises:
     m8.run()
     t.check("budget suspends", m8.status == STATUS_SUSPENDED)
     t.check("budget code", m8.fault_code() == "budget")
+
+    # 9. Effect parking: YIELD emits a slim effect and resume places the result.
+    var reg_effect = Registry()
+    reg_effect.register_op(
+        OpSpec(
+            "SEQ",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
+    reg_effect.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
+    reg_effect.register_op(
+        OpSpec(
+            "ASK",
+            "to,q",
+            "",
+            exec=ask_exec,
+            resume=ask_resume,
+        )
+    )
+    _ = reg_effect.register_effect("ask")
+    var frozen_effect = reg_effect.freeze()
+    t.check("dense effect id", frozen_effect.effect_id("ask") == 0)
+    t.check("unknown effect id", frozen_effect.effect_id("nope") == -1)
+
+    var m9 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<ASK to=\"a\" q=\"one\"/>"
+            "<ASK to=\"b\" q=\"two\"/>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        frozen_effect,
+    )
+    m9.run()
+    t.check("effect parks", m9.status == STATUS_EFFECT)
+    t.check("effect kind", m9.pending_effect.value().kind == 0)
+    t.check("effect seq first", m9.pending_effect.value().seq == 0)
+    t.check(
+        "effect payload first",
+        x_text(m9.pending_effect.value().payload) == "one",
+    )
+
+    m9.resume_effect(EffectResult.from_value(Value.from_text("A")))
+    t.check("first effect resumed", path_text(m9.data(), "a") == "A")
+    t.check("second effect parks", m9.status == STATUS_EFFECT)
+    t.check("effect seq second", m9.pending_effect.value().seq == 1)
+    t.check(
+        "effect payload second",
+        x_text(m9.pending_effect.value().payload) == "two",
+    )
+
+    m9.resume_effect(EffectResult.from_value(Value.from_text("B")))
+    t.check("effect run DONE", m9.status == STATUS_DONE)
+    t.check("second effect resumed", path_text(m9.data(), "b") == "B")
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

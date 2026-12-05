@@ -4,6 +4,8 @@
 
 from mxtree import XMLform
 
+from .effect import KernelEffect
+from .effect_result import EffectResult
 from .numbers import Value
 
 
@@ -40,6 +42,9 @@ struct TagCtx(Movable):
     var eval_child: EvalChildFn
     var read_path: ReadPathFn
     var write_path: WritePathFn
+    var effect_seq: Int
+    var pending_effect: Optional[KernelEffect]
+    var effect_result: Optional[EffectResult]
 
     def __init__(
         out self,
@@ -50,6 +55,7 @@ struct TagCtx(Movable):
         scope: Int = 0,
         steps: Int = 0,
         fuel: Int = 0,
+        effect_seq: Int = 0,
     ) raises:
         self.scope = scope
         self.steps = steps
@@ -60,6 +66,9 @@ struct TagCtx(Movable):
         self.eval_child = eval_child
         self.read_path = read_path
         self.write_path = write_path
+        self.effect_seq = effect_seq
+        self.pending_effect = Optional[KernelEffect]()
+        self.effect_result = Optional[EffectResult]()
 
     def eval(mut self, node: XMLform) raises -> Value:
         return self.eval_child(self, node)
@@ -75,3 +84,23 @@ struct TagCtx(Movable):
 
     def write(mut self, path: String, tree: XMLform) raises:
         self.write_path(self, path, tree)
+
+    def emit(mut self, kind: Int, payload: XMLform):
+        var effect = KernelEffect(kind, payload, self.effect_seq)
+        self.effect_seq += 1
+        self.pending_effect = Optional[KernelEffect](effect^)
+
+    def take_effect(mut self) raises -> KernelEffect:
+        if not self.pending_effect:
+            raise Error("mxlang::TagCtx no pending effect")
+        var effect = self.pending_effect.value().copy()
+        self.pending_effect = Optional[KernelEffect]()
+        return effect^
+
+    def set_result(mut self, result: EffectResult):
+        self.effect_result = Optional[EffectResult](result.copy())
+
+    def result(self) raises -> EffectResult:
+        if not self.effect_result:
+            raise Error("mxlang::TagCtx no effect result")
+        return self.effect_result.value().copy()

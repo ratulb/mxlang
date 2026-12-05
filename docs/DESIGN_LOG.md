@@ -1064,3 +1064,41 @@ convention to revisit with `Program.units`.
 
 `pixi run test` **429 passed, 0 failed + import guard green** (411 prior +
 18 new checks).
+
+---
+
+## 2026-12-05 — slim target `KernelEffect` + `YIELD` parking in the loop
+
+**Changed.** `mxlang` only; no `mxcore`. No `mxlang::mxcore`. No
+`mxlang::kernel`. Legacy wide `mxlang::Effect` and `Machine` untouched.
+
+### Done
+
+- Added `mxlang/effect.mojo` with `mxlang::KernelEffect{kind:Int,
+  payload:XMLform, seq:Int}`. Transitional name: it becomes `mxlang::Effect`
+  when the legacy `{request,into,scope,generation,effect_id,effect_seq}` struct
+  is retired. `into`/`scope`/`generation`/`effect_id` are not in the kernel.
+- Added target effect-kind registration: `Registry.register_effect(tag) -> Int`
+  and `FrozenRegistry.effect_id(tag) -> Int` over a dense `effect_table`
+  carried by `freeze()`. Not yet folded into `op_fingerprint`.
+- Extended `TagCtx` with `effect_seq`, `pending_effect`, `effect_result` and
+  `emit`/`take_effect`/`set_result`/`result`. Tags emit data, never call I/O.
+- Wired `YIELD` in `ActivationMachine`: on `YIELD` the kernel takes the pending
+  `KernelEffect`, parks (`STATUS_EFFECT`), and `resume_effect(EffectResult)`
+  makes the result available to the issuing activation's `resume`, which then
+  places it (VISION §0.2.4 target: routing leaves the kernel).
+- Extended `tests/test_activation_loop.mojo` to 30 checks: dense/unknown effect
+  ids, two sequential effects with `seq` 0 then 1, payloads, and `resume_effect`
+  writing results before the run completes.
+
+### Honest status
+
+`KernelEffect.kind` is a dense id but v1 tags still pass a literal kind; wiring
+a tag's kind from the frozen table waits for `Program.units`/program context.
+`EffectResult`/`EffectPart` are reused as-is. No `EffectSink` integration, no
+`resume_fault`, no effect fingerprint.
+
+### Proof
+
+`pixi run test` **441 passed, 0 failed + import guard green** (429 prior + 12 new
+effect checks).

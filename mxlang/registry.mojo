@@ -227,6 +227,7 @@ struct FrozenRegistry(Copyable, Movable):
     var op_fingerprint: String
     var native_fingerprint: String
     var allowed_caps: Int
+    var effect_table: List[String]
 
     def __init__(
         out self,
@@ -235,12 +236,14 @@ struct FrozenRegistry(Copyable, Movable):
         op_fingerprint: String,
         native_fingerprint: String,
         allowed_caps: Int,
+        effect_table: List[String],
     ):
         self.op_table = op_table.copy()
         self.native_table = native_table.copy()
         self.op_fingerprint = op_fingerprint.copy()
         self.native_fingerprint = native_fingerprint.copy()
         self.allowed_caps = allowed_caps
+        self.effect_table = effect_table.copy()
 
     def op_id(self, tag: String) -> Int:
         var lo = 0
@@ -254,6 +257,12 @@ struct FrozenRegistry(Copyable, Movable):
                 lo = mid + 1
             else:
                 hi = mid
+        return -1
+
+    def effect_id(self, tag: String) -> Int:
+        for i in range(len(self.effect_table)):
+            if self.effect_table[i] == tag:
+                return i
         return -1
 
 
@@ -301,6 +310,7 @@ struct Registry(Copyable, Movable):
     var checks: List[CheckFn]
     var invokable: InvokableTable
     var allowed_caps: Int
+    var effect_names: List[String]
 
     def __init__(out self):
         self.target_specs = List[OpSpec]()
@@ -313,6 +323,7 @@ struct Registry(Copyable, Movable):
         self.checks = List[CheckFn]()
         self.invokable = InvokableTable()
         self.allowed_caps = CAP_ALL
+        self.effect_names = List[String]()
 
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
         self.target_specs = List[OpSpec]()
@@ -325,6 +336,7 @@ struct Registry(Copyable, Movable):
         self.checks = List[CheckFn]()
         self.invokable = invokable.copy()
         self.allowed_caps = allowed_caps
+        self.effect_names = List[String]()
 
     def register_check(mut self, check: CheckFn) -> Int:
         var id = len(self.checks)
@@ -397,6 +409,14 @@ struct Registry(Copyable, Movable):
     def register_clause(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
         self.add_spec(LegacyOpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
 
+    def register_effect(mut self, tag: String) -> Int:
+        for i in range(len(self.effect_names)):
+            if self.effect_names[i] == tag:
+                return i
+        var id = len(self.effect_names)
+        self.effect_names.append(tag.copy())
+        return id
+
     def register_op(mut self, spec: OpSpec):
         self.target_specs.append(spec.copy())
 
@@ -412,6 +432,7 @@ struct Registry(Copyable, Movable):
             op_fingerprint(op_table),
             fnv1a(String(self.allowed_caps)),
             self.allowed_caps,
+            self.effect_names.copy(),
         )
 
     def spec(self, tag: String) raises -> Optional[LegacyOpSpec]:

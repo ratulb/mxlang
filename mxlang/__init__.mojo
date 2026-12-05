@@ -179,6 +179,7 @@ from .unwind import (
     UnwindState,
     UnwindStack,
 )
+from .effect import KernelEffect
 from .effect_result import (
     EFFECT_PART_TREE,
     EFFECT_PART_VALUE,

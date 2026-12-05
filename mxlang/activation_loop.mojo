@@ -28,6 +28,7 @@ from .bind import bind
 from .common import (
     KIND_INT,
     STATUS_DONE,
+    STATUS_EFFECT,
     STATUS_FAULTED,
     STATUS_RUNNING,
     STATUS_SUSPENDED,
@@ -47,6 +48,8 @@ from .directive import (
     DIRECTIVE_YIELD,
     Directive,
 )
+from .effect import KernelEffect
+from .effect_result import EffectResult
 from .fault import Fault
 from .link_unit import link_unit
 from .numbers import Value, parse_number
@@ -165,6 +168,7 @@ struct ActivationMachine(Movable):
     var steps: Int
     var max_steps: Int
     var pending: Directive
+    var pending_effect: Optional[KernelEffect]
     var fault: Fault
     var started: Bool
 
@@ -194,6 +198,7 @@ struct ActivationMachine(Movable):
         self.steps = 0
         self.max_steps = max_steps
         self.pending = Directive(DIRECTIVE_DONE)
+        self.pending_effect = Optional[KernelEffect]()
         self.fault = Fault()
         self.started = False
 
@@ -325,7 +330,13 @@ struct ActivationMachine(Movable):
                     if self.status != STATUS_RUNNING:
                         return
                 elif d.code == DIRECTIVE_YIELD:
-                    self._fail("state", "YIELD is not wired in the v1 activation loop")
+                    try:
+                        self.pending_effect = Optional[KernelEffect](self.ctx.take_effect())
+                    except e:
+                        self._fail("state", String(e))
+                        return
+                    self.pending = Directive(DIRECTIVE_STAY)
+                    self.status = STATUS_EFFECT
                     return
                 elif d.code == DIRECTIVE_PASS:
                     self._fail("state", "PASS outside unwind")
@@ -335,3 +346,12 @@ struct ActivationMachine(Movable):
                     return
         except e:
             self._fail("fault", String(e))
+
+    def resume_effect(mut self, result: EffectResult) raises:
+        if self.status != STATUS_EFFECT:
+            raise Error("state: resume_effect without a pending effect")
+        self.ctx.set_result(result)
+        self.pending_effect = Optional[KernelEffect]()
+        self.status = STATUS_RUNNING
+        self.pending = Directive(DIRECTIVE_STAY)
+        self.run()
