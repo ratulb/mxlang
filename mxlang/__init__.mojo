@@ -140,6 +140,26 @@ from .numbers import (
     parse_number,
 )
 from .native_ctx import NativeCtx
+from .unit import Symbol, Unit
+from .activation import Activation
+from .directive import (
+    DIRECTIVE_DONE,
+    DIRECTIVE_PUSH,
+    DIRECTIVE_STAY,
+    DIRECTIVE_YIELD,
+    DIRECTIVE_HALT,
+    DIRECTIVE_RAISE,
+    DIRECTIVE_PASS,
+    Directive,
+)
+from .unwind import (
+    UNWIND_RETURN,
+    UNWIND_BREAK,
+    UNWIND_CONTINUE,
+    UNWIND_FAULT,
+    UnwindState,
+    UnwindStack,
+)
 from .effect_result import (
     EFFECT_PART_TREE,
     EFFECT_PART_VALUE,
