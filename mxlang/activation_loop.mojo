@@ -458,6 +458,95 @@ def target_fail_exec(
     raise Error(code + ": " + message)
 
 
+def _ensure_path(ctx: TagCtx, path: String) raises -> XMLform:
+    var node = get_path(ctx.data, path)
+    if node:
+        return node.value()
+    set_path(ctx.data, path, "")
+    return get_path(ctx.data, path).value()
+
+
+def target_copy_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var from_path = x_attr(node, "from", "")
+    var source = get_path(ctx.data, from_path)
+    if not source:
+        raise Error("path: undefined path '" + from_path + "'")
+    var tree = source.value().clone()
+    var rename = x_attr(node, "as", "")
+    if rename.byte_length() > 0:
+        _ = tree.setTag(rename)
+    var target = _ensure_path(ctx, x_attr(node, "to", ""))
+    _ = target.appendChild(tree)
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_append_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var value = ctx.eval(x_child(node, 0)).canonical()
+    var target = _ensure_path(ctx, x_attr(node, "path", ""))
+    var child = target.addElement(x_attr(node, "tag", ""))
+    _ = child.setText(value)
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_remove_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var path = x_attr(node, "path", "")
+    var target = get_path(ctx.data, path)
+    if not target:
+        raise Error("path: undefined path '" + path + "'")
+    var parent = target.value().parent()
+    if not parent:
+        raise Error("path: cannot remove root '" + path + "'")
+    _ = parent.value().removeChild(target.value())
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_split_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var expr: Optional[XMLform] = Optional[XMLform]()
+    for i in range(x_count(node)):
+        var c = x_child(node, i)
+        if x_tag(c) != "SEP":
+            expr = Optional[XMLform](c)
+            break
+    if not expr:
+        raise Error("static: SPLIT needs an expression")
+    var text = ctx.eval(expr.value()).canonical()
+    var sep = x_attr(node, "sep", "")
+    var sep_node = _child_by_tag(node, "SEP")
+    if sep_node:
+        sep = ctx.eval(x_child(sep_node.value(), 0)).canonical()
+    if sep.byte_length() == 0:
+        raise Error("type: empty split separator")
+    var tag = x_attr(node, "tag", "item")
+    if tag.byte_length() == 0:
+        tag = String("item")
+    var target = _ensure_path(ctx, x_attr(node, "into", ""))
+    _ = target.removeChildren()
+    for part in text.split(sep):
+        var item = target.addElement(tag)
+        _ = item.setText(String(part))
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_print_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    ctx.emit(ctx.eval(x_child(node, 0)).canonical())
+    return Directive(DIRECTIVE_DONE)
+
+
 def target_halt_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -485,6 +574,11 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(
         OpSpec("RETURN", "expr?", "E E", exec=target_return_exec)
     )
+    reg.register_op(OpSpec("COPY", "from to as", "", exec=target_copy_exec))
+    reg.register_op(OpSpec("APPEND", "path tag", "E", exec=target_append_exec))
+    reg.register_op(OpSpec("REMOVE", "path", "", exec=target_remove_exec))
+    reg.register_op(OpSpec("SPLIT", "sep into tag", "SEP? E", exec=target_split_exec))
+    reg.register_op(OpSpec("PRINT", "", "E", exec=target_print_exec))
     reg.register_op(
         OpSpec(
             "TRY",
@@ -701,6 +795,9 @@ struct ActivationMachine(Movable):
 
     def fault_code(self) -> String:
         return self.fault.code.copy()
+
+    def output_text(self) -> String:
+        return self.ctx.output_text()
 
     def has_result(self) -> Bool:
         return self.ctx.has_return

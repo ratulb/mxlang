@@ -830,6 +830,70 @@ def main() raises:
     t.check("bare return empty", m42.result().canonical() == "")
 
 
+    var m43 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><COPY from=\"src\" to=\"dst\" as=\"copied\"/>"
+            "<SET path=\"got\"><GET path=\"dst/copied/item\"/></SET></SEQ>"
+        ),
+        XMLform.parse("<DOC><src><item>a</item></src><dst></dst></DOC>"),
+        target_registry(),
+    )
+    m43.run()
+    t.check("copy DONE", m43.status == STATUS_DONE)
+    t.check("copy renamed child", path_text(m43.data(), "got") == "a")
+
+    var m44 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<APPEND path=\"list\" tag=\"entry\"><TEXT>hi</TEXT></APPEND>"
+            "<APPEND path=\"list\" tag=\"entry\"><TEXT>yo</TEXT></APPEND>"
+            "<SET path=\"n\"><COUNT path=\"list\"/></SET></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m44.run()
+    t.check("append DONE", m44.status == STATUS_DONE)
+    t.check("append count", path_text(m44.data(), "n") == "2")
+
+    var m45 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><REMOVE path=\"src\"/>"
+            "<SET path=\"gone\"><EXISTS path=\"src\"/></SET></SEQ>"
+        ),
+        XMLform.parse("<DOC><src><item>a</item></src></DOC>"),
+        target_registry(),
+    )
+    m45.run()
+    t.check("remove DONE", m45.status == STATUS_DONE)
+    t.check("remove gone", path_text(m45.data(), "gone") == "false")
+
+    var m46 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SPLIT into=\"parts\" sep=\",\" tag=\"p\">"
+            "<TEXT>a,b,c</TEXT></SPLIT>"
+            "<SET path=\"n\"><COUNT path=\"parts\"/></SET></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m46.run()
+    t.check("split DONE", m46.status == STATUS_DONE)
+    t.check("split count", path_text(m46.data(), "n") == "3")
+
+    var m47 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><PRINT><TEXT>hello</TEXT></PRINT>"
+            "<PRINT><TEXT>world</TEXT></PRINT></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m47.run()
+    t.check("print DONE", m47.status == STATUS_DONE)
+    t.check("print captured", m47.output_text() == "helloworld")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

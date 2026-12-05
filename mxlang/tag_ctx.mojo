@@ -53,6 +53,7 @@ struct TagCtx(Movable):
     var fault_subcode: String
     var has_return: Bool
     var return_value: Value
+    var output: List[String]
 
     def __init__(
         out self,
@@ -83,6 +84,7 @@ struct TagCtx(Movable):
         self.fault_subcode = String("")
         self.has_return = False
         self.return_value = Value()
+        self.output = List[String]()
 
     def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
         self.unit = Optional[Unit](unit^)
@@ -121,6 +123,12 @@ struct TagCtx(Movable):
         var effect = self.pending_effect.value().copy()
         self.pending_effect = Optional[KernelEffect]()
         return effect^
+
+    def emit(mut self, text: String):
+        self.output.append(text)
+
+    def output_text(self) -> String:
+        return String("").join(self.output)
 
     def set_return(mut self, value: Value):
         self.has_return = True

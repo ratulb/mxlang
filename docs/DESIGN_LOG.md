@@ -1350,3 +1350,26 @@ stack, so this is usually fine).
 
 **Proof.** `pixi run test` **574 passed, 0 failed + import guard green** (565
 prior + 9 RETURN/finally checks).
+
+---
+
+## 2026-12-05 — target `COPY`, `APPEND`, `REMOVE`, `SPLIT`, `PRINT`
+
+**Changed.** `mxlang` only.
+
+- `COPY from= to= as=` clones the source subtree, optionally renames its tag,
+  and appends it under the target path (created when missing).
+- `APPEND path= tag=` evaluates its expression and appends a child element.
+- `REMOVE path=` detaches an existing node from its parent (root is an error).
+- `SPLIT into= sep= tag=` splits the expression text (inline `SEP` overrides
+  `sep`), clears the target, and appends one element per part.
+- `PRINT` appends the canonical expression text to `TagCtx.output`;
+  `ActivationMachine.output_text()` exposes the joined result.
+- `tests/test_activation_loop.mojo` now 153 checks.
+
+**Honest status.** No output-byte limit yet (legacy enforces one). Path
+creation uses the shared `get_path`/`set_path` helpers; mutation relies on
+handles sharing the doc arena, which the tests exercise.
+
+**Proof.** `pixi run test` **584 passed, 0 failed + import guard green** (574
+prior + 10 statement checks).
