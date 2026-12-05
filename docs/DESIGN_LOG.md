@@ -757,3 +757,23 @@ Current `mxlang::Registry` still holds legacy `mxlang::LegacyOpSpec` `specs/stmt
 ### Next
 
 Revamp `mxlang::Program`, `mxlang::Callable`, `mxlang::Symbol`, `mxlang::bind`, `mxlang::link_check`, `mxlang::Program.entry`; rewritten `mxlang::Machine` loop over `mxlang::Activation` + `mxlang::UnwindStack` + `mxlang::Directive`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; remove `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Frame`, `mxlang::Machine.edit`, `mxlang::CheckFn`, `mxlang::Registry.checks`, `mxlang::before/after`, `mxlang::LegacyOpSpec`, `CAP_*`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `mxlang::db/std/kernel`. No `mxlang::xrule`. No `<workflow>`. No `mxlang::OpEntry`.
+
+---
+
+## 2026-12-05 — `mxlang::Callable` named callable slice
+
+**Status:** committed + pushed `mxlang main 46be9fc`. Additive safe slice. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `<workflow>`. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.
+
+### Done
+
+- `mxlang::Callable` (`mxlang/mxlang/callable.mojo`): named callable; `name`, `kind`, `unit`, `node`; construct directly or from `mxlang::Symbol`; `symbol()` round-trip. No `mxlang::CallableFn`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::Task`, no `mxlang::TaskHandler`, no `mxlang::mxcore::Workflow.emit`, no `main=`, no `mxlang::OpEntry`.
+- Re-export `mxlang::Callable`.
+- Proof `tests/test_callable.mojo`; pixi `test-callable` added to `test`. `pixi run test` **360 passed, 0 failed + import guard green**.
+
+### Honest status
+
+**Not full `mxlang::Program` revamp.** `mxlang::Program` still `mxlang::Doc`; no `mxlang::Program.symbols`; no `mxlang::Unit`-based `mxlang::Program`; no `mxlang::bind`; no `mxlang::link_check`; no `mxlang::Program.entry` target; no `mxlang::Unit.binding`; no dense `mxlang::Unit.kind`. `mxlang::Symbol` + `mxlang::Callable` duplication reconsiderable; exact `mxlang::Callable` field set not settled. Current `mxlang::Symbol` `name kind unit node`; `mxlang::Unit.kind` current root tag string. Current `mxlang::CALL rule=`, `mxlang::Registry.checks`, `mxlang::CheckFn`, `check:Int`, `mxlang::LegacyOpSpec`, `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Frame`, `mxlang::Machine.edit`, `CAP_*` remain current, not target. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::xrules`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::Doc` target, no `mxlang::DOC_PROGRAM`, no `mxlang::DOC_RULES`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`, no `mxlang::OpEntry`.
+
+### Next
+
+`mxlang::bind`, `mxlang::link_check`, `mxlang::Program`, `mxlang::Program.entry`, `mxlang::Unit.binding`, dense `mxlang::Unit.kind`, `mxlang::Program.symbols`, then `mxlang::Machine`. `mxlang::Capability`, `mxlang::Native`, slim `mxlang::Effect{kind,payload,seq}`, `CATCH subcode=`, `<EQ>` before `<IF>`, `<IF>` `exec+resume`, `unwind=PASS`, M1.5, M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
