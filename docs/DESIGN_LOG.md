@@ -1373,3 +1373,30 @@ handles sharing the doc arena, which the tests exercise.
 
 **Proof.** `pixi run test` **584 passed, 0 failed + import guard green** (574
 prior + 10 statement checks).
+
+---
+
+## 2026-12-05 — multi-unit `ActivationMachine` + `CALL`
+
+**Changed.** `mxlang` only.
+
+- `Activation` gained `unit` (owning unit index); `ActivationMachine` now holds
+  `units: List[Unit]`, resolved `symbols: List[Symbol]`, an `entry_unit`, and
+  the unit that issued the current directive. `_start`, `_resume_top`,
+  `_unwind_top`, and `_spec_at` are unit-qualified, and `TagCtx` is switched to
+  the active unit before every tag call so expression binding stays correct.
+- New constructor `ActivationMachine(program: TargetProgram, data)` seeds from
+  a linked `TargetProgram` (units, callables, entry). The single-tree
+  constructor wraps its tree in a one-unit `TargetProgram`, so existing callers
+  keep working.
+- `CALL rule=` resolves a callable symbol, pushes its entry in the callee unit,
+  and on `RETURN` consumes the unwind (`STAY`), captures the value as
+  `call_value` (`call_result()`), clears `has_return`, and resumes the caller.
+  Normal callee completion continues the caller without a result.
+
+**Honest status.** Recursion is supported by the stack but untested/depth-limited
+only by fuel. `CALL` has no argument passing or `into=` binding yet. `next`,
+`SEND`, and `INVOKE_STATIC` remain.
+
+**Proof.** `pixi run test` **596 passed, 0 failed + import guard green** (584
+prior + 12 CALL/multi-unit checks).

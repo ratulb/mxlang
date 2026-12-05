@@ -104,7 +104,8 @@ from .target_exprs import (
     target_sub_eval,
     target_text_eval,
 )
-from .unit import Unit
+from .target_program import TargetProgram
+from .unit import Symbol, Unit
 from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT, UNWIND_RETURN
 
 
@@ -547,6 +548,49 @@ def target_print_exec(
     return Directive(DIRECTIVE_DONE)
 
 
+def target_call_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    var name = x_attr(node, "rule", "")
+    if name.byte_length() == 0:
+        raise Error("static: CALL missing 'rule'")
+    var found = -1
+    for i in range(len(ctx.symbols)):
+        if ctx.symbols[i].name == name:
+            found = i
+            break
+    if found < 0:
+        raise Error("static: unknown callable '" + name + "'")
+    var unit = ctx.symbols[found].unit
+    var entry = ctx.symbols[found].node
+    act.s0 = 1
+    ctx.call_unit = unit
+    return Directive(DIRECTIVE_PUSH, entry)
+
+
+def target_call_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = node
+    if act.s0 == 1:
+        act.s0 = 0
+        if ctx.has_return:
+            ctx.set_call_value(ctx.returned_value())
+            ctx.has_return = False
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_call_unwind(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    if kind == UNWIND_RETURN:
+        return Directive(DIRECTIVE_STAY)
+    return Directive(DIRECTIVE_PASS)
+
+
 def target_halt_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -579,6 +623,16 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("REMOVE", "path", "", exec=target_remove_exec))
     reg.register_op(OpSpec("SPLIT", "sep into tag", "SEP? E", exec=target_split_exec))
     reg.register_op(OpSpec("PRINT", "", "E", exec=target_print_exec))
+    reg.register_op(
+        OpSpec(
+            "CALL",
+            "rule",
+            "",
+            exec=target_call_exec,
+            resume=target_call_resume,
+            unwind=target_call_unwind,
+        )
+    )
     reg.register_op(
         OpSpec(
             "TRY",
@@ -743,11 +797,14 @@ def split_fault_code(message: String) -> Tuple[String, String]:
 # ---- kernel ----------------------------------------------------------------
 
 struct ActivationMachine(Movable):
-    var unit: Unit
+    var units: List[Unit]
+    var symbols: List[Symbol]
     var frozen: FrozenRegistry
     var ctx: TagCtx
     var stack: List[Activation]
+    var entry_unit: Int
     var root: Int
+    var directive_unit: Int
     var status: Int
     var steps: Int
     var max_steps: Int
@@ -763,12 +820,17 @@ struct ActivationMachine(Movable):
         frozen: FrozenRegistry,
         max_steps: Int = 100000,
     ) raises:
-        var unit = Unit(tree^)
-        _ = link_unit(unit, frozen)
-        var root = unit.tree.nodeId()
-        _ = bind(unit, root)
-        self.unit = unit^
-        self.frozen = frozen.copy()
+        var sources = List[XMLform]()
+        sources.append(tree^)
+        var program = TargetProgram(sources^, frozen)
+        self.units = program.units.copy()
+        self.symbols = List[Symbol]()
+        for i in range(len(program.symbols)):
+            self.symbols.append(program.symbols[i].symbol())
+        self.frozen = program.frozen.copy()
+        self.entry_unit = program.entry_unit
+        self.root = program.entry_node
+        self.directive_unit = self.entry_unit
         self.ctx = TagCtx(
             data^,
             read_path=target_read_path,
@@ -779,9 +841,44 @@ struct ActivationMachine(Movable):
         var eval_ops = List[EvalChildFn]()
         for i in range(len(self.frozen.op_table)):
             eval_ops.append(self.frozen.op_table[i].eval)
-        self.ctx.set_eval(self.unit.copy(), eval_ops^)
+        self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
+        self.ctx.set_symbols(self.symbols.copy())
         self.stack = List[Activation]()
-        self.root = root
+        self.status = STATUS_RUNNING
+        self.steps = 0
+        self.max_steps = max_steps
+        self.pending = Directive(DIRECTIVE_DONE)
+        self.pending_effect = Optional[KernelEffect]()
+        self.fault = Fault()
+        self.started = False
+
+    def __init__(
+        out self,
+        var program: TargetProgram,
+        var data: XMLform,
+        max_steps: Int = 100000,
+    ) raises:
+        self.units = program.units.copy()
+        self.symbols = List[Symbol]()
+        for i in range(len(program.symbols)):
+            self.symbols.append(program.symbols[i].symbol())
+        self.frozen = program.frozen.copy()
+        self.entry_unit = program.entry_unit
+        self.root = program.entry_node
+        self.directive_unit = self.entry_unit
+        self.ctx = TagCtx(
+            data^,
+            read_path=target_read_path,
+            write_path=target_write_path,
+            steps=0,
+            fuel=max_steps,
+        )
+        var eval_ops = List[EvalChildFn]()
+        for i in range(len(self.frozen.op_table)):
+            eval_ops.append(self.frozen.op_table[i].eval)
+        self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
+        self.ctx.set_symbols(self.symbols.copy())
+        self.stack = List[Activation]()
         self.status = STATUS_RUNNING
         self.steps = 0
         self.max_steps = max_steps
@@ -805,16 +902,22 @@ struct ActivationMachine(Movable):
     def result(self) raises -> Value:
         return self.ctx.returned_value()
 
-    def _spec_at(self, node_id: Int) raises -> OpSpec:
-        var op = bind(self.unit, node_id)
+    def call_result(self) raises -> Value:
+        return self.ctx.call_result()
+
+    def _spec_at(self, unit_idx: Int, node_id: Int) raises -> OpSpec:
+        var op = bind(self.units[unit_idx], node_id)
         if op < 0 or op >= len(self.frozen.op_table):
             raise Error("mxlang::loop bad op id " + String(op))
         return self.frozen.op_table[op].copy()
 
-    def _start(mut self, node_id: Int) raises -> Directive:
-        var act = Activation(bind(self.unit, node_id), node_id)
-        var node = self.unit.tree.nodeById(node_id)
-        var spec = self._spec_at(node_id)
+    def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
+        var unit = self.units[unit_idx].copy()
+        var act = Activation(bind(unit, node_id), node_id, unit=unit_idx)
+        var node = unit.tree.nodeById(node_id)
+        var spec = self._spec_at(unit_idx, node_id)
+        self.directive_unit = unit_idx
+        self.ctx.set_unit(unit^)
         var d = spec.exec(self.ctx, act, node)
         if d.code == DIRECTIVE_STAY:
             d = spec.enter(self.ctx, act, node)
@@ -828,8 +931,11 @@ struct ActivationMachine(Movable):
     def _resume_top(mut self) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var node = self.unit.tree.nodeById(act.node)
-        var spec = self._spec_at(act.node)
+        var unit = self.units[act.unit].copy()
+        var node = unit.tree.nodeById(act.node)
+        var spec = self._spec_at(act.unit, act.node)
+        self.directive_unit = act.unit
+        self.ctx.set_unit(unit^)
         var d = spec.resume(self.ctx, act, node)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
             self.stack[top] = act^
@@ -838,8 +944,11 @@ struct ActivationMachine(Movable):
     def _unwind_top(mut self, kind: Int) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var node = self.unit.tree.nodeById(act.node)
-        var spec = self._spec_at(act.node)
+        var unit = self.units[act.unit].copy()
+        var node = unit.tree.nodeById(act.node)
+        var spec = self._spec_at(act.unit, act.node)
+        self.directive_unit = act.unit
+        self.ctx.set_unit(unit^)
         var d = spec.unwind(self.ctx, act, node, kind)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
             self.stack[top] = act^
@@ -898,7 +1007,7 @@ struct ActivationMachine(Movable):
         if not self.started:
             self.started = True
             try:
-                d = self._start(self.root)
+                d = self._start(self.entry_unit, self.root)
             except e:
                 self._set_error(String(e))
                 d = self._unwind(UNWIND_FAULT)
@@ -927,7 +1036,10 @@ struct ActivationMachine(Movable):
                         return
                     d = self._resume_top()
                 elif d.code == DIRECTIVE_PUSH:
-                    var child = self._start(d.arg)
+                    var push_unit = self.directive_unit
+                    if self.ctx.call_unit >= 0:
+                        push_unit = self.ctx.take_call_unit()
+                    var child = self._start(push_unit, d.arg)
                     if child.code == DIRECTIVE_DONE:
                         if len(self.stack) == 0:
                             self.status = STATUS_DONE

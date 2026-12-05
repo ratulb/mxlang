@@ -8,7 +8,7 @@ from .bind import bind
 from .effect import KernelEffect
 from .effect_result import EffectResult
 from .numbers import Value
-from .unit import Unit
+from .unit import Symbol, Unit
 
 
 comptime EvalChildFn = def(mut TagCtx, XMLform) raises thin -> Value
@@ -53,6 +53,10 @@ struct TagCtx(Movable):
     var fault_subcode: String
     var has_return: Bool
     var return_value: Value
+    var has_call_value: Bool
+    var call_value: Value
+    var call_unit: Int
+    var symbols: List[Symbol]
     var output: List[String]
 
     def __init__(
@@ -84,7 +88,31 @@ struct TagCtx(Movable):
         self.fault_subcode = String("")
         self.has_return = False
         self.return_value = Value()
+        self.has_call_value = False
+        self.call_value = Value()
+        self.call_unit = -1
+        self.symbols = List[Symbol]()
         self.output = List[String]()
+
+    def set_unit(mut self, var unit: Unit):
+        self.unit = Optional[Unit](unit^)
+
+    def set_symbols(mut self, symbols: List[Symbol]):
+        self.symbols = symbols.copy()
+
+    def take_call_unit(mut self) -> Int:
+        var unit = self.call_unit
+        self.call_unit = -1
+        return unit
+
+    def set_call_value(mut self, value: Value):
+        self.has_call_value = True
+        self.call_value = value.copy()
+
+    def call_result(self) raises -> Value:
+        if not self.has_call_value:
+            raise Error("mxlang::TagCtx no call value")
+        return self.call_value.copy()
 
     def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
         self.unit = Optional[Unit](unit^)

@@ -18,6 +18,7 @@ from mxlang import (
     OpSpec,
     Registry,
     TagCtx,
+    TargetProgram,
     Value,
     get_path,
     target_registry,
@@ -892,6 +893,62 @@ def main() raises:
     m47.run()
     t.check("print DONE", m47.status == STATUS_DONE)
     t.check("print captured", m47.output_text() == "helloworld")
+
+
+    var call_sources = List[XMLform]()
+    call_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"sub\"/>"
+            "<SET path=\"after\"><TEXT>yes</TEXT></SET></SEQ>"
+        )
+    )
+    call_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"sub\"><SET path=\"x\"><TEXT>v</TEXT></SET>"
+            "<RETURN><TEXT>r</TEXT></RETURN></SEQ>"
+        )
+    )
+    var call_program = TargetProgram(call_sources^, target_registry())
+    var m48 = ActivationMachine(call_program^, XMLform("data"))
+    m48.run()
+    t.check("call DONE", m48.status == STATUS_DONE)
+    t.check("call ran callee", path_text(m48.data(), "x") == "v")
+    t.check("call continued caller", path_text(m48.data(), "after") == "yes")
+    t.check("call captured return", m48.call_result().canonical() == "r")
+    t.check("call cleared return", not m48.has_result())
+
+    var plain_sources = List[XMLform]()
+    plain_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"plain\"/>"
+            "<SET path=\"after\"><TEXT>ok</TEXT></SET></SEQ>"
+        )
+    )
+    plain_sources.append(
+        XMLform.parse("<SEQ name=\"plain\"><SET path=\"p\"><TEXT>1</TEXT></SET></SEQ>")
+    )
+    var plain_program = TargetProgram(plain_sources^, target_registry())
+    var m49 = ActivationMachine(plain_program^, XMLform("data"))
+    m49.run()
+    t.check("call plain DONE", m49.status == STATUS_DONE)
+    t.check("call plain ran", path_text(m49.data(), "p") == "1")
+    t.check("call plain continued", path_text(m49.data(), "after") == "ok")
+    t.check("call plain no result", not m49.has_result())
+
+    var fin_sources = List[XMLform]()
+    fin_sources.append(XMLform.parse("<SEQ><CALL rule=\"fin\"/></SEQ>"))
+    fin_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"fin\"><TRY><BODY><RETURN><TEXT>z</TEXT></RETURN></BODY>"
+            "<FINALLY><SET path=\"callee_fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY></SEQ>"
+        )
+    )
+    var fin_program = TargetProgram(fin_sources^, target_registry())
+    var m50 = ActivationMachine(fin_program^, XMLform("data"))
+    m50.run()
+    t.check("call fin DONE", m50.status == STATUS_DONE)
+    t.check("call fin ran finally", path_text(m50.data(), "callee_fin") == "yes")
+    t.check("call fin result", m50.call_result().canonical() == "z")
 
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
