@@ -798,3 +798,7 @@ Not full target `mxlang::Registry.freeze`: no full native-table fingerprint; no 
 ### Next
 
 `mxlang::link_check`; `mxlang::Program` `mxlang::Unit`s + `mxlang::Program.symbols` + `mxlang::Program.entry`; dense `mxlang::Unit.kind`; `mxlang::mxlang::Machine`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`; M1.5; M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
+
+### Correction
+
+Previous `Next` typo: target name is `mxlang::Machine`, not `mxlang::mxlang::Machine`. No `mxlang::mxlang`, no `mxlang::mxcore`, no `mxlang::xrules`, no `mxlang::xrule`, no `mxlang::db/std/kernel`.
