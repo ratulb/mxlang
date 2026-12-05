@@ -802,3 +802,20 @@ Not full target `mxlang::Registry.freeze`: no full native-table fingerprint; no 
 ### Correction
 
 Previous `Next` typo: target name is `mxlang::Machine`, not `mxlang::mxlang::Machine`. No `mxlang::mxlang`, no `mxlang::mxcore`, no `mxlang::xrules`, no `mxlang::xrule`, no `mxlang::db/std/kernel`.
+
+---
+
+## 2026-12-05 — `mxlang::link_check` safe slice
+
+**Next action started + tested + committed.** `mxlang main 4fca192`. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `<workflow>`. No `mxlang::db/std/kernel`.
+
+### Done
+
+- `mxlang::link_check(callables: List[mxlang::Callable>)`; after resolve; not runtime seventh method; tag-owned later.
+- rejects empty `mxlang::Callable.name`, empty `kind`, `unit<0`, missing target `node<0`, duplicate global name hard error.
+- No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::CheckFn`, no `mxlang::Registry.checks`, no `check:Int`, no `mxlang::Signal`, no `mxlang::StepResult`, no `mxlang::Frame`, no `mxlang::Machine.edit`, no `mxlang::before/after`.
+- Proof `tests/test_link_check.mojo`; pixi `test-link-check`; `pixi run test` **372 passed, 0 failed + import guard green**.
+
+### Honest status
+
+Safe slice only. Not full `mxlang::link_check`: no arity check, no param-name equality, no graph target check, no local/global collision check, no `symbol:<kind>`, no `mxlang::Program` integration, no `mxlang::bind` callable->global symbol. `mxlang::Callable` fields reconsiderable. Current `mxlang::Program` `mxlang::Doc`; no `mxlang::Program.symbols`; no `mxlang::Program.entry` target. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::xrules`, no `mxlang::Doc`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`, no `mxlang::OpEntry`.
