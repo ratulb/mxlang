@@ -17,13 +17,14 @@ struct Symbol(Copyable, Movable):
         self.node = node
 
 
-struct Unit(Movable):
-    # Parse once. Own the tree. No `XMLform.copy()`, no `XMLform.clone()`.
+struct Unit(Copyable, Movable):
+    # `copy()` aliases the arena; `clone()` isolates. Parse once at the boundary.
     var tree: XMLform
     var kind: String
     var label: Int
     var symbols: List[Symbol]
     var binding: List[Int]
+    var kind_op: Int
 
     def __init__(out self, var tree: XMLform, label: Int = 0) raises:
         self.kind = x_tag(tree).copy()
@@ -31,9 +32,10 @@ struct Unit(Movable):
         self.label = label
         self.symbols = List[Symbol]()
         self.binding = List[Int]()
+        self.kind_op = -1
 
     def add_symbol(mut self, symbol: Symbol):
-        self.symbols.append(symbol^)
+        self.symbols.append(symbol.copy())
 
     def add_binding(mut self, node: Int, op: Int):
         while len(self.binding) <= node:

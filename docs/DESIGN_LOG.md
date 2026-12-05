@@ -1102,3 +1102,26 @@ a tag's kind from the frozen table waits for `Program.units`/program context.
 
 `pixi run test` **441 passed, 0 failed + import guard green** (429 prior + 12 new
 effect checks).
+
+---
+
+## 2026-12-05 — target `Program.units` + `Unit.symbols` loader
+
+**Changed.** `mxlang` only.
+
+- `Unit` is now `Copyable` (copy aliases the arena; no implicit tree clone) and
+  carries `kind_op: Int` (dense root op id, `-1` until linked). Legacy `kind`
+  string and `label` are unchanged.
+- Added `mxlang::TargetProgram{sources -> units, symbols, entry_unit,
+  entry_node, frozen}`: links every source `Unit` against one frozen table,
+  sets `kind_op`, collects root `name=` callables into `Unit.symbols` and
+  `TargetProgram.symbols`, selects `(unit,node)` entry, and runs `link_check`.
+  `set_entry(unit,node)` rebinds; `add_symbol` re-checks duplicates.
+- Transitional name: legacy `Program` still drives legacy `Machine`.
+
+**Honest status.** Symbols are root `name=` callables only; per-node symbols,
+rule units, and `Program.units` in the *legacy* `Program` wait for the engine
+swap. `TargetProgram` is not yet consumed by `ActivationMachine`.
+
+**Proof.** `pixi run test` **461 passed, 0 failed + import guard green** (441
+prior + 20 target-program checks).

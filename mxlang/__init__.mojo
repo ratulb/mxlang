@@ -384,3 +384,4 @@ from .fault import (
 )
 from .machine import Machine, node_for
 from .program import Doc, Program
+from .target_program import TargetProgram
