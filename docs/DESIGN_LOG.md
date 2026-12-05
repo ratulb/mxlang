@@ -1,0 +1,354 @@
+# `mxlang` design log — append only
+
+**This file is append-only.**  
+Do **not** delete, rewrite, silently correct, or renumber old entries.  
+A correction is a **new appended entry** linked by `corrects`, `supersedes`, `reopens`, `restarts`.  
+Keep ongoing considerations, debate, discussions, rejected names, rejected fields, and open questions. Nothing is thrown away.  
+`mxlang/docs/DESIGN.md` = current synthesis.  
+`mxcore/docs/VISION.md` = normative single source.  
+`mxlang/docs/ARCHITECTURE.md` = synced non-normative companion.  
+`mxlang/docs/ARCHITECTURE.history.md` = preserved pre-rewrite proposal.  
+`mxlang/docs/mxlang_in_nutsell.md` = lay guide.  
+`mxlang/docs/LANGUAGE.md`, `mxlang/docs/RUNTIME_INTERNALS.md` = shipped-seed reference; not target.  
+**Append; don't claim.** No entry proves code; tests + proof gates prove. No `mxwork`. No `mxdb-mongo`.
+
+---
+
+## 2026-12-05 — Objective: write `DESIGN.md` + append-only `DESIGN_LOG.md`
+
+**Source:** user + assistant.  
+**Status:** implemented.  
+**Decision:** Create `mxlang/docs/DESIGN.md` (implementation-grade, non-normative) and `mxlang/docs/DESIGN_LOG.md` (append-only).  
+**Roles:** VISION normative; DESIGN how; log history.  
+**Retrace/retreat/restart:** If a field/name/method is removed, log why, what breaks, what would restore it; re-prove.  
+**Corrects:** prior Plan-mode messages saying can't write; user switched agents + `Go`.
+
+---
+
+## 2026-12-05 — Core ownership principle
+
+**Source:** user-pasted text (`Pasted text(20261205-024708).txt`) + assistant analysis.  
+**Status:** adopted as guiding principle; not new normative vocabulary.  
+
+**Principle verbatim intent:**
+
+> The component that owns a piece of behaviour should also own the decisions about that behaviour. The scheduler or executor should coordinate, not take over that responsibility.
+>
+> For example, the executor shouldn't know how an IF validates its children, how a CALL checks its arguments, or how a RETURN behaves. It should dispatch to the appropriate implementation and act on the Directive it receives.
+>
+> And importantly, if a particular lifecycle operation doesn't apply to a tag, that tag should simply do nothing for that operation. We shouldn't invent central logic to compensate.
+
+**VISION reference:** `mxcore/docs/VISION.md` states tags own **`validate`**, **`enter`**, **`resume`**, **`unwind`**, **`exec`**, **`eval`**; kernel applies returned **`Directive`**; kernel = loop + `Activation` + scope + effect parking + fuel + faults.
+
+**Not just `check:Int`.** It changes re-examination of entire design. Ownership ≠ no contract. 
+
+**Old disease:** outside entities mind others' business; tightly coupled spaghetti.  
+**New disease test:** central tag-specific logic, duplicated state, duplicated phases, invented scaffolding. 
+
+---
+
+## 2026-12-05 — `var validate: ValidateFn` concern; `validate` vs ownership
+
+**Source:** user + assistant.  
+**Status:** corrected.  
+
+User question: `"var validate: ValidateFn"` — do we need things like these if statement/expression etc mind own business? Deviating from `mxcore/docs/VISION.md`? Biased by existing code?
+
+**Answer:**
+
+- **`validate` field is in VISION target `OpSpec`.** It replaces `check:Int`. 
+- But **`ValidateFn` name is invented.** Current seed has **`CheckFn`**. Use **`validate`**; exact Mojo alias TBD. 
+- **Not external code minding business.** Tag registers own check. 
+- **Uniform contract + dense dispatch + kernel facts + effects + results still needed.** 
+- **Partly biased:** started from current `mxlang` `OpSpec` + `check` + `stmt` + `expr` + `Hook` + `before`/`after`. Not proof; target revamps. 
+- **My pseudo scaffolding rejected** unless later adopted. 
+
+---
+
+## 2026-12-05 — Redundancy re-examination under ownership
+
+**Source:** user + assistant.  
+**Status:** open review.  
+
+**Question:** If each piece minds own business; scheduler/executor just calls; noop pass-through for non-applicable lifecycle; what other things could be redundant?
+
+**Already removed:** `check:Int`,`Registry.checks`,`validate_program`,`validate_rules`,`is_node_tag`,`LITERAL`/`WHILE`/`FOR`/`FOREACH` special cases,`Signal`,`StepResult`,`Frame`,`FrameRule`,`FR_*`,`SIG_*`,`CTL_*`,`control_kind`,`frame_rule`,`_push_*`,`_advance_*`,`_finish_*`,`Machine.edit`,`Machine.before/after`,`before`/`after`,`DOC_PROGRAM`,`DOC_RULES`,`Doc.label`,`rules`,`rule_defs`,`DOC_RULES`,`graph_mode`,`main=`,privileged `<workflow>`,`Dialect`,`TagSpec`,`DialectBuilder`,`DialectSnapshot`,`Document`,`DocumentKind`,`Module`,`Image`,`Compiled`,`Task`,`Effect.into/scope/generation/effect_id`,kernel `CAP_*`,`InvokableTable`,`HandlerRef`,`mxlang.db/std/kernel`,`mxwork`,`mxdb-mongo`. 
+
+**My pseudo rejected:** `ValidateFn`,`OpEntry`-collapse,`kind_flags`,`*Fn`,`NativeEntry`,`DONE=0`,etc. 
+
+**Reconsiderable not proven:** `pos`,`attrs`,`grammar`,`root`,`opaque_children`,`opens`,`needs`,`activation_slots`,`effects`,`caps`,`caps_mask`,`effects_mask`,`link_check`,`PASS`,`UnwindStack`,`op`,`Symbol`+`Callable`,`effects`,`Unit.kind`. 
+
+**Not redundant:** kernel five; contract; `Directive`; `Activation`; `UnwindStack`; `Value`; `Fault`; `Effect`; `EffectResult`; `EffectPart`; `EffectSink`; `Unit`; `Program`; `Registry`; `OpSpec`; `op_table`; `native_table`; `Symbol`; `Callable`; `Capability`; scope; `MachineLimits`; fuel; facts; `CATCH`; `FINALLY`; fingerprints; content hash; provider freeze; no hidden I/O. 
+
+**Principle:** don't make kernel smarter about tags; make tags self-sufficient; keep kernel small. 
+
+---
+
+## 2026-12-05 — Noop vs absent operation; measure
+
+**Source:** user-pasted analysis + assistant.  
+**Status:** open measurement.  
+
+**Received fragment:** "...ion to be absent and have the dispatcher skip it."  
+
+**User:** "I would lean towards the first initially if it keeps dispatch simple and predictable. But we should measure the trade-off before deciding."  
+
+**Two options:**
+
+1. **common no-op implementation**; 
+2. **operation absent; dispatcher skips it.** 
+
+**No artificial work.** Noop returns: `validate` success; `exec` `DONE`; `enter` `DONE`; `resume` `DONE`; `unwind` `PASS`. **Not** fake `eval`. Non-expr `eval` not called. Simple leaves no `enter`. No central compensation. 
+
+**Lean no-op initially** if dispatch simple/predictable. **Measure** noop stable table + no branch vs absent smaller table + branch; Track B + conformance. 
+
+**Separate six vs one `call(phase,...)`** open; not proven. `validate` separate; `eval` returns `Value`; `exec` returns `Directive`; `enter/resume/unwind`. `link_check` optional after refs; not runtime seventh. `before`/`after` target drop. 
+
+---
+
+## 2026-12-05 — User-pasted field review, groups 1–3
+
+**Source:** user-pasted text + assistant.  
+**Status:** preserved; revision candidates; not confirmed redundancies.  
+
+**Common question:** Who actually needs this information to do their job? tag itself / loader only / scheduler-executor coordination / nobody. 
+
+### Group 1: fields carrying someone else's responsibility?
+
+| Field | My assessment | Why |
+|---|---|---|
+| `pos` | Questionable | If tag validates where it can appear, does generic loader need position rules? |
+| `activation_slots` | Potentially redundant | If tag owns activation state, why operation table prescribe slot count? |
+| `caps_mask` | Needs clarification | Kernel must enforce permissions; tag declares requirements vs derived metadata? |
+| `effects_mask` | Needs clarification | If tag decides which effects it emits, does kernel need separate possible-effects declaration? |
+| `opaque_children` | Questionable | Why should generic tree walker know how a particular tag treats children? Could be tag responsibility. |
+| `opens` | Potentially redundant | If `enter` determines whether activation is needed, does dispatcher need separate flag? |
+
+**Common theme:** are fields genuinely needed by kernel to coordinate, or instructions telling kernel how to deal with individual tags? **Performance can retain; demonstrate, don't assume.** 
+
+### Group 2: dispatch mechanisms, not necessarily redundant
+
+| Field | My assessment |
+|---|---|
+| `validate` | dispatch entry for tag-owned validation |
+| `eval` | dispatch entry for tag-owned expression evaluation |
+| `exec` | dispatch entry for tag-owned statement execution |
+| `enter` | dispatch entry for tag-owned activation setup |
+| `resume` | dispatch entry for tag-owned resumption |
+| `unwind` | dispatch entry for tag-owned unwinding |
+
+**Not removing simply because tags own behavior.** Function pointers let scheduler/executor call appropriate implementation without knowing tag. 
+
+**Noop vs absent:** Option A noop; Option B absent. No artificial behavior. (Fragment was truncated in source; completed here; not claiming original had more.) 
+
+### Group 3: program structure (less suspicious)
+
+| Field | My assessment |
+|---|---|
+| `Unit.tree` | Necessary: source structure |
+| `Unit.binding` | Useful: maps nodes to operation IDs |
+| `Unit.symbols` | Likely necessary for collecting exported definitions |
+| `Unit.name` | Useful for diagnostics |
+| `Unit.content_hash` | Useful for snapshot identity |
+| `Program.units` | Necessary: linked program sources |
+| `Program.symbols` | Necessary if callables globally resolved |
+| `Program.op_table` | Necessary for dispatch |
+| `Program.native_table` | Necessary for pure native dispatch |
+| `op_fingerprint` | Useful for compatibility checks |
+| `native_fingerprint` | Useful for compatibility checks |
+| `default_entry` | Useful, although entry selection could be external argument |
+
+---
+
+## 2026-12-05 — `Unit.kind` vs `Unit.binding[root]` duplication
+
+**Source:** user-pasted + current `mxlang/mxlang/binding.mojo`.  
+**Status:** corrected; investigate before keeping both.  
+
+**User observation:** `Unit.kind` = dense op id of root tag; `binding` maps every node id to op id; root may duplicate `binding[root]`. Investigate. 
+
+**My candidate.** If `kind == op(root)` and `binding` includes root, **duplicate**. One source of truth. 
+
+**Correction:** current seed is not already in target. `mxlang/mxlang/binding.mojo` currently:
+
+```text
+Binding { doc, stmt_ops, expr_ops, node_keys }
+```
+
+- only `POS_STMT` + `POS_EXPR`;
+- **root `<workflow>` `POS_DECL` not bound**;
+- `node_keys` snapshot identity;
+- `Unit`, `Unit.kind` proposed target, not current `mxlang`. 
+
+**Earlier blanket claim “binding already maps every node ID to operation ID” is inaccurate for current code.** `mxcore/docs/VISION.md` target says `node->op` binding array; verify whether root/clauses/non-tags included. 
+
+**Possible layouts:** `kind` separate + executable-only binding; `kind==op(root)` + every-node binding; `kind`=registered unit kind + every-node binding; derive `kind`. 
+
+**Recommendation:** keep one source. Don’t drop `kind` without checking root unit registration, `root`, symbols, default entry, `workflow`/`xrules`/`xrule`, provider kinds. 
+
+**Five candidates + caps + kind:** `pos`,`activation_slots`,`opens`,`opaque_children`,`effects_mask`, `Unit.kind`, `caps_mask` separate security. 
+
+**Qualification:** proposed architecture, not verified implementation. Not confirmed redundancy. 
+
+---
+
+## 2026-12-05 — Six lifecycle operations: real responsibilities vs pointer count
+
+**Source:** user-pasted + assistant.  
+**Status:** open.  
+
+**Six responsibilities:** `validate`, `eval`, `exec`, `enter`, `resume`, `unwind`. Some tags need all; others one/two. **Executor only dispatches + applies `Directive`.** Consistent with kernel vs tag split. 
+
+**Biggest architectural question:** are six independent responsibilities really six separate function pointers? 
+
+**Possible reductions not adopted:** combine `enter`/`resume`/`unwind`; single `call(phase,...)`; combine `exec`; `link_check`. 
+
+**Noop vs absent is separate.** **Not reducing without proof.** 
+
+**Correction:** `mxlang` current seed has `stmt`+`expr`+`check`+`before`+`after`, not six target ops. `mxcore/docs/VISION.md` adopts six target + `Directive`; not current code. 
+
+---
+
+## 2026-12-05 — `OpSpec`/`OpEntry` + `ValidateFn` correction
+
+**Source:** assistant plan + correction + user pushback.  
+**Status:** corrected.  
+
+**Don’t lock `var validate: ValidateFn`.** `validate` field in VISION; `ValidateFn` invented. Current `CheckFn`. 
+
+**Don’t collapse `OpSpec` + `OpEntry`.** VISION `OpSpec` authoring + `op_table` `List[OpEntry>`. `OpEntry` name in VISION; exact Mojo layout TBD. 
+
+**Don’t invent** `kind_flags`, `NativeEntry`, `ExecFn`,`EnterFn`,`ResumeFn`,`UnwindFn`,`EvalFn`,`LoadCtx`,etc. `Symbol`,`Callable`,`Capability`,`Native` VISION; `*Fn` not. 
+
+**No verbatim my pseudo.** Exact Mojo syntax in code. 
+
+---
+
+## 2026-12-05 — Scheduler / executor ownership
+
+**Source:** user + assistant.  
+**Status:** adopted.  
+
+**Scheduler/executor coordinate; don't take over.** `mxlang` `Machine`/dispatch just calls; `match` on `Directive.code`, not tag name. No construct state in machine. No `_push_*`,`_advance_*`,`_finish_*`,`control_kind`,`frame_rule`,`check`. 
+
+**`mxlang` not actor scheduler.** `mxactors` provider coordinates effects; `EffectSink submit/poll`. `mxdb`/`mxdb-pg` effect execution. `mxcore` assembly. Not `mxlang`. 
+
+**No `mxlang.db/std`.** `mxdb`,`mxactors` providers. 
+
+---
+
+## 2026-12-05 — `before` / `after` reintroduction
+
+**Source:** `mxcore/docs/VISION.md` §2.1.7 + assistant.  
+**Status:** append-only.  
+
+**Current:** `OpSpec.before/after`,`Hook->None`,`before->stmt->after`,statements only,noop,no `Directive`,no `Machine.before/after`. Only spike in-tree. 
+
+**Target:** dropped. **Narrow-only reintroduction** if needed; not `Machine.before/after`; no cross-tag ordering; no `Directive` override; no effects; own-scope; `op_fingerprint`; noop; no `check:Int`; no `exit`; observability via `EffectSink`. 
+
+**Could `before`/`after` inside `enter/exec/resume` suffice?** Often. 
+
+---
+
+## 2026-12-05 — Append-only correction rules
+
+**Source:** user + assistant.  
+**Status:** adopted.  
+
+**Nothing thrown away.** Keep rejected names/fields to retrace/retreat/restart. 
+
+**Don't rewrite.** Append `corrects` entries. 
+
+**Retreat condition:** if deleted something essential, restore + re-prove. 
+
+**Restart condition:** reopen requires recorded why + what breaks + what must return + test. 
+
+---
+
+## 2026-12-05 — Corrections: single source + `mxlang` has no VISION
+
+**Source:** user correction + assistant.  
+**Status:** corrected.  
+
+User: "`~mxlang` has no docs/VISION.md... I specifically said 'this repo'... that should make it clear that I meant 'mxcore' because that is where we are sitting on!" 
+
+**Correct.** Compare `mxlang/docs/ARCHITECTURE.md` with **`mxcore/docs/VISION.md`.** `mxlang` has no `docs/VISION.md`. Single source `mxcore/docs/VISION.md`. Don't repeat. 
+
+**Current working dir `/home/ubuntu/mxcore`.** `mxlang` sibling `/home/ubuntu/mxlang`. 
+
+---
+
+## 2026-12-05 — `ARCHITECTURE.md` synced rewrite preserved history
+
+**Source:** user + assistant.  
+**Status:** append-only.  
+
+`mxlang/docs/ARCHITECTURE.md` synced non-normative rewrite; original preserved `mxlang/docs/ARCHITECTURE.history.md`. Old `Dialect`,`TagSpec`,`Module`,`Document`,`DocumentKind`,`<task kind>`,`Signal`,`Frame`,`FrameRule`,`check:Int`,`CAP_*`,`requires`,`Machine.edit`,`mxlang.db/std`,`mxlang.kernel`,`Compiled`,`main=`,`Task`,`Image`,`DOC_RULES`,`rule_defs`,`graph_mode` in history **not** target. 
+
+---
+
+## 2026-12-05 — `mxlang_in_nutsell.md`
+
+**Source:** user + assistant.  
+**Status:** append-only.  
+
+`mxlang/docs/mxlang_in_nutsell.md` lay-person guide; no reviewer references; honest current vs target; not normative. 
+
+---
+
+## 2026-12-05 — Spikes Track B preserved
+
+**Source:** `mxlang/spikes/`.  
+**Status:** append-only.  
+
+`spike_kernel`,`spike_registry`,`spike_frame_cost`. Runs; **not normative semantics**; not M1.5 baseline. 
+
+**spike_kernel:** no kernel cases; `enter/resume/unwind`; `Directive`; `UnwindStack`; `LOOP`/`TRY`/`BREAK`/`FAULT`; `BREAK`-through-`TRY`; uncaught; fuel. Outputs `1 2 4 5 6 6 6 7`,`8 7`,`1`. Simplified `Act`,`s0`, names differ. 
+
+**spike_registry:** provider fn-list merge; trait-pack `merge_pack`; hard duplicate; Mojo thin-ptr constraints. 
+
+**spike_frame_cost:** `Fat` vs `Thin`; measured; **not** made-up 100ns claim; not baseline. `Fat` warnings. 
+
+---
+
+## 2026-12-05 — Plan-mode notes preserved
+
+**Source:** assistant.  
+**Status:** append-only.  
+
+Earlier messages in Plan mode said can't create/modify `DESIGN.md`, `DESIGN_LOG.md`, `ARCHITECTURE.md`, etc. **Later user switched agents + `Go`.** Preserved drafts aren't claims files existed before now. 
+
+---
+
+## Open questions / restart triggers
+
+Keep appending; don't delete. 
+
+- `pos` redundant? current `stmt_ops`/`expr_ops`. 
+- `activation_slots` redundant? fixed s0..s2. 
+- `opens` redundant? `enter->PUSH`. 
+- `opaque_children` redundant? no central walker. 
+- `effects_mask`/`effects` redundant? `YIELD`. 
+- `caps_mask` separate security? `caps` name + bit. no kernel `CAP_*`. 
+- `Unit.kind` vs `binding[root]`. current root not bound. 
+- `Symbol`+`Callable`. 
+- `link_check` vs `validate` after refs. 
+- `PASS` vs `RAISE` re-emit. 
+- `UnwindStack` vs single pending. 
+- `op` cache. 
+- noop vs absent measure. 
+- six separate vs single `call(phase...)`. 
+- `OpSpec` vs `OpEntry`. 
+- `Unit.kind`. 
+- `native_table`. 
+- `mxactors` provider. `SEND` ownership §13. 
+- `mxdb` name; `mxdb-pg`; `mxpersist`; `mojobox`→`mxtree`. 
+- `mxdb-mongo` deferred. `mxwork` no. 
+- `FOREACH`,`RETURN`,`CATCH`,`FINALLY`,`CALL`,`next`,`TRY`,`HALT`. 
+- `Directive` payload. `UnwindState`. `Value`/`Fault`. 
+- fuel. snapshot. `Machine.edit`. 
+- `op_fingerprint`,`native_fingerprint`. 
+- `requires` v1. 
+- `mxcore` assembly. 
+- `test_edit_keeps_cursor_identity`. 
+- `mxcore/docs/VISION.md` updates. 
