@@ -777,3 +777,24 @@ Revamp `mxlang::Program`, `mxlang::Callable`, `mxlang::Symbol`, `mxlang::bind`, 
 ### Next
 
 `mxlang::bind`, `mxlang::link_check`, `mxlang::Program`, `mxlang::Program.entry`, `mxlang::Unit.binding`, dense `mxlang::Unit.kind`, `mxlang::Program.symbols`, then `mxlang::Machine`. `mxlang::Capability`, `mxlang::Native`, slim `mxlang::Effect{kind,payload,seq}`, `CATCH subcode=`, `<EQ>` before `<IF>`, `<IF>` `exec+resume`, `unwind=PASS`, M1.5, M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
+
+---
+
+## 2026-12-05 — dense `mxlang::Registry.freeze` + `mxlang::Unit.binding` + `mxlang::bind`
+
+**Status:** committed + pushed `mxlang main 00bb635`. Proof-gated slice. No `mxlang::mxcore`. No `mxcore`. No `mxlang::mxlang`. No `mxlang::xrule`. No `<workflow>`. No `mxlang::db/std/kernel`. No `mxlang::OpEntry`.
+
+### Done
+
+- `mxlang::Registry.freeze` -> `mxlang::FrozenRegistry`, **`raises`**; sorted stable `mxlang::OpSpec>` `op_table`; dense ids `0..N-1`; duplicate tag hard error; `native_table`; `op_fingerprint`; `native_fingerprint`; `allowed_caps`. No `mxlang::OpEntry`; no `check:Int`; no `mxlang::Registry.checks` in `op_table`; no `mxlang::mxcore`; no `mxlang::mxlang`.
+- `mxlang::Unit.binding: List[Int>` node id -> dense op id; `-1` non-op; `mxlang::Unit.add_binding`, `mxlang::Unit.set_binding`. Current `mxlang::Unit.kind` remains root tag string, not dense. No automatic `mxlang::Unit` binding yet. No `mxlang::Program`.
+- `mxlang::bind(unit,node) -> Int`; `op == mxlang::bind(unit,node)`; rejects unknown/non-op node; callable->global symbol not yet. Current `mxlang::InvokableTable.bind` method separate. No `mxlang::mxcore`, no `mxlang::mxlang`.
+- Proof `tests/test_bind.mojo`; pixi `test-bind`; `pixi run test` **368 passed, 0 failed + import guard green**.
+
+### Honest status
+
+Not full target `mxlang::Registry.freeze`: no full native-table fingerprint; no `mxlang::Capability` bit sorting proof; no `mxlang::Unit.kind` dense; no `mxlang::Unit.binding[root]` automatic; no `mxlang::Program.symbols`; no `mxlang::Program`; no `mxlang::link_check`; no `mxlang::Program.entry` target; no `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::xrules`, no `mxlang::Doc`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`, no `mxlang::OpEntry`.
+
+### Next
+
+`mxlang::link_check`; `mxlang::Program` `mxlang::Unit`s + `mxlang::Program.symbols` + `mxlang::Program.entry`; dense `mxlang::Unit.kind`; `mxlang::mxlang::Machine`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`; M1.5; M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
