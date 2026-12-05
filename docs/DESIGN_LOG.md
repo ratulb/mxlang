@@ -735,3 +735,25 @@ plus noop `mxlang::Directive` defaults. Only add `pos`, `activation_slots`, `cap
 ### Next action not yet done
 
 Rewrite **`mxlang::OpSpec`**; adapt `mxlang::Registry.freeze`; then `mxlang::Program` / `mxlang::Machine`; `<EQ>` before `<IF>`. No `mxcore`. **This entry is logged before proceeding.**
+
+---
+
+## 2026-12-05 — `mxlang::Registry` target `mxlang::OpSpec`; `freeze` emits `op_table`
+
+**Status:** committed + pushed `mxlang main 1a143a2`. Proof-gated slice. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `<workflow>` target requirement. No `mxlang::mxlang`. No `mxlang::db/std/kernel`.
+
+### Done
+
+- `mxlang::Registry` gains `target_specs: List[mxlang::OpSpec>` + `register_op(mxlang::OpSpec)`.
+- `mxlang::Registry.freeze` -> `mxlang::FrozenRegistry` with **`op_table: List[mxlang::OpSpec>`** (was `List[mxlang::LegacyOpSpec>`); `native_table`; `op_fingerprint`; `native_fingerprint`; `allowed_caps`.
+- `mxlang::op_fingerprint` overloaded for `List[mxlang::OpSpec>`; stable `tag + attrs + grammar`; no `op/check/before/after`, no handler pointers; no `mxlang::OpEntry`.
+- `mxlang::OpSpec` v1 retained: `tag, attrs, grammar, validate, eval, exec, enter, resume, unwind`.
+- **Proof:** `tests/test_op_spec_registry.mojo`; pixi `test-op-spec-registry` added to `test`. `pixi run test` **348 passed, 0 failed** + import guard green.
+
+### Honest status — not fully adapted
+
+Current `mxlang::Registry` still holds legacy `mxlang::LegacyOpSpec` `specs/stmt_specs/expr_specs`; `mxlang::CheckFn` `checks`; `StmtHandler/ExprHandler/Hook`; `mxlang::Signal`; `mxlang::StepResult`; `mxlang::MachineCtx`; `mxlang::Machine` still dispatches legacy `stmt/expr/before/after`. `mxlang::FrozenRegistry.op_table` target `mxlang::OpSpec>` has **no consumer** yet. This slice does not remove legacy; not target-complete.
+
+### Next
+
+Revamp `mxlang::Program`, `mxlang::Callable`, `mxlang::Symbol`, `mxlang::bind`, `mxlang::link_check`, `mxlang::Program.entry`; rewritten `mxlang::Machine` loop over `mxlang::Activation` + `mxlang::UnwindStack` + `mxlang::Directive`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; remove `mxlang::Signal`, `mxlang::StepResult`, `mxlang::Frame`, `mxlang::Machine.edit`, `mxlang::CheckFn`, `mxlang::Registry.checks`, `mxlang::before/after`, `mxlang::LegacyOpSpec`, `CAP_*`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `mxlang::db/std/kernel`. No `mxlang::xrule`. No `<workflow>`. No `mxlang::OpEntry`.
