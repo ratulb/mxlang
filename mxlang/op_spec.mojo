@@ -6,7 +6,7 @@ from .activation import Activation
 from .directive import DIRECTIVE_DONE, DIRECTIVE_PASS, Directive
 from .numbers import Value
 
-comptime ValidateFn = def(XMLform) raises thin -> None
+
 comptime EvalFn = def(XMLform) raises thin -> Value
 comptime ExecFn = def(mut Activation, XMLform) raises thin -> Directive
 comptime EnterFn = def(mut Activation, XMLform) raises thin -> Directive
@@ -52,7 +52,7 @@ struct OpSpec(Copyable, Movable):
     var tag: String
     var attrs: String
     var grammar: String
-    var validate: ValidateFn
+    var validate: def(XMLform) raises thin -> None
     var eval: EvalFn
     var exec: ExecFn
     var enter: EnterFn
@@ -64,7 +64,7 @@ struct OpSpec(Copyable, Movable):
         tag: String,
         attrs: String = "",
         grammar: String = "",
-        validate: ValidateFn = noop_validate,
+        validate: def(XMLform) raises thin -> None = noop_validate,
         eval: EvalFn = noop_eval,
         exec: ExecFn = noop_exec,
         enter: EnterFn = noop_enter,
