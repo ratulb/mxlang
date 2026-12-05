@@ -797,11 +797,11 @@ Not full target `mxlang::Registry.freeze`: no full native-table fingerprint; no 
 
 ### Next
 
-`mxlang::link_check`; `mxlang::Program` `mxlang::Unit`s + `mxlang::Program.symbols` + `mxlang::Program.entry`; dense `mxlang::Unit.kind`; `mxlang::mxlang::Machine`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`; M1.5; M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
+`mxlang::link_check`; `mxlang::Program` `mxlang::Unit`s + `mxlang::Program.symbols` + `mxlang::Program.entry`; dense `mxlang::Unit.kind`; `mxlang::Machine`; slim `mxlang::Effect{kind,payload,seq}`; `CATCH subcode=`; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS`; M1.5; M2. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::db/std/kernel`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::mxcore`, no `mxlang::mxlang`.
 
 ### Correction
 
-Previous `Next` typo: target name is `mxlang::Machine`, not `mxlang::mxlang::Machine`. No `mxlang::mxlang`, no `mxlang::mxcore`, no `mxlang::xrules`, no `mxlang::xrule`, no `mxlang::db/std/kernel`.
+Previous `Next` typo: target name is `mxlang::Machine`, not `mxlang::Machine`. No `mxlang::mxlang`, no `mxlang::mxcore`, no `mxlang::xrules`, no `mxlang::xrule`, no `mxlang::db/std/kernel`.
 
 ---
 
@@ -819,3 +819,27 @@ Previous `Next` typo: target name is `mxlang::Machine`, not `mxlang::mxlang::Mac
 ### Honest status
 
 Safe slice only. Not full `mxlang::link_check`: no arity check, no param-name equality, no graph target check, no local/global collision check, no `symbol:<kind>`, no `mxlang::Program` integration, no `mxlang::bind` callable->global symbol. `mxlang::Callable` fields reconsiderable. Current `mxlang::Program` `mxlang::Doc`; no `mxlang::Program.symbols`; no `mxlang::Program.entry` target. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>`, no `mxlang::xrules`, no `mxlang::Doc`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`, no `mxlang::OpEntry`.
+
+---
+
+## 2026-12-05 — `mxlang::Program.symbols` + `mxlang::Program.entry` + `mxlang::link_check`
+
+**Went.** committed `mxlang main ac3b63f`; pushed below. No `mxlang::mxcore`. No `mxcore`. No `mxlang::xrule`. No `mxlang::db/std/kernel`.
+
+### Done safe slice
+
+- Current `mxlang::Program` adds `symbols: List[mxlang::Callable>`; `mxlang::Program.symbols`.
+- `mxlang::Program.add_symbol` atomic; rejects duplicate global via `mxlang::link_check`; failed add not committed.
+- `mxlang::Program.link_check()` -> `mxlang::link_check(mxlang::Program.symbols)`.
+- `mxlang::Program.entry` retained; no `main=`. `mxlang::Program` constructors call `mxlang::link_check`.
+- Proof `tests/test_program-symbols...` no; `tests/test_program_symbols.mojo`; pixi `test-program-symbols`; `pixi run test` **379 passed, 0 failed + import guard green**.
+
+### Honest status
+
+Not full `mxlang::Program` revamp. Current `mxlang::Program` still `mxlang::Doc`; not `mxlang::Unit`-based; no `mxlang::Program.op_table/native_table/op_fingerprint/native_fingerprint`; no `mxlang::Program` storing `mxlang::Registry.freeze` `mxlang::FrozenRegistry`; no automatic symbols; no `mxlang::Unit.kind` dense; no `mxlang::Unit.binding[root]`; no `mxlang::bind` callable->global symbol; no `mxlang::Program.symbols` auto-link. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `mxlang::xrules`, no `mxlang::Doc` target, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::OpEntry`, no `main=`, no `mxlang::mxcore::Workflow.emit`, no `mxlang::Task`, no `mxlang::Workflow`, no `mxlang::WorkflowHandler`, no `mxlang::TaskHandler`.
+
+**Current `mxlang` still requires `<workflow>`** for `mxlang::Program` root; target target no `<workflow>` requirement not achieved. `mxlang::Program.entry` current string; target `mxlang::Program.entry` not fully reworked.
+
+### Next
+
+Full `mxlang::Program` `mxlang::Unit` rewrite; `mxlang::Machine`; `mxlang::link_check` arity/param/graph/collision; slim `mxlang::Effect`; `CATCH subcode=`; `<IF>`; M1.5; M2.
