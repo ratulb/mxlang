@@ -108,7 +108,7 @@ def main() raises:
         fuel=100,
     )
     var spec = OpSpec(
-        "<DOUBLE>",
+        "DOUBLE",
         "expr",
         "EXPR",
         validate=tag_validate,
@@ -121,7 +121,7 @@ def main() raises:
     var node = XMLform.parse("<DOUBLE><TEXT>7</TEXT></DOUBLE>")
     var act = Activation(0, node.nodeId())
 
-    t.check("spec fields carried", spec.tag == "<DOUBLE>")
+    t.check("spec fields carried", spec.tag == "DOUBLE")
     t.check("spec attrs carried", spec.attrs == "expr")
     t.check("spec grammar carried", spec.grammar == "EXPR")
 
@@ -158,7 +158,7 @@ def main() raises:
     ctx.write("data", node)
     t.check("write callback sees ctx", ctx.steps == 13)
 
-    var plain = OpSpec("<NOOP>")
+    var plain = OpSpec("NOOP")
     t.check("default eval", plain.eval(ctx, node).canonical() == "")
     t.check("default exec", plain.exec(ctx, act, node).code == DIRECTIVE_DONE)
     t.check("default enter", plain.enter(ctx, act, node).code == DIRECTIVE_DONE)

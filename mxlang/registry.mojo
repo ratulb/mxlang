@@ -242,6 +242,20 @@ struct FrozenRegistry(Copyable, Movable):
         self.native_fingerprint = native_fingerprint.copy()
         self.allowed_caps = allowed_caps
 
+    def op_id(self, tag: String) -> Int:
+        var lo = 0
+        var hi = len(self.op_table)
+        while lo < hi:
+            var mid = (lo + hi) // 2
+            var current = self.op_table[mid].tag
+            if current == tag:
+                return mid
+            if current < tag:
+                lo = mid + 1
+            else:
+                hi = mid
+        return -1
+
 
 def _sort_ops(mut specs: List[OpSpec]):
     for i in range(len(specs)):

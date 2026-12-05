@@ -24,16 +24,16 @@ def main() raises:
     var t = Tally()
 
     var reg = Registry()
-    reg.register_op(OpSpec("<IF>", "", ""))
-    reg.register_op(OpSpec("<EQ>", "", ""))
+    reg.register_op(OpSpec("IF", "", ""))
+    reg.register_op(OpSpec("EQ", "", ""))
     var frozen = reg.freeze()
-    t.check("sorted dense op_table[0]", frozen.op_table[0].tag == "<EQ>")
-    t.check("sorted dense op_table[1]", frozen.op_table[1].tag == "<IF>")
+    t.check("sorted dense op_table[0]", frozen.op_table[0].tag == "EQ")
+    t.check("sorted dense op_table[1]", frozen.op_table[1].tag == "IF")
     t.check("dense len", len(frozen.op_table) == 2)
 
     var dup = Registry()
-    dup.register_op(OpSpec("<EQ>", "", ""))
-    dup.register_op(OpSpec("<EQ>", "", ""))
+    dup.register_op(OpSpec("EQ", "", ""))
+    dup.register_op(OpSpec("EQ", "", ""))
     var dup_rejected = False
     try:
         _ = dup.freeze()

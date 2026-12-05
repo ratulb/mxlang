@@ -949,3 +949,74 @@ The engine step still uses `mxlang::Frame`, `mxlang::Control`, `mxlang::MachineC
 ### Proof
 
 `pixi run test` **402 passed, 0 failed + import guard green** (verified at `89bd779`).
+
+---
+
+## 2026-12-05 — Plan: `mxlang::Unit` binder before the activation kernel
+
+**Status:** planned; no code changed by this entry.
+
+The target contracts are context-aware, but `mxlang::Unit.binding` is still only
+populated by hand in tests. The next slice makes `bind` and `Activation.op` real
+before building the loop.
+
+### Locked decisions
+
+1. **Canonical target tags are bracketless** (`SET`, `EQ`, `IF`), matching
+   `x_tag(node)` and VISION §0.2.1. Update target tests/docs that still write
+   `<EQ>`/`<IF>`.
+2. **Binder v1 scope:** `link_unit(unit, frozen)` fills only `Unit.binding`
+   (node id -> dense op id). Symbols, `default_entry`, and callable unification
+   wait for the `Program`/`Unit` loader.
+3. **Unbound nodes stay `-1`.** Unknown/structural tags are not silently bound;
+   `bind` and the kernel fail if an entry or `PUSH` targets one.
+4. **Multi-unit is deferred.** v1 resolves one unit with raw node ids;
+   unit-qualified packing waits for `Program.units`.
+5. **Tag lookup is load-time only.** Add a `FrozenRegistry` tag->op lookup (or
+   binder-local map); runtime dispatch stays dense-index only.
+
+### Slice
+
+- Normalize target `OpSpec` tags to bracketless names.
+- Add load-time `FrozenRegistry` lookup.
+- Add `link_unit` and export it.
+- Add `tests/test_link_unit.mojo` proving real XML nodes bind to dense ops,
+  unknown/structural tags stay `-1`, and `bind` rejects them.
+- Keep `Machine`/`LegacyOpSpec` untouched; kernel loop is the next slice.
+
+### Proof gate
+
+`pixi run test` must stay green with the new binder suite and import guard.
+
+---
+
+## 2026-12-05 — `mxlang::link_unit` load-time node binding
+
+**Changed.** Working-tree slice; no `mxcore`. No `mxlang::mxcore`. No
+`mxlang::mxlang`. No kernel loop yet.
+
+### Done
+
+- Canonical target `OpSpec` tags are bracketless (`SET`, `EQ`, `IF`, `DOUBLE`,
+  `NOOP`); target tests updated.
+- Added `mxlang::FrozenRegistry.op_id(tag) -> Int` binary lookup over the sorted
+  dense op table; `-1` when absent. Load-time only.
+- Added `mxlang/link_unit.mojo` with `mxlang::link_unit(mut Unit, FrozenRegistry)
+  -> Int`: walks elements in preorder, maps `x_tag(node)` to dense op ids, grows
+  missing slots with `-1`, returns the number bound. Unknown/structural tags
+  stay `-1`.
+- Exported `link_unit`; added `tests/test_link_unit.mojo` (9 checks) covering
+  known/unknown lookup, root/child binding, unbound rejection, and relink
+  idempotence.
+- `Machine`/`LegacyOpSpec` untouched.
+
+### Honest status
+
+Binder v1 is single-unit with raw node ids and does not fill `Unit.symbols`,
+`default_entry`, or unit-qualified ids. It uses the target op table, which
+currently contains only tags explicitly registered via `Registry.register_op`;
+the standard built-in registry still registers legacy rows.
+
+### Proof
+
+`pixi run test` **411 passed, 0 failed + import guard green** (working tree).

@@ -19,7 +19,7 @@
 
 ## Commands
 - Work from the repo root; requires pixi/Mojo >= 1.2.0. Library code is source-imported with `-I .`; there is no package build step.
-- `pixi run test` = 10 test suites + import guard: `test-core`, `test-graph`, `test-conformance`, `test-op-spec-registry`, `test-callable`, `test-bind`, `test-link-check`, `test-program-symbols`, `test-machine-directive`, `test-tag-ctx`, `check-no-forbidden-imports`. `pixi run precompile` writes gitignored `dist/mxlang.mojoc`.
+- `pixi run test` = 11 test suites + import guard: `test-core`, `test-graph`, `test-conformance`, `test-op-spec-registry`, `test-callable`, `test-bind`, `test-link-check`, `test-program-symbols`, `test-machine-directive`, `test-tag-ctx`, `test-link-unit`, `check-no-forbidden-imports`. `pixi run precompile` writes gitignored `dist/mxlang.mojoc`.
 - Focused: `pixi run test-core|test-graph|test-conformance|test-op-spec-registry|test-callable|test-bind|test-link-check|test-program-symbols|test-machine-directive|test-tag-ctx|mxrun`.
 - `pixi run mxrun program.xml [--data d.xml] [--rules r.xml] [--trace] [--allow pure,read,write,exec,net,ipc,none,all] [--root DIR]` prints one `<RESPONSE>` XML envelope on stdout and exits non-zero on failure.
 - Tests are standalone `mojo run` programs using `main()` and hand-written `Tally` checks, not an auto-discovering framework; call new test functions from `main`.
@@ -30,7 +30,7 @@
 - The package was cookie-cut from `mxcore.core`; the `db_ops` module and `GET_DOCUMENT`/`PUT_DOCUMENT`/`SCAN`/`REFERRERS`/`TXN` handlers, checks, clauses, capabilities, and rule-effect scanning were removed.
 - `mxlang/machine.mojo` = single-machine VM; `grammar.mojo`/`checks.mojo`/`builtins.mojo` = validation and table-driven dispatch; `registry.mojo` = `Registry`, `LegacyOpSpec`, `Effect`, transitional `Control`; `op_spec.mojo` = target `OpSpec` + context-aware tag method contracts; `tag_ctx.mojo` = kernel-provided `TagCtx` (eval/path callbacks, scope, steps, fuel); `unit.mojo`/`callable.mojo`/`bind.mojo`/`link_check.mojo` = target program/linking pieces; `activation.mojo`/`directive.mojo`/`unwind.mojo` = target kernel records; `natives.mojo` = built-in invokables.
 - `tools/mxrun.mojo` = CLI runner and reference effect resolver.
-- `tests/` holds the 10 suites + import guard. `examples/` holds runnable workflows and Mojo demos. `docs/LANGUAGE.md` and `docs/RUNTIME_INTERNALS.md` are inherited reference docs and still mention removed layers; trim them as the pure surface settles.
+- `tests/` holds the 11 suites + import guard. `examples/` holds runnable workflows and Mojo demos. `docs/LANGUAGE.md` and `docs/RUNTIME_INTERNALS.md` are inherited reference docs and still mention removed layers; trim them as the pure surface settles.
 - Imports: `from mxtree import XMLform` for tree types; `from mxlang import ...` for interpreter types.
 
 ## Engineering rules

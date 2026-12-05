@@ -15,7 +15,7 @@ legacy `Frame`/`Control` engine, and the target contracts (`Unit`,
 `Activation`, `Directive`, `UnwindStack`, `TagCtx`, `OpSpec`, `Registry.freeze`,
 `Callable`, `link_check`) are being added beside it. The `Machine` still uses
 `Frame`, wide `Effect`, and kernel `CAP_*`; the target activation loop is not
-wired yet. `pixi run test` runs 10 test suites plus the import guard (402 passed,
+wired yet. `pixi run test` runs 11 test suites plus the import guard (411 passed,
 0 failed at the latest slice). This repo is not cross-verified against
 `mxcore`; `mxcore/docs/VISION.md` is the normative target.
 
@@ -192,12 +192,13 @@ mxlang/            the interpreter package
   registry.mojo    Registry, LegacyOpSpec, Effect, Control
   op_spec.mojo     target OpSpec + context-aware tag method contracts
   tag_ctx.mojo     TagCtx eval/path callbacks, scope, steps, fuel
+  link_unit.mojo   load-time node -> dense op binding
   unit.mojo        Unit, Symbol
   activation.mojo  Activation
   directive.mojo   Directive codes
   unwind.mojo      UnwindStack
   natives.mojo     built-in pure/read/write invokables
-tests/             10 test suites + import guard
+tests/             11 test suites + import guard
 tools/mxrun.mojo   CLI runner
 examples/          runnable workflows and Mojo demos
 docs/              language and runtime reference

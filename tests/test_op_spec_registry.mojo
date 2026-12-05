@@ -23,21 +23,21 @@ def main() raises:
     var t = Tally()
 
     var reg = Registry()
-    reg.register_op(OpSpec("<EQ>", "", "EXPR EXPR"))
-    reg.register_op(OpSpec("<IF>", "", "EXPR BODY+ ELSE?"))
+    reg.register_op(OpSpec("EQ", "", "EXPR EXPR"))
+    reg.register_op(OpSpec("IF", "", "EXPR BODY+ ELSE?"))
 
     var frozen = reg.freeze()
 
     t.check("freeze returns FrozenRegistry", True)
     t.check("op_table length", len(frozen.op_table) == 2)
-    t.check("op_table[0] target OpSpec tag", frozen.op_table[0].tag == "<EQ>")
-    t.check("op_table[1] target OpSpec tag", frozen.op_table[1].tag == "<IF>")
+    t.check("op_table[0] target OpSpec tag", frozen.op_table[0].tag == "EQ")
+    t.check("op_table[1] target OpSpec tag", frozen.op_table[1].tag == "IF")
     t.check("grammar carried", frozen.op_table[1].grammar == "EXPR BODY+ ELSE?")
     t.check("op_fingerprint stable", frozen.op_fingerprint == op_fingerprint(frozen.op_table))
 
     var reg2 = Registry()
-    reg2.register_op(OpSpec("<EQ>", "", "EXPR EXPR"))
-    reg2.register_op(OpSpec("<IF>", "", "EXPR BODY+ ELSE?"))
+    reg2.register_op(OpSpec("EQ", "", "EXPR EXPR"))
+    reg2.register_op(OpSpec("IF", "", "EXPR BODY+ ELSE?"))
     var frozen2 = reg2.freeze()
     t.check("same ops same fingerprint", frozen.op_fingerprint == frozen2.op_fingerprint)
     t.check("native_fingerprint present", frozen.native_fingerprint.byte_length() > 0)

@@ -2,7 +2,7 @@
 
 **Status:** non-normative companion. **Target contracts are landing beside the
 legacy engine; this page describes the target, not all of it is wired.** The
-single source of truth is **`mxcore/docs/VISION.md`** (v0.5.3). This page
+single source of truth is **`mxcore/docs/VISION.md`** (v0.5.4). This page
 summarizes the architecture **in sync with VISION**; it introduces no new
 vocabulary and no new contracts. For the lay-person guide,
 see `mxlang/docs/mxlang_in_nutsell.md`. The pre-rewrite proposal (older

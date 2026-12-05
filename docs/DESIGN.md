@@ -1,7 +1,7 @@
 # `mxlang` implementation design
 
 > **Non-normative implementation companion.**
-> Normative single source of truth: `mxcore/docs/VISION.md` (**v0.5.3**).
+> Normative single source of truth: `mxcore/docs/VISION.md` (**v0.5.4**).
 > This document says **how to build what VISION says**, with concrete Mojo-oriented shapes, invariants, loader/machine rules, tests, and migration order.
 > It introduces **no new vocabulary**, no new contracts, and **no claim that current `mxlang` code already implements the target**.
 > Append-only discussion history: `mxlang/docs/DESIGN_LOG.md`.
@@ -31,7 +31,7 @@ A **small, standalone, pure, tag-driven program runtime**:
 
 - **Shipped seed:** current `mxlang` code; evidence, not contract.
 - **Current `mxcore` MVP:** shipped `mxcore`; evidence, not specification.
-- **Target:** `mxcore/docs/VISION.md` v0.5.3.
+- **Target:** `mxcore/docs/VISION.md` v0.5.4.
 - **Design draft:** this file.
 - **Not verified:** target shape not yet proven by `pixi run test`, conformance corpus, guard, baseline, snapshot, or provider proof.
 
