@@ -141,6 +141,7 @@ from .numbers import (
 )
 from .native_ctx import NativeCtx
 from .unit import Symbol, Unit
+from .capability import Capability, CapabilitySet
 from .activation import Activation
 from .directive import (
     DIRECTIVE_DONE,
