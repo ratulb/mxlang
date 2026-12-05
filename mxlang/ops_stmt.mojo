@@ -32,33 +32,33 @@ from .paths import (
     resolve_write,
     set_path,
 )
-from .registry import MachineCtx, Signal
+from .registry import MachineCtx, Control
 
 
-def do_seq(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
-    var s = Signal(SIG_ENTER)
+def do_seq(mut ctx: MachineCtx, node: XMLform) raises -> Control:
+    var s = Control(SIG_ENTER)
     s.block = node.copy()
     s.doc = ctx.eval_doc
     return s^
 
 
-def do_set(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_set(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var value = ctx.eval(x_child(node, 0))
     ctx.write_text(x_attr(node, "path", ""), value.canonical())
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_print(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_print(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var value = ctx.eval(x_child(node, 0))
     var text = value.canonical()
     ctx.output.append(text)
     ctx.output_bytes += text.byte_length()
     if ctx.output_bytes > ctx.limits.max_output_bytes:
         fail("limit", "output limit exceeded", as_optional(node), ctx.steps)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_if(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_if(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var cond = ctx.eval_bool(x_child(node, 0))
     var block: XMLform
     if cond:
@@ -66,36 +66,36 @@ def do_if(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     else:
         var els = child_by_tag(node, "ELSE")
         if not els:
-            return Signal(SIG_NEXT)
+            return Control(SIG_NEXT)
         block = els.value().copy()
-    var s = Signal(SIG_ENTER)
+    var s = Control(SIG_ENTER)
     s.block = block.copy()
     s.doc = ctx.eval_doc
     return s^
 
 
-def do_while(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_while(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var body = need_clause(node, "BODY")
     if not ctx.eval_bool(x_child(node, 0)):
-        return Signal(SIG_NEXT)
-    var s = Signal(SIG_WHILE)
+        return Control(SIG_NEXT)
+    var s = Control(SIG_WHILE)
     s.block = body.copy()
     s.owner = node.copy()
     s.doc = ctx.eval_doc
     return s^
 
 
-def do_for(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_for(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var frm = need_clause(node, "FROM")
     var to = need_clause(node, "TO")
     var body = need_clause(node, "BODY")
     var lo = ctx.eval_int(x_child(frm, 0))
     var hi = ctx.eval_int(x_child(to, 0))
     if lo > hi:
-        return Signal(SIG_NEXT)
+        return Control(SIG_NEXT)
     var name = x_attr(node, "var", "")
     ctx.write_text(name, String(lo))
-    var s = Signal(SIG_FOR)
+    var s = Control(SIG_FOR)
     s.block = body.copy()
     s.owner = node.copy()
     s.doc = ctx.eval_doc
@@ -105,7 +105,7 @@ def do_for(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     return s^
 
 
-def do_foreach(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_foreach(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var source_path = x_attr(node, "path", "")
     var source = ctx.read(source_path)
     if not source:
@@ -113,11 +113,11 @@ def do_foreach(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     var snapshot = source.value().clone()
     var count = len(snapshot)
     if count == 0:
-        return Signal(SIG_NEXT)
+        return Control(SIG_NEXT)
     ctx.charge(snapshot.subtree_node_count())
     var name = x_attr(node, "var", "")
     ctx.replace_contents(name, snapshot.child(0))
-    var s = Signal(SIG_FOREACH)
+    var s = Control(SIG_FOREACH)
     s.block = need_clause(node, "BODY").copy()
     s.owner = node.copy()
     s.doc = ctx.eval_doc
@@ -128,7 +128,7 @@ def do_foreach(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     return s^
 
 
-def do_copy(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_copy(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var from_path = x_attr(node, "from", "")
     var source = ctx.read(from_path)
     if not source:
@@ -140,18 +140,18 @@ def do_copy(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
         _ = tree.setTag(rename)
     var target = ctx.resolve(x_attr(node, "to", ""))
     _ = target.appendChild(tree)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_append(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_append(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var value = ctx.eval(x_child(node, 0)).canonical()
     var target = ctx.resolve(x_attr(node, "path", ""))
     var child = target.addElement(x_attr(node, "tag", ""))
     _ = child.setText(value)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_remove(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_remove(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var path = x_attr(node, "path", "")
     var target = ctx.read(path)
     if not target:
@@ -160,10 +160,10 @@ def do_remove(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     if not parent:
         fail("path", "cannot remove root '" + path + "'", as_optional(node), ctx.steps)
     _ = parent.value().removeChild(target.value())
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_split(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_split(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var expr_node = Optional[XMLform]()
     for child in node.children():
         if x_tag(child) != "SEP":
@@ -188,32 +188,32 @@ def do_split(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     for part in parts:
         var item = target.addElement(tag)
         _ = item.setText(String(part))
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_fail(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_fail(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var code = ctx.eval(x_child(node, 0)).canonical()
     var message = ctx.eval(x_child(node, 1)).canonical()
     fail(code, message, as_optional(node), ctx.steps)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
-def do_try(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
-    var s = Signal(SIG_TRY)
+def do_try(mut ctx: MachineCtx, node: XMLform) raises -> Control:
+    var s = Control(SIG_TRY)
     s.block = need_clause(node, "BODY").copy()
     s.owner = node.copy()
     s.doc = ctx.eval_doc
     return s^
 
 
-def signal_handler[kind: Int](mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def signal_handler[kind: Int](mut ctx: MachineCtx, node: XMLform) raises -> Control:
     _ = ctx
     _ = node
-    return Signal(kind)
+    return Control(kind)
 
 
-def do_return(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
-    var s = Signal(SIG_RETURN)
+def do_return(mut ctx: MachineCtx, node: XMLform) raises -> Control:
+    var s = Control(SIG_RETURN)
     s.result_written = True
     var from_path = x_attr(node, "from", "")
     if from_path.byte_length() > 0:
@@ -225,7 +225,7 @@ def do_return(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     return s^
 
 
-def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var name = x_attr(node, "rule", "")
     if name not in ctx.rule_defs:
         fail("rule", "unknown rule '" + name + "'", as_optional(node), ctx.steps)
@@ -248,7 +248,7 @@ def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     var into = x_attr(node, "into", "")
     if ctx.call_depth >= ctx.limits.max_call_depth:
         fail("depth", "call depth exceeded", as_optional(node), ctx.steps)
-    var s = Signal(SIG_CALL)
+    var s = Control(SIG_CALL)
     s.block = rule.copy()
     s.doc = DOC_RULES
     s.local_data = local.copy()
@@ -258,14 +258,14 @@ def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     return s^
 
 
-def do_next(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_next(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     _ = ctx
-    var s = Signal(SIG_TRANSITION)
+    var s = Control(SIG_TRANSITION)
     s.target = x_attr(node, "node", "")
     return s^
 
 
-def do_send(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_send(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var request = XMLform("message")
     _ = request.setAttribute("to", x_attr(node, "to", ""))
     _ = request.setAttribute("type", x_attr(node, "type", ""))
@@ -274,7 +274,7 @@ def do_send(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     var payload = request.addElement("payload")
     _ = payload.setText(ctx.eval(x_child(node, 0)).canonical())
     ctx.yield_effect(request, "")
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
 def xml_unescape(text: String) raises -> String:
@@ -305,7 +305,7 @@ def parse_invoke_payload(text: String, node: XMLform, steps: Int) raises -> XMLf
         raise Error("unreachable")
 
 
-def do_invoke_static(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def do_invoke_static(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     var name = x_attr(node, "name", "")
     var into = x_attr(node, "into", "")
     var tool = -1
@@ -334,4 +334,4 @@ def do_invoke_static(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
     var body = request.addElement("in")
     _ = body.setText(input_doc.toString())
     ctx.yield_effect(request, into)
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)

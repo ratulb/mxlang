@@ -37,16 +37,16 @@ from .paths import (
 )
 
 
-comptime StmtHandler = def(mut MachineCtx, XMLform) raises thin -> Signal
+comptime StmtHandler = def(mut MachineCtx, XMLform) raises thin -> Control
 comptime ExprHandler = def(mut MachineCtx, XMLform) raises thin -> Value
 comptime Hook = def(mut MachineCtx, XMLform) raises thin -> None
 comptime CheckFn = def(mut CheckCtx, XMLform) raises thin -> None
 
 
-def noop_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Signal:
+def noop_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     _ = ctx
     _ = node
-    return Signal(SIG_NEXT)
+    return Control(SIG_NEXT)
 
 
 def noop_expr(mut ctx: MachineCtx, node: XMLform) raises -> Value:
@@ -65,7 +65,7 @@ def noop_check(mut ctx: CheckCtx, node: XMLform) raises:
     _ = node
 
 
-struct Signal(Copyable, Movable):
+struct Control(Copyable, Movable):
     var kind: Int
     var block: Optional[XMLform]
     var owner: Optional[XMLform]
@@ -560,7 +560,7 @@ struct MachineCtx(Movable):
     def eval_int(mut self, node: XMLform) raises -> Int:
         return self.eval(node).as_int()
 
-    def dispatch_stmt(mut self, node: XMLform) raises -> Signal:
+    def dispatch_stmt(mut self, node: XMLform) raises -> Control:
         var tag = x_tag(node)
         var op = self.registry[].stmt_op(tag)
         if op < 0:

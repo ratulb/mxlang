@@ -271,7 +271,7 @@ from .registry import (
     MachineCtx,
     LegacyOpSpec,
     Registry,
-    Signal,
+    Control,
     StmtHandler,
 )
 from .ops_expr import (

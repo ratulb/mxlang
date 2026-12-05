@@ -1,4 +1,4 @@
-# `mxlang::Directive`: tag-owned step result. No `Signal`; no `StepResult`.
+# `mxlang::Directive`: tag-owned step result. No `Control`; no `StepResult`.
 comptime DIRECTIVE_DONE = 0
 comptime DIRECTIVE_PUSH = 1
 comptime DIRECTIVE_STAY = 2

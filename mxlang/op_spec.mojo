@@ -1,5 +1,5 @@
 # `mxlang::OpSpec` v1: tag-owned authoring record.
-# No `mxlang::check`, `mxlang::CheckFn`, `mxlang::mxlang`, `mxlang::Signal`, `mxlang::StepResult`.
+# No `mxlang::check`, `mxlang::CheckFn`, `mxlang::mxlang`, `mxlang::Control`, `mxlang::StepResult`.
 from mxtree import XMLform
 
 from .activation import Activation

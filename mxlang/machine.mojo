@@ -45,7 +45,7 @@ from .registry import (
     Effect,
     MachineCtx,
     Registry,
-    Signal,
+    Control,
     copy_effect,
     copy_fault,
     make_effect_id,
@@ -559,7 +559,7 @@ struct Machine(Movable):
                 self.stack[i].cursor = saved.cursor
                 return
 
-    def _push_try(mut self, sig: Signal) raises:
+    def _push_try(mut self, sig: Control) raises:
         if not sig.block or not sig.owner:
             fail("state", "missing try signal", Optional[XMLform](), self.steps)
         var block = sig.block.value()
@@ -740,7 +740,7 @@ struct Machine(Movable):
         else:
             _ = self.stack.pop()
 
-    def _push_block(mut self, sig: Signal) raises:
+    def _push_block(mut self, sig: Control) raises:
         if not sig.block:
             fail("state", "missing block signal", Optional[XMLform](), self.steps)
         var block = sig.block.value()
@@ -751,7 +751,7 @@ struct Machine(Movable):
             Frame(FR_BLOCK, sig.doc, block.nodeId(), owner_id, first_child_id(block))
         )
 
-    def _push_loop(mut self, sig: Signal) raises:
+    def _push_loop(mut self, sig: Control) raises:
         if not sig.block or not sig.owner:
             fail("state", "missing loop signal", Optional[XMLform](), self.steps)
         var kind = FR_WHILE
@@ -774,7 +774,7 @@ struct Machine(Movable):
         fr.local_data = sig.local_data
         self.stack.append(fr^)
 
-    def _push_call(mut self, sig: Signal) raises:
+    def _push_call(mut self, sig: Control) raises:
         if not sig.block or not sig.local_data or not sig.caller_data or not sig.input_doc:
             fail("state", "incomplete call signal", Optional[XMLform](), self.steps)
         if self.call_depth >= self.limits.max_call_depth:
@@ -856,7 +856,7 @@ struct Machine(Movable):
         if len(self.stack) == 0:
             self.move(STATUS_DONE)
 
-    def _apply_result_signal(mut self, sig: Signal) raises:
+    def _apply_result_signal(mut self, sig: Control) raises:
         if sig.result_path.byte_length() > 0:
             var found = self._read_path(sig.result_path)
             if not found:
@@ -873,12 +873,12 @@ struct Machine(Movable):
             _ = self.result.setText(sig.value.canonical())
         self.result_written = True
 
-    def _commit_result(mut self, sig: Signal) raises:
+    def _commit_result(mut self, sig: Control) raises:
         self._apply_result_signal(sig)
         self.stack.clear()
         self.move(STATUS_DONE)
 
-    def _unwind(mut self, ctl: Int, sig: Signal) raises:
+    def _unwind(mut self, ctl: Int, sig: Control) raises:
         var i = len(self.stack) - 1
         while i >= 0:
             var rule = frame_rule(self.stack[i].kind)
@@ -902,7 +902,7 @@ struct Machine(Movable):
             fail("rule", "RETURN outside a call", Optional[XMLform](), self.steps)
         fail("rule", "loop control outside a loop", Optional[XMLform](), self.steps)
 
-    def control(mut self, sig: Signal) raises:
+    def control(mut self, sig: Control) raises:
         var ctl = control_kind(sig.kind)
         if ctl == CTL_NONE:
             return
