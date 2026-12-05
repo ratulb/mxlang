@@ -3,6 +3,7 @@ from std.memory import ArcPointer
 from mxtree import XMLform
 from .builtins import builtin_registry, validate_path_attr_for_effect
 from .common import *
+from .directive import DIRECTIVE_DONE, DIRECTIVE_HALT, DIRECTIVE_RAISE, DIRECTIVE_STAY, DIRECTIVE_YIELD, Directive
 from .edit import FramePatch, collect_nodes, plan_frame_patches
 from .effect_result import EffectResult
 from .fault import Fault, is_catchable, make_fault, status_allows
@@ -27,6 +28,7 @@ from .frames import (
     frame_rule,
 )
 from .numbers import *
+from .unwind import UNWIND_FAULT
 from .paths import (
     child_by_tag,
     first_child_id,
@@ -382,6 +384,18 @@ struct Machine(Movable):
             if not self._handle_fault(message, current):
                 self._record_fault(message, current)
         return StepResult(self.status)
+
+    def step_directive(mut self) raises -> Directive:
+        var sig = self.step()
+        if sig.done():
+            return Directive(DIRECTIVE_DONE)
+        if sig.effect():
+            return Directive(DIRECTIVE_YIELD)
+        if sig.faulted():
+            return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+        if sig.aborted():
+            return Directive(DIRECTIVE_HALT)
+        return Directive(DIRECTIVE_STAY)
 
     def run(mut self, max_steps: Int = DEFAULT_FUEL) raises:
         self.fuel = max_steps
