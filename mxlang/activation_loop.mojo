@@ -563,7 +563,18 @@ def target_call_exec(
         raise Error("static: unknown callable '" + name + "'")
     var unit = ctx.symbols[found].unit
     var entry = ctx.symbols[found].node
+    var call_scope = ctx.open_scope()
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) != "ARG":
+            continue
+        var arg_name = x_attr(child, "name", "")
+        if arg_name.byte_length() == 0:
+            raise Error("static: CALL ARG missing 'name'")
+        ctx.bind_scope(call_scope, arg_name, ctx.eval(x_child(child, 0)))
     act.s0 = 1
+    act.scope = call_scope
+    ctx.scope = call_scope
     ctx.call_unit = unit
     return Directive(DIRECTIVE_PUSH, entry)
 
@@ -575,19 +586,30 @@ def target_call_resume(
     if act.s0 == 1:
         act.s0 = 0
         if ctx.has_return:
-            ctx.set_call_value(ctx.returned_value())
+            var value = ctx.returned_value()
+            var into = x_attr(node, "into", "")
+            if into.byte_length() > 0:
+                var box = XMLform("v")
+                _ = box.setText(value.canonical())
+                ctx.write(into, box)
+            else:
+                ctx.set_call_value(value)
             ctx.has_return = False
+    if act.scope > 0:
+        ctx.close_scope(act.scope)
+        act.scope = 0
     return Directive(DIRECTIVE_DONE)
 
 
 def target_call_unwind(
     mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
 ) raises -> Directive:
-    _ = ctx
-    _ = act
     _ = node
     if kind == UNWIND_RETURN:
         return Directive(DIRECTIVE_STAY)
+    if act.scope > 0:
+        ctx.close_scope(act.scope)
+        act.scope = 0
     return Directive(DIRECTIVE_PASS)
 
 
@@ -913,7 +935,7 @@ struct ActivationMachine(Movable):
 
     def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
         var unit = self.units[unit_idx].copy()
-        var act = Activation(bind(unit, node_id), node_id, unit=unit_idx)
+        var act = Activation(bind(unit, node_id), node_id, scope=self.ctx.scope, unit=unit_idx)
         var node = unit.tree.nodeById(node_id)
         var spec = self._spec_at(unit_idx, node_id)
         self.directive_unit = unit_idx
@@ -936,6 +958,7 @@ struct ActivationMachine(Movable):
         var spec = self._spec_at(act.unit, act.node)
         self.directive_unit = act.unit
         self.ctx.set_unit(unit^)
+        self.ctx.scope = act.scope
         var d = spec.resume(self.ctx, act, node)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
             self.stack[top] = act^
@@ -949,6 +972,7 @@ struct ActivationMachine(Movable):
         var spec = self._spec_at(act.unit, act.node)
         self.directive_unit = act.unit
         self.ctx.set_unit(unit^)
+        self.ctx.scope = act.scope
         var d = spec.unwind(self.ctx, act, node, kind)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
             self.stack[top] = act^

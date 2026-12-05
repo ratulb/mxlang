@@ -1414,3 +1414,30 @@ fingerprints"). `tests/test_target_program.mojo` now 23 checks.
 accessors are for callers/tests and future program-level wiring.
 
 **Proof.** `pixi run test` **599 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — kernel scope table + `CALL` `ARG`/`into`
+
+**Changed.** `mxlang` only.
+
+- New `mxlang::ScopeTable` (`mxlang/scope.mojo`): integer scope handles with
+  parent chains; handle 0 is the global scope. `TagCtx` owns it and exposes
+  `open_scope`/`bind_scope`/`lookup_scope`/`close_scope`; `TagCtx.scope` is the
+  active handle.
+- Activations inherit their scope on push; `_resume_top`/`_unwind_top` restore
+  the activation's scope before calling a tag. `CALL` opens a scope whose parent
+  is the caller's, binds each `<ARG name=...>` expression, and switches into it.
+- `GET path=` checks the active scope chain before the data document (exact
+  path match, no `@attr`).
+- `CALL into=` writes the callee's `RETURN` value at that data path on resume;
+  without `into` it stays available as `call_result()`. The call scope closes on
+  resume or on a non-`RETURN` unwind.
+- Tests: `CALL` args, scope shadowing data, and recursive `sum` (depth 3).
+
+**Honest state.** Scope handles are never reused; closed scopes are retained in
+the table (linear lookup). Recursion is depth-limited only by fuel. `GET` scope
+lookup is exact-name; nested scoped paths are not resolved.
+
+**Proof.** `pixi run test` **605 passed, 0 failed + import guard green** (599
+prior + 6 scope/CALL checks).

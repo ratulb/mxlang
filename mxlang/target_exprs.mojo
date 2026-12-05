@@ -94,6 +94,10 @@ def target_eq_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
 def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     var path = x_attr(node, "path", "")
     var attr = path_attr(path)
+    if attr.byte_length() == 0:
+        var scoped = ctx.lookup_scope(path)
+        if scoped:
+            return scoped.value().copy()
     var found = ctx.read(path)
     if found:
         if attr.byte_length() > 0:

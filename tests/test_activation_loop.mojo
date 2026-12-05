@@ -951,6 +951,68 @@ def main() raises:
     t.check("call fin result", m50.call_result().canonical() == "z")
 
 
+    var arg_sources = List[XMLform]()
+    arg_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"add\" into=\"answer\">"
+            "<ARG name=\"a\"><NUM>2</NUM></ARG>"
+            "<ARG name=\"b\"><NUM>3</NUM></ARG></CALL>"
+            "<SET path=\"after\"><GET path=\"answer\"/></SET></SEQ>"
+        )
+    )
+    arg_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"add\"><RETURN><ADD><GET path=\"a\"/>"
+            "<GET path=\"b\"/></ADD></RETURN></SEQ>"
+        )
+    )
+    var arg_program = TargetProgram(arg_sources^, target_registry())
+    var m51 = ActivationMachine(arg_program^, XMLform("data"))
+    m51.run()
+    t.check("call args DONE", m51.status == STATUS_DONE)
+    t.check("call args into", path_text(m51.data(), "answer") == "5")
+    t.check("call args readable", path_text(m51.data(), "after") == "5")
+
+    var shadow_sources = List[XMLform]()
+    shadow_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"param\" into=\"got\">"
+            "<ARG name=\"a\"><NUM>2</NUM></ARG></CALL></SEQ>"
+        )
+    )
+    shadow_sources.append(
+        XMLform.parse("<SEQ name=\"param\"><RETURN><GET path=\"a\"/></RETURN></SEQ>")
+    )
+    var shadow_program = TargetProgram(shadow_sources^, target_registry())
+    var m52 = ActivationMachine(shadow_program^, XMLform.parse("<data><a>100</a></data>"))
+    m52.run()
+    t.check("scope shadows data", path_text(m52.data(), "got") == "2")
+
+    var rec_sources = List[XMLform]()
+    rec_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"sum\" into=\"answer\">"
+            "<ARG name=\"n\"><NUM>3</NUM></ARG></CALL></SEQ>"
+        )
+    )
+    rec_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"sum\"><IF>"
+            "<EQ><GET path=\"n\"/><NUM>0</NUM></EQ>"
+            "<THEN><RETURN><NUM>0</NUM></RETURN></THEN>"
+            "<ELSE><CALL rule=\"sum\" into=\"s\">"
+            "<ARG name=\"n\"><SUB><GET path=\"n\"/><NUM>1</NUM></SUB></ARG>"
+            "</CALL><RETURN><ADD><GET path=\"n\"/><GET path=\"s\"/></ADD>"
+            "</RETURN></ELSE></IF></SEQ>"
+        )
+    )
+    var rec_program = TargetProgram(rec_sources^, target_registry())
+    var m53 = ActivationMachine(rec_program^, XMLform("data"))
+    m53.run()
+    t.check("recursive call DONE", m53.status == STATUS_DONE)
+    t.check("recursive call result", path_text(m53.data(), "answer") == "6")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

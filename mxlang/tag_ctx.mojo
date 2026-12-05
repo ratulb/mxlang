@@ -8,6 +8,7 @@ from .bind import bind
 from .effect import KernelEffect
 from .effect_result import EffectResult
 from .numbers import Value
+from .scope import ScopeTable
 from .unit import Symbol, Unit
 
 
@@ -57,6 +58,7 @@ struct TagCtx(Movable):
     var call_value: Value
     var call_unit: Int
     var symbols: List[Symbol]
+    var scopes: ScopeTable
     var output: List[String]
 
     def __init__(
@@ -92,10 +94,23 @@ struct TagCtx(Movable):
         self.call_value = Value()
         self.call_unit = -1
         self.symbols = List[Symbol]()
+        self.scopes = ScopeTable()
         self.output = List[String]()
 
     def set_unit(mut self, var unit: Unit):
         self.unit = Optional[Unit](unit^)
+
+    def open_scope(mut self) -> Int:
+        return self.scopes.open(self.scope)
+
+    def bind_scope(mut self, handle: Int, name: String, value: Value):
+        self.scopes.bind(handle, name, value)
+
+    def lookup_scope(self, name: String) -> Optional[Value]:
+        return self.scopes.lookup(self.scope, name)
+
+    def close_scope(mut self, handle: Int):
+        self.scopes.close(handle)
 
     def set_symbols(mut self, symbols: List[Symbol]):
         self.symbols = symbols.copy()
