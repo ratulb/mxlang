@@ -25,6 +25,7 @@ from .common import (
 from .fault import Fault, status_allows
 from .invokables import CAP_ALL, InvokableTable
 from .numbers import Value
+from .op_spec import OpSpec
 from .paths import (
     get_path,
     graft_path,
@@ -246,7 +247,7 @@ struct LegacyOpSpec(Copyable, Movable):
 
 
 struct FrozenRegistry(Copyable, Movable):
-    var op_table: List[LegacyOpSpec]
+    var op_table: List[OpSpec]
     var native_table: InvokableTable
     var op_fingerprint: String
     var native_fingerprint: String
@@ -254,7 +255,7 @@ struct FrozenRegistry(Copyable, Movable):
 
     def __init__(
         out self,
-        op_table: List[LegacyOpSpec],
+        op_table: List[OpSpec],
         native_table: InvokableTable,
         op_fingerprint: String,
         native_fingerprint: String,
@@ -284,7 +285,15 @@ def op_fingerprint(specs: List[LegacyOpSpec]) -> String:
     return fnv1a(s)
 
 
+def op_fingerprint(specs: List[OpSpec]) -> String:
+    var s = String("")
+    for spec in specs:
+        s += spec.tag + "\x1f" + spec.attrs + "\x1f" + spec.grammar + "\x1e"
+    return fnv1a(s)
+
+
 struct Registry(Copyable, Movable):
+    var target_specs: List[OpSpec]
     var specs: List[LegacyOpSpec]
     var stmt_specs: List[LegacyOpSpec]
     var expr_specs: List[LegacyOpSpec]
@@ -296,6 +305,7 @@ struct Registry(Copyable, Movable):
     var allowed_caps: Int
 
     def __init__(out self):
+        self.target_specs = List[OpSpec]()
         self.specs = List[LegacyOpSpec]()
         self.stmt_specs = List[LegacyOpSpec]()
         self.expr_specs = List[LegacyOpSpec]()
@@ -307,6 +317,7 @@ struct Registry(Copyable, Movable):
         self.allowed_caps = CAP_ALL
 
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
+        self.target_specs = List[OpSpec]()
         self.specs = List[LegacyOpSpec]()
         self.stmt_specs = List[LegacyOpSpec]()
         self.expr_specs = List[LegacyOpSpec]()
@@ -388,11 +399,14 @@ struct Registry(Copyable, Movable):
     def register_clause(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
         self.add_spec(LegacyOpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
 
+    def register_op(mut self, spec: OpSpec):
+        self.target_specs.append(spec.copy())
+
     def freeze(self) -> FrozenRegistry:
         return FrozenRegistry(
-            self.specs.copy(),
+            self.target_specs.copy(),
             self.invokable.copy(),
-            op_fingerprint(self.specs),
+            op_fingerprint(self.target_specs),
             fnv1a(String(self.allowed_caps)),
             self.allowed_caps,
         )
