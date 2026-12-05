@@ -1281,3 +1281,25 @@ no `CHAR`, `PRINT`, `COPY`/`APPEND`/`REMOVE`/`SPLIT`.
 
 **Proof.** `pixi run test` **543 passed, 0 failed + import guard green** (525
 prior + 18 string/conversion checks).
+
+---
+
+## 2026-12-05 — target `<FAIL>` + fault-code parsing
+
+**Changed.** `mxlang` only.
+
+- `FAIL` evaluates its code/message child exprs and `raise Error(code + ": " +
+  message)`.
+- The loop parses a leading `name: ` prefix (`[a-z0-9_]+`) into `fault.code`
+  and the remainder into `fault.message`; otherwise `code == "fault"` and the
+  whole message is kept. This makes `GET` -> `path`, `DIV` -> `arith`,
+  `FAIL` -> user code, while bind/link/mxlang errors stay `fault`.
+- `tests/test_activation_loop.mojo` now 120 checks (FAIL code/message, writes
+  before FAIL persist, `GET`=`path`, `DIV`=`arith`).
+
+**Honest status.** `fault.subcode` is still always empty; `TRY`/`CATCH` and
+fault unwinding are next. `FAIL` accepts any rendered code (no static
+uncatchable list yet).
+
+**Proof.** `pixi run test` **551 passed, 0 failed + import guard green** (543
+prior + 8 FAIL/code checks).

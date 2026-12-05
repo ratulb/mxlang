@@ -354,6 +354,15 @@ def target_set_exec(
     return Directive(DIRECTIVE_DONE)
 
 
+def target_fail_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var code = ctx.eval(x_child(node, 0)).canonical()
+    var message = ctx.eval(x_child(node, 1)).canonical()
+    raise Error(code + ": " + message)
+
+
 def target_halt_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -377,6 +386,7 @@ def target_registry() raises -> FrozenRegistry:
     )
     reg.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
     reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
+    reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
     reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
     reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
@@ -489,6 +499,22 @@ def target_registry() raises -> FrozenRegistry:
         )
     )
     return reg.freeze()
+
+
+# ---- fault codes -----------------------------------------------------------
+
+def split_fault_code(message: String) -> Tuple[String, String]:
+    var b = message.as_bytes()
+    var i = 0
+    while i < len(b):
+        var c = b[i]
+        if (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95:
+            i += 1
+        else:
+            break
+    if i == 0 or i + 1 >= len(b) or b[i] != 58 or b[i + 1] != 32:
+        return (String("fault"), message.copy())
+    return (String(message[byte=0:i]), String(message[byte=i + 2 :]))
 
 
 # ---- kernel ----------------------------------------------------------------
@@ -605,6 +631,10 @@ struct ActivationMachine(Movable):
         self.status = STATUS_FAULTED
         return Directive(DIRECTIVE_DONE)
 
+    def _fail_error(mut self, message: String):
+        var parts = split_fault_code(message)
+        self._fail(parts[0], parts[1])
+
     def _fail(mut self, code: String, message: String):
         self.fault.code = code.copy()
         self.fault.message = message.copy()
@@ -626,7 +656,7 @@ struct ActivationMachine(Movable):
             try:
                 d = self._start(self.root)
             except e:
-                self._fail("fault", String(e))
+                self._fail_error(String(e))
                 return
             if d.code == DIRECTIVE_DONE:
                 self.status = STATUS_DONE
@@ -684,7 +714,7 @@ struct ActivationMachine(Movable):
                     self._fail("state", "bad directive code " + String(d.code))
                     return
         except e:
-            self._fail("fault", String(e))
+            self._fail_error(String(e))
 
     def resume_effect(mut self, result: EffectResult) raises:
         if self.status != STATUS_EFFECT:

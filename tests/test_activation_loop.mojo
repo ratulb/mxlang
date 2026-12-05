@@ -676,6 +676,44 @@ def main() raises:
     t.check("join", path_text(m30.data(), "join") == "a,b")
 
 
+    var m31 = ActivationMachine(
+        XMLform.parse("<FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m31.run()
+    t.check("fail faults", m31.status == STATUS_FAULTED)
+    t.check("fail code parsed", m31.fault_code() == "user")
+    t.check("fail message", m31.fault.message == "boom")
+
+    var m32 = ActivationMachine(
+        XMLform.parse("<SEQ><SET path=\"a\"><TEXT>x</TEXT></SET>"
+                      "<FAIL><TEXT>denied</TEXT><TEXT>nope</TEXT></FAIL></SEQ>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m32.run()
+    t.check("fail after work faults", m32.status == STATUS_FAULTED)
+    t.check("fail keeps earlier writes", path_text(m32.data(), "a") == "x")
+    t.check("fail code denied", m32.fault_code() == "denied")
+
+    var m33 = ActivationMachine(
+        XMLform.parse("<SET path=\"z\"><GET path=\"nope\"/></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m33.run()
+    t.check("get fault code path", m33.fault_code() == "path")
+
+    var m34 = ActivationMachine(
+        XMLform.parse("<SET path=\"z\"><DIV><NUM>1</NUM><NUM>0</NUM></DIV></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m34.run()
+    t.check("div fault code arith", m34.fault_code() == "arith")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

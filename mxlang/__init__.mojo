@@ -166,6 +166,7 @@ from .activation_loop import (
     target_for_resume,
     target_for_unwind,
     target_exists_eval,
+    target_fail_exec,
     target_ge_eval,
     target_get_eval,
     target_gt_eval,
