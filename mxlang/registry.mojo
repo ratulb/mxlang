@@ -245,6 +245,45 @@ struct OpSpec(Copyable, Movable):
         self.after = after
 
 
+struct FrozenRegistry(Copyable, Movable):
+    var op_table: List[OpSpec]
+    var native_table: InvokableTable
+    var op_fingerprint: String
+    var native_fingerprint: String
+    var allowed_caps: Int
+
+    def __init__(
+        out self,
+        op_table: List[OpSpec],
+        native_table: InvokableTable,
+        op_fingerprint: String,
+        native_fingerprint: String,
+        allowed_caps: Int,
+    ):
+        self.op_table = op_table.copy()
+        self.native_table = native_table.copy()
+        self.op_fingerprint = op_fingerprint.copy()
+        self.native_fingerprint = native_fingerprint.copy()
+        self.allowed_caps = allowed_caps
+
+
+def fnv1a(text: String) -> String:
+    var h: UInt64 = 14695981039346656037
+    for b in text.bytes():
+        h ^= UInt64(b)
+        h *= 1099511628211
+    return String(h)
+
+
+def op_fingerprint(specs: List[OpSpec]) -> String:
+    var s = String("")
+    for spec in specs:
+        s += spec.tag + "\x1f" + String(spec.pos) + "\x1f" + spec.attrs
+        s += "\x1f" + spec.grammar + "\x1f" + String(spec.op)
+        s += "\x1f" + String(spec.check) + "\x1e"
+    return fnv1a(s)
+
+
 struct Registry(Copyable, Movable):
     var specs: List[OpSpec]
     var stmt_specs: List[OpSpec]
@@ -348,6 +387,15 @@ struct Registry(Copyable, Movable):
 
     def register_clause(mut self, tag: String, attrs: String, grammar: String, check: Int = -1):
         self.add_spec(OpSpec(tag, POS_CLAUSE, attrs, grammar, -1, check))
+
+    def freeze(self) -> FrozenRegistry:
+        return FrozenRegistry(
+            self.specs.copy(),
+            self.invokable.copy(),
+            op_fingerprint(self.specs),
+            fnv1a(String(self.allowed_caps)),
+            self.allowed_caps,
+        )
 
     def spec(self, tag: String) raises -> Optional[OpSpec]:
         if tag in self.spec_ids:
