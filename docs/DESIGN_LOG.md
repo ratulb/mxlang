@@ -1400,3 +1400,17 @@ only by fuel. `CALL` has no argument passing or `into=` binding yet. `next`,
 
 **Proof.** `pixi run test` **596 passed, 0 failed + import guard green** (584
 prior + 12 CALL/multi-unit checks).
+
+---
+
+## 2026-12-05 — `TargetProgram` exposes frozen tables + fingerprints
+
+**Changed.** `mxlang` only. `TargetProgram.op_table()`, `native_table()`,
+`op_fingerprint()`, and `native_fingerprint()` delegate to its frozen registry,
+completing the target `Program` contract line ("frozen op/native tables +
+fingerprints"). `tests/test_target_program.mojo` now 23 checks.
+
+**Honest status.** The machine still reads the frozen registry directly; these
+accessors are for callers/tests and future program-level wiring.
+
+**Proof.** `pixi run test` **599 passed, 0 failed + import guard green**.

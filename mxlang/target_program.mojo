@@ -11,7 +11,9 @@ from .bind import bind
 from .callable import Callable
 from .common import x_attr
 from .link_check import link_check
+from .invokables import InvokableTable
 from .link_unit import link_unit
+from .op_spec import OpSpec
 from .registry import FrozenRegistry
 from .unit import Unit
 
@@ -48,6 +50,18 @@ struct TargetProgram(Movable):
         self.entry_unit = 0
         self.entry_node = self.units[0].tree.nodeId()
         link_check(self.symbols)
+
+    def op_table(self) -> List[OpSpec]:
+        return self.frozen.op_table.copy()
+
+    def native_table(self) -> InvokableTable:
+        return self.frozen.native_table.copy()
+
+    def op_fingerprint(self) -> String:
+        return self.frozen.op_fingerprint.copy()
+
+    def native_fingerprint(self) -> String:
+        return self.frozen.native_fingerprint.copy()
 
     def entry(self) -> Tuple[Int, Int]:
         return (self.entry_unit, self.entry_node)

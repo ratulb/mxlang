@@ -100,6 +100,12 @@ def main() raises:
 
     t.check("kind_op untouched for unbound root", nonop_program.units[0].kind_op >= 0)
 
+    t.check("op table exposed", len(program.op_table()) > 0)
+    t.check("op fingerprint exposed", program.op_fingerprint().byte_length() > 0)
+    t.check("native fingerprint exposed", program.native_fingerprint().byte_length() > 0)
+    _ = program.native_table()
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_target_program failed")
