@@ -140,6 +140,8 @@ from .numbers import (
     parse_number,
 )
 from .native_ctx import NativeCtx
+from .native import Native
+from .effect_sink import EffectSink
 from .unit import Symbol, Unit
 from .capability import Capability, CapabilitySet
 from .activation import Activation
