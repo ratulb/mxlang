@@ -5,43 +5,53 @@ from mxtree import XMLform
 from .activation import Activation
 from .directive import DIRECTIVE_DONE, DIRECTIVE_PASS, Directive
 from .numbers import Value
+from .tag_ctx import TagCtx
 
 
-comptime EvalFn = def(XMLform) raises thin -> Value
-comptime ExecFn = def(mut Activation, XMLform) raises thin -> Directive
-comptime EnterFn = def(mut Activation, XMLform) raises thin -> Directive
-comptime ResumeFn = def(mut Activation, XMLform) raises thin -> Directive
-comptime UnwindFn = def(mut Activation, XMLform, Int) raises thin -> Directive
+comptime ValidateFn = def(mut TagCtx, XMLform) raises thin -> None
+comptime EvalFn = def(mut TagCtx, XMLform) raises thin -> Value
+comptime ExecFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Directive
+comptime EnterFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Directive
+comptime ResumeFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Directive
+comptime UnwindFn = def(mut TagCtx, mut Activation, XMLform, Int) raises thin -> Directive
 
 
-def noop_validate(node: XMLform) raises:
+def noop_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx
     _ = node
 
 
-def noop_eval(node: XMLform) raises -> Value:
+def noop_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    _ = ctx
     _ = node
     return Value()
 
 
-def noop_exec(mut activation: Activation, node: XMLform) raises -> Directive:
+def noop_exec(mut ctx: TagCtx, mut activation: Activation, node: XMLform) raises -> Directive:
+    _ = ctx
     _ = activation
     _ = node
     return Directive(DIRECTIVE_DONE)
 
 
-def noop_enter(mut activation: Activation, node: XMLform) raises -> Directive:
+def noop_enter(mut ctx: TagCtx, mut activation: Activation, node: XMLform) raises -> Directive:
+    _ = ctx
     _ = activation
     _ = node
     return Directive(DIRECTIVE_DONE)
 
 
-def noop_resume(mut activation: Activation, node: XMLform) raises -> Directive:
+def noop_resume(mut ctx: TagCtx, mut activation: Activation, node: XMLform) raises -> Directive:
+    _ = ctx
     _ = activation
     _ = node
     return Directive(DIRECTIVE_DONE)
 
 
-def noop_unwind(mut activation: Activation, node: XMLform, kind: Int) raises -> Directive:
+def noop_unwind(
+    mut ctx: TagCtx, mut activation: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    _ = ctx
     _ = activation
     _ = node
     _ = kind
@@ -52,7 +62,7 @@ struct OpSpec(Copyable, Movable):
     var tag: String
     var attrs: String
     var grammar: String
-    var validate: def(XMLform) raises thin -> None
+    var validate: ValidateFn
     var eval: EvalFn
     var exec: ExecFn
     var enter: EnterFn
@@ -64,7 +74,7 @@ struct OpSpec(Copyable, Movable):
         tag: String,
         attrs: String = "",
         grammar: String = "",
-        validate: def(XMLform) raises thin -> None = noop_validate,
+        validate: ValidateFn = noop_validate,
         eval: EvalFn = noop_eval,
         exec: ExecFn = noop_exec,
         enter: EnterFn = noop_enter,

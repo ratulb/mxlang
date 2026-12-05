@@ -1,9 +1,10 @@
 # Architecture — `mxlang` kernel, tags, providers (synced)
 
-**Status:** non-normative companion. **No code has been changed to match this
-document.** The single source of truth is **`mxcore/docs/VISION.md`** (v0.5 /
-v0.5.1). This page summarizes the architecture **in sync with VISION**; it
-introduces no new vocabulary and no new contracts. For the lay-person guide,
+**Status:** non-normative companion. **Target contracts are landing beside the
+legacy engine; this page describes the target, not all of it is wired.** The
+single source of truth is **`mxcore/docs/VISION.md`** (v0.5.3). This page
+summarizes the architecture **in sync with VISION**; it introduces no new
+vocabulary and no new contracts. For the lay-person guide,
 see `mxlang/docs/mxlang_in_nutsell.md`. The pre-rewrite proposal (older
 `Dialect`/`TagSpec`/`Module`/`Document`/`<task kind>` vocabulary) is preserved
 verbatim in `mxlang/docs/ARCHITECTURE.history.md` for reference; it is **not**
@@ -18,7 +19,7 @@ Three independent concerns are kept separate:
 | Axis | Today (seed, evidence) | Target (VISION v0.5) |
 |---|---|---|
 | **Syntax/schema** | `OpSpec` rows + string mini-grammar; `check:Int` | `OpSpec` (owns `validate`, declarative attrs/grammar, `symbol:<kind>`); `link_check`; **no `check:Int`/`Registry.checks`** |
-| **Behavior** | function pointers returning wide `Signal` | tags own `eval`/`exec`/`enter`/`resume`/`unwind`; return small **`Directive`** |
+| **Behavior** | function pointers returning transitional `Control`; `Machine.step` returns `Directive` | tags own `eval`/`exec`/`enter`/`resume`/`unwind`; return small **`Directive`** |
 | **Orchestration** | `Program(workflow, rules)`, inferred `graph_mode`, privileged `<workflow>` root, `rule_defs`, `DOC_RULES` | **`Program` of `Unit`s**; no privileged root; **callable unification**; entry is an argument |
 
 ```text
@@ -68,6 +69,10 @@ resume(ctx, act, kind, arg) -> Directive
 unwind(ctx, act, kind, arg) -> Directive   // RETURN/BREAK/CONTINUE/fault; PASS falls through
 ```
 
+Every method takes a mutable **`TagCtx`** first: eval/path callbacks plus
+`scope`, `steps`, `fuel`, and `data`/`input`/`message` handles. Tags use it
+instead of reaching into `Machine`.
+
 A tag returns only **`Directive { code, arg }`**; it never mutates the stack.
 There is **no `exit`**; `unwind` is the single non-local exit. **No
 `Machine.before/after`.** (`OpSpec.before`/`after` already exists in current
@@ -86,6 +91,7 @@ OpSpec {
 }
 ```
 
+- Every method takes `mut TagCtx` first; v1 still passes explicit `Activation`/`node` until `Program.units` node resolution lands.
 - `attrs` declared types: `path | name | int | expr | symbol:<kind> | bool | enum | literal`.
 - `root` — may be a unit root (no hardcoded `<workflow>`-only check; no `is_node_tag`).
 - `opaque_children` — loader doesn't walk into it.

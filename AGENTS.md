@@ -1,19 +1,36 @@
 # AGENTS.md
 
+## Standalone and branch policy
+
+- `mxlang` is on `main`; its **only** dependency is `mxtree` on `main`.
+  Never add `mxcore`, `mojobox`, `mx-http`, `mxdb-pg`, `mxpersist`, `mxactors`,
+  or any other repo as a dependency or import.
+- Reference repos are checked out on `<repo_name>_vision`: `mxcore` →
+  `mxcore_vision`, `mojobox` → `mojobox_vision`, `mx-http` → `mx-http_vision`,
+  `mxdb-pg` → `mxdb-pg_vision`. Read them for reference only; they are not
+  dependencies.
+- The driving document is `/home/ubuntu/mxcore/docs/VISION.md`. During the
+  `mxlang` revamp, writes to `mxcore` are limited to
+  `/home/ubuntu/mxcore/AGENTS.md` and `/home/ubuntu/mxcore/docs/VISION.md`;
+  do not touch any other `mxcore` file.
+- When `mxtree` changes: commit/push its `main`, bump the pinned rev in
+  `pixi.toml`, and regenerate `pixi.lock`. When `mxlang` changes: commit/push
+  its `main`. Do not claim a test green from an unpinned checkout.
+
 ## Commands
 - Work from the repo root; requires pixi/Mojo >= 1.2.0. Library code is source-imported with `-I .`; there is no package build step.
-- `pixi run test` = `test-core` + `test-graph`. `pixi run precompile` writes gitignored `dist/mxlang.mojoc`.
-- Focused: `pixi run test-core|test-graph|mxrun`.
+- `pixi run test` = 10 test suites + import guard: `test-core`, `test-graph`, `test-conformance`, `test-op-spec-registry`, `test-callable`, `test-bind`, `test-link-check`, `test-program-symbols`, `test-machine-directive`, `test-tag-ctx`, `check-no-forbidden-imports`. `pixi run precompile` writes gitignored `dist/mxlang.mojoc`.
+- Focused: `pixi run test-core|test-graph|test-conformance|test-op-spec-registry|test-callable|test-bind|test-link-check|test-program-symbols|test-machine-directive|test-tag-ctx|mxrun`.
 - `pixi run mxrun program.xml [--data d.xml] [--rules r.xml] [--trace] [--allow pure,read,write,exec,net,ipc,none,all] [--root DIR]` prints one `<RESPONSE>` XML envelope on stdout and exits non-zero on failure.
 - Tests are standalone `mojo run` programs using `main()` and hand-written `Tally` checks, not an auto-discovering framework; call new test functions from `main`.
 - `mxtree` is a pinned git dependency in `pixi.toml`. Local edits to `/home/ubuntu/mxtree` are invisible until the rev is bumped and `pixi.lock` is regenerated.
 
 ## Scope and layout
 - `mxlang/` = pure interpreter: Workflow + XRules + Effect. No actors, services, scheduler, persistence, networking, or DB statements.
-- `mxlang/core` was cookie-cut from `mxcore.core`; the `db_ops` module and `GET_DOCUMENT`/`PUT_DOCUMENT`/`SCAN`/`REFERRERS`/`TXN` handlers, checks, clauses, capabilities, and rule-effect scanning were removed.
-- `mxlang/machine.mojo` = single-machine VM; `grammar.mojo`/`checks.mojo`/`builtins.mojo` = validation and table-driven dispatch; `registry.mojo` = `Registry`, `Effect`, `Signal`, `StepResult`; `natives.mojo` = built-in invokables.
+- The package was cookie-cut from `mxcore.core`; the `db_ops` module and `GET_DOCUMENT`/`PUT_DOCUMENT`/`SCAN`/`REFERRERS`/`TXN` handlers, checks, clauses, capabilities, and rule-effect scanning were removed.
+- `mxlang/machine.mojo` = single-machine VM; `grammar.mojo`/`checks.mojo`/`builtins.mojo` = validation and table-driven dispatch; `registry.mojo` = `Registry`, `LegacyOpSpec`, `Effect`, transitional `Control`; `op_spec.mojo` = target `OpSpec` + context-aware tag method contracts; `tag_ctx.mojo` = kernel-provided `TagCtx` (eval/path callbacks, scope, steps, fuel); `unit.mojo`/`callable.mojo`/`bind.mojo`/`link_check.mojo` = target program/linking pieces; `activation.mojo`/`directive.mojo`/`unwind.mojo` = target kernel records; `natives.mojo` = built-in invokables.
 - `tools/mxrun.mojo` = CLI runner and reference effect resolver.
-- `tests/` holds the core and graph suites. `examples/` holds runnable workflows and Mojo demos. `docs/LANGUAGE.md` and `docs/RUNTIME_INTERNALS.md` are inherited reference docs and still mention removed layers; trim them as the pure surface settles.
+- `tests/` holds the 10 suites + import guard. `examples/` holds runnable workflows and Mojo demos. `docs/LANGUAGE.md` and `docs/RUNTIME_INTERNALS.md` are inherited reference docs and still mention removed layers; trim them as the pure surface settles.
 - Imports: `from mxtree import XMLform` for tree types; `from mxlang import ...` for interpreter types.
 
 ## Engineering rules
@@ -37,7 +54,7 @@
 - Dependency workflow: when `mxtree` changes, commit/push its `main`, then bump the rev in `pixi.toml` and regenerate `pixi.lock`.
 
 ## Agent implementation guardrails (read before changing `mxlang`)
-See `mxcore/docs/VISION.md` §8.1 + §0.2 + §2.1.3–§2.1.7. `docs/VISION.md` in the `mxcore` repo is the single source; current code still uses `Frame`,`Signal`,wide `Effect`,kernel `CAP_*`,`check:Int`,`Machine.edit`.
+See `mxcore/docs/VISION.md` §8.1 + §0.2 + §2.1.3–§2.1.7. `docs/VISION.md` in the `mxcore` repo is the single source; current code still uses `Doc`,`Frame`,transitional `Control`,wide `Effect`,kernel `CAP_*`,`check:Int`,`Machine.edit`, but target `Unit`,`Activation`,`Directive`,`UnwindStack`,`TagCtx`,`OpSpec`,`Callable`,`bind`,`link_check` contracts already exist beside the legacy loop.
 
 - Kernel = loop + `Activation` + scope + effect parking + fuel + faults. No `if tag=="X"`; no kind names; no hidden I/O; `mxlang` pure; effects for side effects.
 - Tag owns `validate`/`enter`/`resume`/`unwind` + `exec`/`eval`. Returns `Directive` (`DONE`/`PUSH`/`STAY`/`YIELD`/`HALT`/`RAISE`/`PASS`). No `Machine`/grammar edit for a provider. No `Machine.edit`, no `Machine.before/after`, no `exit`, no `check:Int`.

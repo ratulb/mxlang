@@ -128,7 +128,7 @@ This doc separates **shipped**, **seeded**, **target**, and **open**.
 
 `mxcore` has a working MVP: linear workflows, XRules/recursion, graph mode, `TRY/CATCH/FINALLY`, fuel, effects `<message>`, `<invoke>`, `<db>`, `<SEND>`, `<INVOKE_STATIC>`, DB bridge, actors, service loader/boot, durable host, `mxhost`, `mxrun`, real PostgreSQL. Current `mxcore` pins `mojobox` and still bundles `mxcore.core`. It does not yet import `mxlang`.
 
-Current seed code still uses names like `Doc`, `Frame`, `Signal`, wide `Effect`, kernel `CAP_*`, `check:Int`, `Machine.edit`. Those are **today's evidence**, not target names.
+Current seed code still uses names like `Doc`, `Frame`, transitional `Control`, wide `Effect`, kernel `CAP_*`, `check:Int`, `Machine.edit`. `Signal` and `StepResult` are removed; `Machine.step` returns `Directive`. Those are **today's evidence**, not target names.
 
 ### Seeded but unverified
 
@@ -492,7 +492,7 @@ This is the sharp little finding, made simple.
 
 ### Today
 
-Current `mxlang` and `mxcore.core` already have `OpSpec.before`/`after`:
+Current `mxlang` (`LegacyOpSpec`) and `mxcore.core` already have `before`/`after`:
 
 ```mojo
 comptime Hook = def(mut MachineCtx, XMLform) raises thin -> None
@@ -655,7 +655,7 @@ A **tiny train**.
 
 ### Current shipped names (not target)
 
-`mxcore.core`, `mxcore.actors`, `Doc`, `Frame`, `Signal`, `StepResult`, `Registry.checks`, `CheckCtx`, `MachineCtx`, `Machine.edit`, `CAP_*`, `InvokableTable`, `EffectResult`, `EffectPart`, `DocStore`, `DBStore`, `DurableStore`, `mojobox`, `mxdb-pg`, `mx-http`, `mxhost`, `mxrun`. Current `Effect` has `request`,`into`,`scope`,`generation`,`effect_id`,`effect_seq`. Current `Program` has `program`,`rules`,`nodes`,`entry`,`graph_mode`,`rule_defs`,`binding`,`registry`. Current `Frame` has 20 fields. Current `Hook` is `fn(mut ctx,node)->None`. Current `SEND` syntax + routing split. These are evidence, not target.
+`mxcore.core`, `mxcore.actors`, `Doc`, `Frame`, transitional `Control`, `Directive`, `Activation`, `TagCtx`, `Registry.checks`, `CheckCtx`, `MachineCtx`, `Machine.edit`, `CAP_*`, `InvokableTable`, `EffectResult`, `EffectPart`, `DocStore`, `DBStore`, `DurableStore`, `mojobox`, `mxdb-pg`, `mx-http`, `mxhost`, `mxrun`. Current `Effect` has `request`,`into`,`scope`,`generation`,`effect_id`,`effect_seq`. Current `Program` has `program`,`rules`,`nodes`,`entry`,`graph_mode`,`rule_defs`,`binding`,`registry`. Current `Frame` has 20 fields. Current `Hook` is `fn(mut ctx,node)->None`. Current `SEND` syntax + routing split. These are evidence, not target.
 
 ### Rejected / removed names
 

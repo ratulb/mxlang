@@ -258,7 +258,24 @@ from .checks import (
 )
 from .builtins import builtin_registry, validate, validate_path_attr_for_effect
 from .binding import Binding, make_binding, make_rule_defs
-from .op_spec import OpSpec
+from .tag_ctx import (
+    EvalChildFn,
+    ReadPathFn,
+    WritePathFn,
+    TagCtx,
+    noop_eval_child,
+    noop_read_path,
+    noop_write_path,
+)
+from .op_spec import (
+    ValidateFn,
+    EvalFn,
+    ExecFn,
+    EnterFn,
+    ResumeFn,
+    UnwindFn,
+    OpSpec,
+)
 from .registry import (
     CheckCtx,
     CheckFn,

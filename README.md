@@ -10,9 +10,14 @@ that the caller resolves. The tree/XML/JSON primitives come from
 
 ## Status
 
-Early. This is a cookie-cut of `mxcore.core` with the DB `<db>` statements and
-the actor/service layer removed. The language documentation is inherited from
-`mxcore` and is being trimmed to the pure interpreter as the pieces settle.
+Early, but no longer only a cookie-cut. The pure interpreter still runs the
+legacy `Frame`/`Control` engine, and the target contracts (`Unit`,
+`Activation`, `Directive`, `UnwindStack`, `TagCtx`, `OpSpec`, `Registry.freeze`,
+`Callable`, `link_check`) are being added beside it. The `Machine` still uses
+`Frame`, wide `Effect`, and kernel `CAP_*`; the target activation loop is not
+wired yet. `pixi run test` runs 10 test suites plus the import guard (402 passed,
+0 failed at the latest slice). This repo is not cross-verified against
+`mxcore`; `mxcore/docs/VISION.md` is the normative target.
 
 ## Quick start
 
@@ -184,9 +189,15 @@ mxlang/            the interpreter package
   ops_stmt.mojo    statement handlers
   ops_expr.mojo    expression handlers
   paths.mojo       $var / data path resolution
-  registry.mojo    Registry, Effect, Signal, StepResult
+  registry.mojo    Registry, LegacyOpSpec, Effect, Control
+  op_spec.mojo     target OpSpec + context-aware tag method contracts
+  tag_ctx.mojo     TagCtx eval/path callbacks, scope, steps, fuel
+  unit.mojo        Unit, Symbol
+  activation.mojo  Activation
+  directive.mojo   Directive codes
+  unwind.mojo      UnwindStack
   natives.mojo     built-in pure/read/write invokables
-tests/             core and graph suites
+tests/             10 test suites + import guard
 tools/mxrun.mojo   CLI runner
 examples/          runnable workflows and Mojo demos
 docs/              language and runtime reference

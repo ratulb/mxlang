@@ -885,3 +885,67 @@ Current `mxlang::Doc` struct remains; `mxlang::DOC_PROGRAM`, `mxlang::DOC_RULES`
 ### Honest status — not full `mxlang::Machine` revamp
 
 Legacy `mxlang::Machine.step` still `mxlang::StepResult`; `mxlang::Signal`; `mxlang::Frame`; `mxlang::Machine.edit`; `mxlang::MachineCtx`; `mxlang::Binding`; `mxlang::DOC_PROGRAM`; `mxlang::DOC_RULES`; `mxlang::CAP_*`; `mxlang` no. Current `mxlang::Machine` uses `mxlang::Machine` no; `mxlang::Machine`. `mxlang::Activation` not wired; `mxlang::UnwindStack` not wired; `mxlang::OpSpec` legacy dispatch; `mxlang::Directive` loop not target; slim `mxlang::Effect{kind,payload,seq}` not; `CATCH subcode=` not; `<EQ>` before `<IF>`; `<IF>` `exec+resume`, `unwind=PASS` not. No `mxlang::mxcore`, no `mxlang::mxlang`, no `mxlang::xrule`, no `<workflow>` target requirement, no `mxlang::xrules`, no `mxlang::Doc`, no `mxlang::Dialect`, no `mxlang::TagSpec`, no `mxlang::Compiled`, no `mxlang::Module`, no `mxlang::OpEntry`, no `main=`, no `mxlang::mxcore`, no `mxlang::mxlang`.
+
+---
+
+## 2026-12-05 — `mxlang::StepResult` removed; `mxlang::Machine.step` returns `mxlang::Directive`
+
+**Changed.** `mxlang main ac8aebd`; no `mxcore`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `<workflow>` target requirement.
+
+### Done
+
+- Deleted `mxlang::StepResult`.
+- `mxlang::Machine.step` now returns `mxlang::Directive`; `mxlang::Machine.step_directive` remains a thin alias.
+- Status-to-directive mapping is the only step result surface: done -> `DIRECTIVE_DONE`; effect -> `DIRECTIVE_YIELD`; faulted -> `DIRECTIVE_RAISE` + `UNWIND_FAULT`; aborted -> `DIRECTIVE_HALT`; otherwise `DIRECTIVE_STAY`.
+- No `mxlang::Signal`. No `mxlang::StepResult`. No `mxlang::Frame`, no `mxlang::Machine.edit`, no `mxlang::Activation` loop, no slim `mxlang::Effect`.
+
+### Honest status
+
+The engine step still uses `mxlang::Frame`, `mxlang::Control`, `mxlang::MachineCtx`, `mxlang::LegacyOpSpec` dispatch, wide `mxlang::Effect`, and kernel `CAP_*`. Returning `mxlang::Directive` is a result-shape slice, not the target activation loop.
+
+### Proof
+
+`pixi run test` **380 passed, 0 failed + import guard green** (verified at `d23660e`).
+
+---
+
+## 2026-12-05 — `mxlang::Signal` removed; transitional `mxlang::Control`
+
+**Changed.** `mxlang main 530406d` (cleanup `b8e675c`; test rename `d23660e`); no `mxcore`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `<workflow>` target requirement.
+
+### Done
+
+- Deleted `mxlang::Signal`.
+- Added transitional `mxlang::Control` in `mxlang/registry.mojo`: the old 16-field union renamed, still carrying `block`/`owner`/`doc`/`counter`/`end`/`var_name`/`local_data`/`caller_data`/`input_doc`/`into_path`/`value`/`target`/`result_path`/`result_written`/`has_value`.
+- Updated `StmtHandler`, `Machine`, `Machine.control`, and all statement handlers from `Signal` to `Control`.
+- Removed stale no-`Signal` comments; renamed the `Machine.step_directive` test's Control terminology.
+- No `mxlang::Signal`; no `mxlang::StepResult`; `Machine.step` returns `mxlang::Directive`.
+
+### Honest status — not the target loop
+
+`mxlang::Control` is a renamed internal union, not `mxlang::Directive`; it must be replaced by tag-owned `Activation` state plus `UnwindStack`. `mxlang::Frame`, `Machine.edit`, `LegacyOpSpec` dispatch, wide `Effect`, `CAP_*`, `graph_mode`, and `rule_defs` remain. `Activation`/`UnwindStack` are not wired into `Machine`.
+
+### Proof
+
+`pixi run test` **380 passed, 0 failed + import guard green** (verified at `d23660e`).
+
+---
+
+## 2026-12-05 — `mxlang::TagCtx`; context-aware target `OpSpec`
+
+**Changed.** Working-tree slice (commit pending); no `mxcore`. No `mxlang::mxcore`. No `mxlang::mxlang`. No `<workflow>` target requirement.
+
+### Done
+
+- Added `mxlang/tag_ctx.mojo`: `mxlang::TagCtx` with `scope`, `steps`, `fuel`, `data`/`input`/`message` handles, and recursive `eval_child`/`read_path`/`write_path` callbacks. Tags use `ctx.eval`/`ctx.read`/`ctx.write` instead of `Machine`.
+- Changed every target `mxlang::OpSpec` method to take `mut mxlang::TagCtx` first: `validate`, `eval`, `exec`, `enter`, `resume`, `unwind`; exported the function aliases and `TagCtx`.
+- Kept v1 scaffolding: `exec`/`enter`/`resume`/`unwind` still receive explicit `Activation` and `node`, and `unwind` receives an `Int` kind. Dropping those for the exact target shapes needs `Program.units` node resolution and `kind`/`arg`.
+- Added `tests/test_tag_ctx.mojo` (22 checks) proving ctx mutation, `eval_child`, read/write callbacks, all six dummy methods, directive args, activation mutation, and default no-ops.
+
+### Honest status
+
+`TagCtx` is not yet the kernel context: it is constructed by callers, not by an activation loop, and `Machine` still dispatches `LegacyOpSpec` with `MachineCtx`/`Control`. No `Program.units`, slim `Effect`, or target activation loop yet.
+
+### Proof
+
+`pixi run test` **402 passed, 0 failed + import guard green** (working tree).
