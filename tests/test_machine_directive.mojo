@@ -1,4 +1,4 @@
-# `mxlang::Machine.step_directive` returns `mxlang::Directive`, not `mxlang::Signal`/`mxlang::StepResult`.
+# `mxlang::Machine.step_directive` returns `mxlang::Directive`, not `mxlang::StepResult`; no `mxlang::Signal`.
 from mxtree import XMLform
 from mxlang import Machine
 
