@@ -179,6 +179,9 @@ from .activation_loop import (
     target_set_exec,
     target_sub_eval,
     target_text_eval,
+    target_while_enter,
+    target_while_exec,
+    target_while_resume,
     target_write_path,
 )
 from .directive import (

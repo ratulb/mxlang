@@ -132,6 +132,39 @@ def target_if_resume(
     return Directive(DIRECTIVE_DONE)
 
 
+def _while_step(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    if not ctx.eval_bool(x_child(node, 0)):
+        return Directive(DIRECTIVE_DONE)
+    var body = _child_by_tag(node, "BODY")
+    if not body:
+        return Directive(DIRECTIVE_DONE)
+    return Directive(DIRECTIVE_PUSH, body.value().nodeId())
+
+
+def target_while_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = act
+    _ = node
+    return Directive(DIRECTIVE_STAY)
+
+
+def target_while_enter(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    return _while_step(ctx, act, node)
+
+
+def target_while_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    return _while_step(ctx, act, node)
+
+
 def target_seq_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -231,6 +264,26 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(
         OpSpec(
             "ELSE",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "WHILE",
+            "",
+            "E BODY",
+            exec=target_while_exec,
+            enter=target_while_enter,
+            resume=target_while_resume,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "BODY",
             "",
             "BODY*",
             exec=target_seq_exec,

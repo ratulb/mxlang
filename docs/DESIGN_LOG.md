@@ -1197,3 +1197,21 @@ prior + 9 `GET`/`EXISTS`/`COUNT` checks).
 
 **Proof.** `pixi run test` **501 passed, 0 failed + import guard green** (485
 prior + 16 arith/compare/logic/concat checks).
+
+---
+
+## 2026-12-05 — target `<WHILE>` loop
+
+**Changed.** `mxlang` only.
+
+- Added `WHILE` (`exec -> STAY`, `enter`/`resume` evaluate child 0 and push the
+  `BODY` child, or `DONE`). `BODY` is registered as a sequence container.
+- `tests/test_activation_loop.mojo` now 76 checks: counting loop, zero-pass
+  loop, and fuel exhaustion (`budget` suspension) on an empty-body loop.
+
+**Honest status.** No `BREAK`/`CONTINUE` (needs unwind kinds consumed by the
+loop tag), no `FOR`/`FOREACH`, no loop `id=`/labels. The body is a `BODY`
+container, so loop unwind currently falls through.
+
+**Proof.** `pixi run test` **507 passed, 0 failed + import guard green** (501
+prior + 6 `WHILE` checks).

@@ -460,6 +460,49 @@ def main() raises:
     t.check("div by zero message", m18.fault.message.find("division by zero") >= 0)
 
 
+    var m19 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"n\"><NUM>0</NUM></SET>"
+            "<WHILE><LT><GET path=\"n\"/><NUM>3</NUM></LT><BODY>"
+            "<SET path=\"n\"><ADD><GET path=\"n\"/><NUM>1</NUM></ADD></SET>"
+            "</BODY></WHILE>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m19.run()
+    t.check("while runs", m19.status == STATUS_DONE)
+    t.check("while count", path_text(m19.data(), "n") == "3")
+
+    var m20 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SET path=\"n\"><NUM>5</NUM></SET>"
+            "<WHILE><LT><GET path=\"n\"/><NUM>3</NUM></LT><BODY>"
+            "<SET path=\"n\"><NUM>0</NUM></SET>"
+            "</BODY></WHILE></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m20.run()
+    t.check("while false zero runs", m20.status == STATUS_DONE)
+    t.check("while false body skipped", path_text(m20.data(), "n") == "5")
+
+    var m21 = ActivationMachine(
+        XMLform.parse(
+            "<WHILE><EQ><NUM>1</NUM><NUM>1</NUM></EQ><BODY/></WHILE>"
+        ),
+        XMLform("data"),
+        target_registry(),
+        max_steps=20,
+    )
+    m21.run()
+    t.check("while budget suspends", m21.status == STATUS_SUSPENDED)
+    t.check("while budget code", m21.fault_code() == "budget")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
