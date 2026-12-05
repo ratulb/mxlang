@@ -1468,3 +1468,18 @@ standard expression from the VISION list. `tests/test_activation_loop.mojo`
 now 177 checks.
 
 **Proof.** `pixi run test` **611 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — scope handle reuse
+
+**Changed.** `mxlang` only. `ScopeTable` keeps a free list: `close` marks the
+handle dead, clears its bindings (owner set to `-1`), and returns it to the
+free list; `open` reuses a free handle. New `tests/test_scope.mojo` (13 checks,
+`pixi run test-scope`) covers parent-chain lookup, shadowing, close, reuse, and
+stale-binding clearing. `pixi.toml` adds the task to `test`.
+
+**Honest status.** Closed scopes still retain their slot arrays (names/values
+are tombstoned, not compacted). Recursive calls no longer grow the handle table.
+
+**Proof.** `pixi run test` **624 passed, 0 failed + import guard green**.

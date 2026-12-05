@@ -142,6 +142,7 @@ from .numbers import (
 from .native_ctx import NativeCtx
 from .native import Native, native_table
 from .effect_sink import EffectSink
+from .scope import ScopeTable
 from .unit import Symbol, Unit
 from .callable import Callable
 from .bind import bind

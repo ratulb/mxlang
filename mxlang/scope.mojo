@@ -12,6 +12,7 @@ struct ScopeTable(Movable):
     var owners: List[Int]
     var names: List[String]
     var values: List[Value]
+    var free: List[Int]
 
     def __init__(out self):
         self.parents = List[Int]()
@@ -21,8 +22,14 @@ struct ScopeTable(Movable):
         self.owners = List[Int]()
         self.names = List[String]()
         self.values = List[Value]()
+        self.free = List[Int]()
 
     def open(mut self, parent: Int) -> Int:
+        if len(self.free) > 0:
+            var handle = self.free.pop()
+            self.parents[handle] = parent
+            self.live[handle] = True
+            return handle
         var handle = len(self.parents)
         self.parents.append(parent)
         self.live.append(True)
@@ -46,6 +53,10 @@ struct ScopeTable(Movable):
         return Optional[Value]()
 
     def close(mut self, handle: Int):
-        if handle <= 0 or handle >= len(self.parents):
+        if handle <= 0 or handle >= len(self.parents) or not self.live[handle]:
             return
         self.live[handle] = False
+        for i in range(len(self.owners)):
+            if self.owners[i] == handle:
+                self.owners[i] = -1
+        self.free.append(handle)
