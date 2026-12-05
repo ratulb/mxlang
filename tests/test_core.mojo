@@ -9,6 +9,8 @@ from mxlang import (
     CAP_PURE,
     CAP_READ,
     CAP_WRITE,
+    DIRECTIVE_STAY,
+    DIRECTIVE_YIELD,
     EFFECT_PART_TREE,
     EFFECT_PART_VALUE,
     EffectPart,
@@ -701,7 +703,7 @@ def test_machine(mut t: Tally) raises:
     var d1 = XMLform.parse("<data/>")
     var m1 = Machine(XMLform.parse(src), d1)
     var guard = 0
-    while m1.step().running():
+    while m1.step().code == DIRECTIVE_STAY:
         guard += 1
         if guard > 1000:
             break
@@ -805,7 +807,7 @@ def test_machine(mut t: Tally) raises:
         "<SET path='after'><TEXT>ok</TEXT></SET>"
     )), send_data)
     var send_result = send_machine.step()
-    t.check("SEND yields an effect", send_result.effect())
+    t.check("SEND yields an effect", send_result.code == DIRECTIVE_YIELD)
     var request = send_machine.pending_effect.value().request
     t.eq("effect request is a message", x_tag(request), "message")
     t.eq("effect request carries target", x_attr(request, "to", ""), "b@n")

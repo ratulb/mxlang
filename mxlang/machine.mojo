@@ -46,7 +46,6 @@ from .registry import (
     MachineCtx,
     Registry,
     Signal,
-    StepResult,
     copy_effect,
     copy_fault,
     make_effect_id,
@@ -61,6 +60,18 @@ def node_for(m: Machine, doc: Int, id: Int) raises -> XMLform:
     if doc == DOC_RULES and m.program_ref[].rules:
         return m.program_ref[].rules.value().tree.nodeById(id)
     raise Error("state: stale frame doc")
+
+
+def machine_status_directive(status: Int) -> Directive:
+    if status == STATUS_DONE:
+        return Directive(DIRECTIVE_DONE)
+    if status == STATUS_EFFECT:
+        return Directive(DIRECTIVE_YIELD)
+    if status == STATUS_FAULTED:
+        return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+    if status == STATUS_ABORTED:
+        return Directive(DIRECTIVE_HALT)
+    return Directive(DIRECTIVE_STAY)
 
 
 struct Machine(Movable):
@@ -341,7 +352,7 @@ struct Machine(Movable):
             out += line
         return out^
 
-    def step(mut self) raises -> StepResult:
+    def step(mut self) raises -> Directive:
         if (
             self.status == STATUS_EFFECT
             or self.status == STATUS_FAULTED
@@ -352,7 +363,7 @@ struct Machine(Movable):
             self.move(STATUS_RUNNING)
         if self.status == STATUS_DONE or len(self.stack) == 0:
             self.move(STATUS_DONE)
-            return StepResult(self.status)
+            return machine_status_directive(self.status)
         var top = len(self.stack) - 1
         var current = Optional[XMLform]()
         var saved_frame = self.stack[top].copy()
@@ -364,7 +375,7 @@ struct Machine(Movable):
             ctx.fuel = self.fuel
             if self.stack[top].cursor == NONE:
                 self._exhaust_frame()
-                return StepResult(self.status)
+                return machine_status_directive(self.status)
             self.eval_doc = self.stack[top].doc
             ctx.eval_doc = self.eval_doc
             var node = node_for(
@@ -383,19 +394,10 @@ struct Machine(Movable):
             var message = String(e)
             if not self._handle_fault(message, current):
                 self._record_fault(message, current)
-        return StepResult(self.status)
+        return machine_status_directive(self.status)
 
     def step_directive(mut self) raises -> Directive:
-        var sig = self.step()
-        if sig.done():
-            return Directive(DIRECTIVE_DONE)
-        if sig.effect():
-            return Directive(DIRECTIVE_YIELD)
-        if sig.faulted():
-            return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
-        if sig.aborted():
-            return Directive(DIRECTIVE_HALT)
-        return Directive(DIRECTIVE_STAY)
+        return self.step()
 
     def run(mut self, max_steps: Int = DEFAULT_FUEL) raises:
         self.fuel = max_steps

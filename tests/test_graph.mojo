@@ -1,7 +1,7 @@
 from std.collections import List
 
 from mxtree import XMLform
-from mxlang import Machine, Value, validate, get_path, x_text
+from mxlang import DIRECTIVE_STAY, Machine, Value, validate, get_path, x_text
 
 
 struct Tally(Movable):
@@ -213,7 +213,7 @@ def test_machine(mut t: Tally) raises:
     var d1 = XMLform.parse("<data/>")
     var m1 = Machine(XMLform.parse(src), d1)
     var guard = 0
-    while m1.step().running():
+    while m1.step().code == DIRECTIVE_STAY:
         guard += 1
         if guard > 1000:
             break

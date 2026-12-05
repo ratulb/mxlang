@@ -167,31 +167,6 @@ def copy_fault(f: Fault) raises -> Fault:
     return out^
 
 
-struct StepResult(Copyable, Movable):
-    var kind: Int
-
-    def __init__(out self, kind: Int):
-        self.kind = kind
-
-    def running(self) -> Bool:
-        return self.kind == STATUS_RUNNING
-
-    def done(self) -> Bool:
-        return self.kind == STATUS_DONE
-
-    def effect(self) -> Bool:
-        return self.kind == STATUS_EFFECT
-
-    def suspended(self) -> Bool:
-        return self.kind == STATUS_SUSPENDED
-
-    def faulted(self) -> Bool:
-        return self.kind == STATUS_FAULTED
-
-    def aborted(self) -> Bool:
-        return self.kind == STATUS_ABORTED
-
-
 struct CheckCtx(Movable):
     var rule_params: Dict[String, String]
     var in_loop: Bool

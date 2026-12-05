@@ -272,7 +272,6 @@ from .registry import (
     LegacyOpSpec,
     Registry,
     Signal,
-    StepResult,
     StmtHandler,
 )
 from .ops_expr import (
