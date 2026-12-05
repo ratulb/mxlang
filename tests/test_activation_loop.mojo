@@ -1013,6 +1013,34 @@ def main() raises:
     t.check("recursive call result", path_text(m53.data(), "answer") == "6")
 
 
+    var gcd_sources = List[XMLform]()
+    gcd_sources.append(
+        XMLform.parse(
+            "<SEQ><CALL rule=\"gcd\" into=\"answer\">"
+            "<ARG name=\"a\"><GET path=\"a\"/></ARG>"
+            "<ARG name=\"b\"><GET path=\"b\"/></ARG></CALL></SEQ>"
+        )
+    )
+    gcd_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"gcd\"><IF>"
+            "<EQ><GET path=\"b\"/><NUM>0</NUM></EQ>"
+            "<THEN><RETURN><GET path=\"a\"/></RETURN></THEN>"
+            "<ELSE><CALL rule=\"gcd\" into=\"r\">"
+            "<ARG name=\"a\"><GET path=\"b\"/></ARG>"
+            "<ARG name=\"b\"><MOD><GET path=\"a\"/><GET path=\"b\"/></MOD></ARG>"
+            "</CALL><RETURN><GET path=\"r\"/></RETURN></ELSE></IF></SEQ>"
+        )
+    )
+    var gcd_program = TargetProgram(gcd_sources^, target_registry())
+    var m54 = ActivationMachine(
+        gcd_program^, XMLform.parse("<data><a>48</a><b>18</b></data>")
+    )
+    m54.run()
+    t.check("gcd DONE", m54.status == STATUS_DONE)
+    t.check("gcd result", path_text(m54.data(), "answer") == "6")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

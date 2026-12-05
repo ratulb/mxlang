@@ -1441,3 +1441,18 @@ lookup is exact-name; nested scoped paths are not resolved.
 
 **Proof.** `pixi run test` **605 passed, 0 failed + import guard green** (599
 prior + 6 scope/CALL checks).
+
+---
+
+## 2026-12-05 — recursive `gcd` end-to-end on the target runtime
+
+**Changed.** `mxlang` tests only. `tests/test_activation_loop.mojo` now runs the
+VISION §0.3.2 recursive `gcd` shape (cross-unit `CALL`, `ARG`, scope lookup,
+`into=`, `RETURN`) over `TargetProgram` and checks `answer = 6` for `(48, 18)`
+(173 checks).
+
+**Honest status.** This proves the target kernel composes for the documented
+recursion example. Still open in the target: graph `next`, `SEND`/`INVOKE_STATIC`
+(native invocation), scope-handle reuse, and snapshot round-trip.
+
+**Proof.** `pixi run test` **607 passed, 0 failed + import guard green**.
