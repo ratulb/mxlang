@@ -9,8 +9,6 @@ see `mxlang/docs/mxlang_in_nutsell.md`. The pre-rewrite proposal (older
 verbatim in `mxlang/docs/ARCHITECTURE.history.md` for reference; it is **not**
 normative.
 
-`mxlang` has no `docs/VISION.md`; VISION lives in the `mxcore` repo.
-
 ---
 
 ## 1. The core reframe
@@ -158,7 +156,7 @@ no `Machine[Registry]`. Trait-pack compile-time registration is authoring-only.
 ### `Unit` (not `Module`, not `Document`)
 
 ```text
-Unit { tree, kind, binding /* node->op */, symbols, name? }
+Unit { tree, kind, binding /* node->op */, symbols, name?, content_hash? }
 ```
 
 One parsed program source. **`Document` is reserved for data documents**
@@ -179,13 +177,13 @@ Program {
 
 Linked image. **`Registry` is not a field.** No `main=`. No `Compiled`. No
 `Task`. No `rule_defs`. No `DOC_RULES`. No `graph_mode`. No privileged `rules`
-second document. No `main=`.
+second document.
 
 ### Callable unification
 
 `workflow`, `xrules`, `xrule`, provider kinds = **one callable family**.
 `workflow` = callable whose body is a statement sequence; `xrules` = unit kind
-exporting named `xrule` callables. `CALL`/`CALL`-style invocation unified.
+exporting named `xrule` callables. `CALL` callable invocation unified.
 Bare `xrules` library runs if entry points at a callable. **No `Task` type.**
 
 ### Symbols
@@ -258,8 +256,9 @@ No fault-kind registry. No silent failure. `budget`/`limit`/`state`/`denied`/
 ### Capabilities
 
 **Named** permissions; declared; frozen to **bits sorted by name**; kernel
-checks bit. **No kernel `CAP_*`.** `NativeCtx`. `allow-*` manifest names. No
-hidden I/O. No provider-context mechanism; no `AnyProvider`.
+checks an allow-mask; `caps_mask` name reconsiderable. **No kernel `CAP_*`.**
+`NativeCtx`. `allow-*` manifest names. No hidden I/O. No provider-context
+mechanism; no `AnyProvider`.
 
 ---
 
