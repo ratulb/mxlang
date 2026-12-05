@@ -268,6 +268,15 @@ struct FrozenRegistry(Copyable, Movable):
         self.allowed_caps = allowed_caps
 
 
+def _sort_ops(mut specs: List[OpSpec]):
+    for i in range(len(specs)):
+        for j in range(i + 1, len(specs)):
+            if specs[j].tag < specs[i].tag:
+                var tmp = specs[i].copy()
+                specs[i] = specs[j].copy()
+                specs[j] = tmp.copy()
+
+
 def fnv1a(text: String) -> String:
     var h: UInt64 = 14695981039346656037
     for b in text.bytes():
@@ -402,11 +411,16 @@ struct Registry(Copyable, Movable):
     def register_op(mut self, spec: OpSpec):
         self.target_specs.append(spec.copy())
 
-    def freeze(self) -> FrozenRegistry:
+    def freeze(self) raises -> FrozenRegistry:
+        var op_table = self.target_specs.copy()
+        _sort_ops(op_table)
+        for i in range(len(op_table)):
+            if i > 0 and op_table[i - 1].tag == op_table[i].tag:
+                raise Error("duplicate mxlang::OpSpec tag '" + op_table[i].tag + "'")
         return FrozenRegistry(
-            self.target_specs.copy(),
+            op_table.copy(),
             self.invokable.copy(),
-            op_fingerprint(self.target_specs),
+            op_fingerprint(op_table),
             fnv1a(String(self.allowed_caps)),
             self.allowed_caps,
         )

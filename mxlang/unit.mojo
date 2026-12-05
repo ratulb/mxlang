@@ -23,15 +23,25 @@ struct Unit(Movable):
     var kind: String
     var label: Int
     var symbols: List[Symbol]
+    var binding: List[Int]
 
     def __init__(out self, var tree: XMLform, label: Int = 0) raises:
         self.kind = x_tag(tree).copy()
         self.tree = tree^
         self.label = label
         self.symbols = List[Symbol]()
+        self.binding = List[Int]()
 
     def add_symbol(mut self, symbol: Symbol):
         self.symbols.append(symbol^)
+
+    def add_binding(mut self, node: Int, op: Int):
+        while len(self.binding) <= node:
+            self.binding.append(-1)
+        self.binding[node] = op
+
+    def set_binding(mut self, binding: List[Int]):
+        self.binding = binding.copy()
 
     def name(self) raises -> String:
         return x_attr(self.tree, "name", "").copy()
