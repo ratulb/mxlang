@@ -714,6 +714,86 @@ def main() raises:
     t.check("div fault code arith", m34.fault_code() == "arith")
 
 
+    var m35 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ>"
+            "<SET path=\"log\"><TEXT></TEXT></SET>"
+            "<TRY><BODY>"
+            "<SET path=\"log\"><CONCAT><GET path=\"log\"/><TEXT>body</TEXT></CONCAT></SET>"
+            "<FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL>"
+            "</BODY>"
+            "<CATCH code=\"user\"><SET path=\"log\">"
+            "<CONCAT><GET path=\"log\"/><TEXT>catch</TEXT></CONCAT></SET></CATCH>"
+            "<FINALLY><SET path=\"log\">"
+            "<CONCAT><GET path=\"log\"/><TEXT>finally</TEXT></CONCAT></SET></FINALLY>"
+            "</TRY>"
+            "<SET path=\"after\"><TEXT>ok</TEXT></SET>"
+            "</SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m35.run()
+    t.check("try catch DONE", m35.status == STATUS_DONE)
+    t.check("try log order", path_text(m35.data(), "log") == "bodycatchfinally")
+    t.check("try continues after", path_text(m35.data(), "after") == "ok")
+
+    var m36 = ActivationMachine(
+        XMLform.parse(
+            "<SEQ><SET path=\"log\"><TEXT></TEXT></SET>"
+            "<TRY><BODY><FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL></BODY>"
+            "<CATCH code=\"other\"><SET path=\"log\"><TEXT>wrong</TEXT></SET></CATCH>"
+            "<FINALLY><SET path=\"log\"><CONCAT><GET path=\"log\"/>"
+            "<TEXT>fin</TEXT></CONCAT></SET></FINALLY></TRY></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m36.run()
+    t.check("unmatched catch faults", m36.status == STATUS_FAULTED)
+    t.check("unmatched catch code", m36.fault_code() == "user")
+    t.check("unmatched catch ran finally", path_text(m36.data(), "log") == "fin")
+
+    var m37 = ActivationMachine(
+        XMLform.parse(
+            "<TRY><BODY><FAIL><TEXT>any</TEXT><TEXT>x</TEXT></FAIL></BODY>"
+            "<CATCH code=\"*\"><SET path=\"caught\"><TEXT>yes</TEXT></SET></CATCH></TRY>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m37.run()
+    t.check("catch-all DONE", m37.status == STATUS_DONE)
+    t.check("catch-all caught", path_text(m37.data(), "caught") == "yes")
+
+    var m38 = ActivationMachine(
+        XMLform.parse(
+            "<TRY><BODY><SET path=\"x\"><TEXT>v</TEXT></SET></BODY>"
+            "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m38.run()
+    t.check("try success DONE", m38.status == STATUS_DONE)
+    t.check("try success body", path_text(m38.data(), "x") == "v")
+    t.check("try success finally", path_text(m38.data(), "fin") == "yes")
+
+    var m39 = ActivationMachine(
+        XMLform.parse(
+            "<TRY><BODY><FAIL><TEXT>a</TEXT><TEXT>x</TEXT></FAIL></BODY>"
+            "<CATCH code=\"a\"><FAIL><TEXT>b</TEXT><TEXT>y</TEXT></FAIL></CATCH>"
+            "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m39.run()
+    t.check("fault in catch faults", m39.status == STATUS_FAULTED)
+    t.check("fault in catch code", m39.fault_code() == "b")
+    t.check("fault in catch finally", path_text(m39.data(), "fin") == "yes")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

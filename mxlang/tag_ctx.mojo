@@ -49,6 +49,8 @@ struct TagCtx(Movable):
     var effect_result: Optional[EffectResult]
     var unit: Optional[Unit]
     var eval_ops: List[EvalChildFn]
+    var fault_code: String
+    var fault_subcode: String
 
     def __init__(
         out self,
@@ -75,6 +77,8 @@ struct TagCtx(Movable):
         self.effect_result = Optional[EffectResult]()
         self.unit = Optional[Unit]()
         self.eval_ops = List[EvalChildFn]()
+        self.fault_code = String("")
+        self.fault_subcode = String("")
 
     def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
         self.unit = Optional[Unit](unit^)

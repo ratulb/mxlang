@@ -105,7 +105,7 @@ from .target_exprs import (
     target_text_eval,
 )
 from .unit import Unit
-from .unwind import UNWIND_BREAK, UNWIND_CONTINUE
+from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT
 
 
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
@@ -320,6 +320,96 @@ def target_foreach_resume(
     return Directive(DIRECTIVE_PUSH, body.value().nodeId())
 
 
+def _try_finally(node: XMLform) raises -> Optional[XMLform]:
+    return _child_by_tag(node, "FINALLY")
+
+
+def _try_catch(node: XMLform, code: String, subcode: String) raises -> Optional[XMLform]:
+    for i in range(x_count(node)):
+        var c = x_child(node, i)
+        if x_tag(c) != "CATCH":
+            continue
+        var wanted = x_attr(c, "code", "")
+        if wanted.byte_length() > 0 and wanted != "*" and wanted != code:
+            continue
+        var sub = x_attr(c, "subcode", "")
+        if sub.byte_length() > 0 and sub != subcode:
+            continue
+        return Optional[XMLform](c)
+    return Optional[XMLform]()
+
+
+def _try_run_finally(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    var fin = _try_finally(node)
+    if fin:
+        return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
+    if act.s2 == 1:
+        act.s2 = 0
+        return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_try_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    _ = node
+    act.s0 = 0
+    act.s2 = 0
+    return Directive(DIRECTIVE_STAY)
+
+
+def target_try_enter(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = ctx
+    var body = _child_by_tag(node, "BODY")
+    if not body:
+        raise Error("state: TRY needs BODY")
+    return Directive(DIRECTIVE_PUSH, body.value().nodeId())
+
+
+def target_try_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    if act.s0 == 2:
+        if act.s2 == 1:
+            act.s2 = 0
+            return Directive(DIRECTIVE_RAISE, UNWIND_FAULT)
+        return Directive(DIRECTIVE_DONE)
+    act.s0 = 2
+    return _try_run_finally(ctx, act, node)
+
+
+def target_try_unwind(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    if kind != UNWIND_FAULT:
+        return Directive(DIRECTIVE_PASS)
+    if act.s0 == 0:
+        var caught = _try_catch(node, ctx.fault_code, ctx.fault_subcode)
+        if caught:
+            act.s0 = 1
+            return Directive(DIRECTIVE_PUSH, caught.value().nodeId())
+        var fin = _try_finally(node)
+        if fin:
+            act.s0 = 2
+            act.s2 = 1
+            return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
+        return Directive(DIRECTIVE_PASS)
+    if act.s0 == 1:
+        var fin = _try_finally(node)
+        if fin:
+            act.s0 = 2
+            act.s2 = 1
+            return Directive(DIRECTIVE_PUSH, fin.value().nodeId())
+        return Directive(DIRECTIVE_PASS)
+    return Directive(DIRECTIVE_PASS)
+
+
 def target_seq_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -387,6 +477,37 @@ def target_registry() raises -> FrozenRegistry:
     reg.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
     reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
     reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
+    reg.register_op(
+        OpSpec(
+            "TRY",
+            "",
+            "BODY CATCH* FINALLY?",
+            exec=target_try_exec,
+            enter=target_try_enter,
+            resume=target_try_resume,
+            unwind=target_try_unwind,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "CATCH",
+            "code subcode",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
+    reg.register_op(
+        OpSpec(
+            "FINALLY",
+            "",
+            "BODY*",
+            exec=target_seq_exec,
+            enter=target_seq_resume,
+            resume=target_seq_resume,
+        )
+    )
     reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
     reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
@@ -625,11 +746,20 @@ struct ActivationMachine(Movable):
                     return Directive(DIRECTIVE_DONE)
                 return self._resume_top()
             _ = self.stack.pop()
-        self.fault.code = "unwind"
-        self.fault.message = "uncaught unwind kind " + String(kind)
-        self.fault.step = self.steps
+        if kind != UNWIND_FAULT or self.fault.code.byte_length() == 0:
+            self.fault.code = "unwind"
+            self.fault.message = "uncaught unwind kind " + String(kind)
+            self.fault.step = self.steps
         self.status = STATUS_FAULTED
         return Directive(DIRECTIVE_DONE)
+
+    def _set_error(mut self, message: String):
+        var parts = split_fault_code(message)
+        self.fault.code = parts[0]
+        self.fault.message = parts[1]
+        self.fault.step = self.steps
+        self.ctx.fault_code = parts[0]
+        self.ctx.fault_subcode = String("")
 
     def _fail_error(mut self, message: String):
         var parts = split_fault_code(message)
@@ -656,21 +786,23 @@ struct ActivationMachine(Movable):
             try:
                 d = self._start(self.root)
             except e:
-                self._fail_error(String(e))
-                return
-            if d.code == DIRECTIVE_DONE:
+                self._set_error(String(e))
+                d = self._unwind(UNWIND_FAULT)
+                if self.status != STATUS_RUNNING:
+                    return
+            if d.code == DIRECTIVE_DONE and len(self.stack) == 0:
                 self.status = STATUS_DONE
                 return
         else:
             d = self.pending.copy()
-        try:
-            while True:
-                self.steps += 1
-                if self.steps > self.max_steps:
-                    self._budget()
-                    return
-                self.ctx.steps = self.steps
-                self.ctx.fuel = self.max_steps - self.steps
+        while True:
+            self.steps += 1
+            if self.steps > self.max_steps:
+                self._budget()
+                return
+            self.ctx.steps = self.steps
+            self.ctx.fuel = self.max_steps - self.steps
+            try:
                 if d.code == DIRECTIVE_DONE:
                     if len(self.stack) == 0:
                         self.status = STATUS_DONE
@@ -713,8 +845,12 @@ struct ActivationMachine(Movable):
                 else:
                     self._fail("state", "bad directive code " + String(d.code))
                     return
-        except e:
-            self._fail_error(String(e))
+            except e:
+                self._set_error(String(e))
+                d = self._unwind(UNWIND_FAULT)
+                if self.status != STATUS_RUNNING:
+                    return
+                continue
 
     def resume_effect(mut self, result: EffectResult) raises:
         if self.status != STATUS_EFFECT:

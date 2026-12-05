@@ -1303,3 +1303,27 @@ uncatchable list yet).
 
 **Proof.** `pixi run test` **551 passed, 0 failed + import guard green** (543
 prior + 8 FAIL/code checks).
+
+---
+
+## 2026-12-05 — target `<TRY>`/`<CATCH>`/`<FINALLY>`
+
+**Changed.** `mxlang` only.
+
+- Tag-raised errors are now recoverable: the loop converts an `Error` into
+  `fault.code`/`message` (via `_set_error`), sets `ctx.fault_code`/`subcode`,
+  and walks `UNWIND_FAULT` through tag `unwind` methods before declaring
+  `STATUS_FAULTED`. A raw `UNWIND_FAULT` with no fault still reports `unwind`.
+- `TRY` tracks phase in `act.s0` (0 body, 1 catch, 2 finally) and a rethrow flag
+  in `act.s2`. Unwind on fault runs a matching `CATCH` (`code`/`subcode`, `*` or
+  empty = match all) or runs `FINALLY` and rethrows; a fault inside `catch` runs
+  `FINALLY` then rethrows; a fault inside `finally` passes outward.
+- `CATCH`/`FINALLY` register as sequence containers. `tests/test_activation_loop.mojo`
+  now 134 checks.
+
+**Honest status.** `FINALLY` runs for faults only; `BREAK`/`CONTINUE`/`RETURN`
+still bypass it. Faults carry no `subcode` producer yet (matching is ready).
+`RETURN`/`CALL` and loop-label unwinds remain.
+
+**Proof.** `pixi run test` **565 passed, 0 failed + import guard green** (551
+prior + 14 TRY/CATCH/FINALLY checks).
