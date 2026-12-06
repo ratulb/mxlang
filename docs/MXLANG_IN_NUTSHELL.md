@@ -15,7 +15,7 @@ If you've ever used a spreadsheet, written a tiny XML, read a recipe, or been an
 1. [The feeling in one page](#1-the-feeling-in-one-page)
 2. [Why this exists](#2-why-this-exists)
 3. [A tiny example](#3-a-tiny-example)
-4. [What runs today vs what is proposed](#4-what-runs-today-vs-what-is-proposed)
+4. [What runs today vs what is target](#4-what-runs-today-vs-what-is-target)
 5. [The kernel: only five things](#5-the-kernel-only-five-things)
 6. [A tag owns its own meaning](#6-a-tag-owns-its-own-meaning)
 7. [The smallest language an agent can trust](#7-the-smallest-language-an-agent-can-trust)
@@ -38,6 +38,7 @@ If you've ever used a spreadsheet, written a tiny XML, read a recipe, or been an
 24. [Glossary](#24-glossary)
 25. [Honest status](#25-honest-status)
 26. [One last picture](#26-one-last-picture)
+27. [Addendum: adding a new tag or expression](#27-addendum-adding-a-new-tag-or-expression)
 
 ---
 
@@ -68,7 +69,9 @@ The kernel is deliberately boring. That's the point.
 
 ## 2. Why this exists
 
-Today, `mxcore` is a useful shipped MVP, but it's one bundle: interpreter + database bridge + actor scheduler + service loader + host + persistence + HTTP. That's convenient, but it makes the core harder to prove and extend.
+A bundled runtime that mixes an interpreter, a database bridge, an actor
+scheduler, a service loader, a host, persistence, and HTTP is convenient, but
+it makes the core harder to prove and extend.
 
 `mxlang` asks a cleaner question:
 
@@ -77,11 +80,14 @@ Today, `mxcore` is a useful shipped MVP, but it's one bundle: interpreter + data
 So:
 
 - `mxlang` is the **safe interpreter**.
-- `mxcore` becomes **assembly** on top.
-- Databases, actors, services, persistence, HTTP, LLMs are **providers/effects**, not kernel magic.
-- `mxtree` is the small XML/JSON foundation. `mxlang` should depend only on that.
+- An **assembly host** composes it with providers.
+- Databases, actors, services, persistence, HTTP, and LLMs are
+  **providers/effects**, not kernel magic.
+- The XML/JSON foundation is the only library dependency.
 
-This is not "carve `mxlang` out of `mxcore`." It's **build the runtime we actually want**, reusing current `mxcore` behavior as evidence, not as a contract. If a shape is wrong for a standalone runtime, we change it.
+This is not a carve-out. It is **the runtime we actually want**, using existing
+behavior as evidence, not as a contract. If a shape is wrong for a standalone
+runtime, we change it.
 
 ---
 
@@ -120,27 +126,31 @@ Data documents are not program units. Program source = **unit**. Runtime tree = 
 
 ---
 
-## 4. What runs today vs what is proposed
+## 4. What runs today vs what is target
 
-This doc separates **shipped**, **sibling repos**, **target**, and **open**.
+### Today
 
-### Shipped today
-
-`mxcore` has a working MVP: linear workflows, XRules/recursion, graph mode, `TRY/CATCH/FINALLY`, fuel, effects `<message>`, `<invoke>`, `<db>`, `<SEND>`, `<INVOKE_STATIC>`, DB bridge, actors, service loader/boot, durable host, `mxhost`, `mxrun`, real PostgreSQL. Current `mxcore` depends on `mxtree`, `mxpersist`, `mx-http`, and `mxdb-pg` -- not `mojobox` -- and still bundles `mxcore.core`. It does not yet import `mxlang`.
-
-`mxlang` has cut over to the target kernel: `Program`/`Machine`/`Effect`, the `Activation` loop, `TagCtx`, frozen op/native tables, and the `Workflow`/`XRule` providers. The legacy `Doc`/`Frame`/`Control` engine, graph mode, the rules document, and `SEND` are removed. The `CAP_*` vocabulary now lives in `mxlang/capability.mojo`; snapshot round-trip and named result parts are not landed.
-
-### Sibling repos, not cross-verified
-
-`mxlang`, `mxtree`, `mxpersist`, and `mx-http` are sibling repos pinned by revision. `mxtree` and `mxpersist` are now dependencies of `mxcore`/`mxdb-pg`; `mxlang` is not wired into `mxcore`. `mxlang` runs the target kernel with its own green suite, but it is not cross-verified against `mxcore`'s corpus. The spikes under `mxlang/spikes/` run, but they are **proof snippets**, not normative semantics or the full baseline.
+`mxlang` runs the target kernel: `Program`/`Machine`/`Effect`, the `Activation`
+loop, `TagCtx`, frozen op/native tables, and the `Workflow`, `XRule`, and
+`XmlTags` providers. The legacy `Doc`/`Frame`/`Control` engine, graph mode, the
+rules document, and `SEND` are removed. The `CAP_*` vocabulary lives in
+`mxlang/capability.mojo`. Snapshot round-trip and named result parts are not
+landed yet.
 
 ### Target
 
-The proposed pure `mxlang`: small kernel, self-validating tags, `Unit` + `Program`, callable unification, `Directive`, `Activation`, `UnwindStack`, slim `Effect`, frozen op/native tables, fingerprints, named capabilities, provider extension, oracle-first hardening, `mxactors` as provider, `mxcore` assembly-only.
+The pure `mxlang`: small kernel, self-validating tags, `Unit` + `Program`,
+callable unification, `Directive`, `Activation`, `UnwindStack`, slim `Effect`,
+frozen op/native tables, fingerprints, named capabilities, provider extension,
+and oracle-first hardening.
 
 ### Still open
 
-Some details are honestly unsettled: `FOREACH` mutation semantics, native fuel unit, directive payload representation, node packing width, extra slot escape hatch, `SEND` syntax/routing split, `mxdb` name, `mxactors` split timing, persistence boundary details, durable DB-effect journaling, worker offload, snapshot details beyond fail-closed restore, etc.
+Some details are honestly unsettled: `FOREACH` mutation semantics, native fuel
+unit, directive payload representation, node packing width, extra slot escape
+hatch, `SEND` syntax/routing split, DB provider name, actor provider timing,
+persistence boundary details, durable DB-effect journaling, worker offload,
+snapshot details beyond fail-closed restore, and others.
 
 ---
 
@@ -277,10 +287,10 @@ A leaf that can finish immediately runs **inline**. No activation is pushed for 
 
 ## 9. Activation: a tiny stack card
 
-An **`Activation`** is one open piece of work. In the shipped `mxcore.core`
-interpreter the equivalent record is **`Frame`**: about 20 fields that grew into
-a union of every construct's private state (document id, cursor, optional XML
-payloads, strings, booleans, scope id, and so on).
+An **`Activation`** is one open piece of work. An older interpreter design used
+a large **`Frame`** record: about 20 fields that grew into a union of every
+construct's private state (document id, cursor, optional XML payloads, strings,
+booleans, scope id, and so on).
 
 `mxlang` replaces that with a fixed-size card of **eight integers**:
 
@@ -524,7 +534,10 @@ State: `STATUS_EFFECT`, then `machine.resume(EffectResult)` or `machine.resume_f
 
 ### `EffectSink`
 
-Host-side `submit` + `poll`. It folds database executor, message handler, native invoke, `DocStoreExecutor`, `NoDbExecutor`, actors, `mxrun`, HTTP, LLM. `mxlang` imports no `DocStore`. `mxactors` is a provider; scheduler is host. No long `if/else`; table/registry dispatch.
+Host-side `submit` + `poll`. It folds a database executor, a message handler,
+native invoke, actors, HTTP, and LLM calls. `mxlang` imports no `DocStore`. An
+actor provider supplies actor tags; the scheduler is a host concern. No long
+`if/else`; table/registry dispatch.
 
 Today the `EffectSink` trait exists in `mxlang/effect_sink.mojo`, but no host is integrated through it yet.
 
@@ -532,11 +545,14 @@ Today the `EffectSink` trait exists in `mxlang/effect_sink.mojo`, but no host is
 
 `GET_DOCUMENT`, `PUT_DOCUMENT`, `SCAN`, `REFERRERS`, `TXN` belong to a DB provider. They emit `<db>` effects. A provider tag can validate itself without a `DocStore`. `GET_DOCUMENT` never touches `DocStore` directly. Fixed faults + subcodes survive `TRY/CATCH`.
 
-Today those tags live in `mxcore`, not `mxlang`; `mxlang` proves only the generic invoke path.
+The standard tag set does not ship those tags; a DB provider supplies them.
+`mxlang` proves only the generic invoke path.
 
 ### Actor tags are provider tags
 
-`SEND`, `REPLY`, `EMIT` belong to `mxactors`, not `mxlang` standard. `mxlang` standard tags don't know actors. `mxactors` contributes `OpSpec`s + effect kinds + `EffectSink`. No kernel changes.
+`SEND`, `REPLY`, `EMIT` belong to an actor provider, not the `mxlang` standard
+set. Standard tags don't know actors. An actor provider contributes `OpSpec`s,
+effect kinds, and an `EffectSink`. No kernel changes.
 
 ---
 
@@ -572,7 +588,7 @@ A **`Fault`** is `{code, subcode, message, detail, line, col, tag, node, step}`.
 - `rule`
 - `depth`
 
-Catchability is property of base code. `TRY/CATCH` catches `type`, `arith`, `path`, `native`, `user`; `CATCH code=...` + `CATCH subcode=...` narrows. `FINALLY` still runs. Extensions **own subcodes**, not new base codes. No fault-kind registry. `mxdb` uses `native` + `conflict`, `missing`, `integrity`, `transient`, `indeterminate`, `invalid`. No extension can make non-catchable catchable or catchable non-catchable.
+Catchability is property of base code. `TRY/CATCH` catches `type`, `arith`, `path`, `native`, `user`; `CATCH code=...` + `CATCH subcode=...` narrows. `FINALLY` still runs. Extensions **own subcodes**, not new base codes. No fault-kind registry. A database provider uses `native` + `conflict`, `missing`, `integrity`, `transient`, `indeterminate`, `invalid`. No extension can make non-catchable catchable or catchable non-catchable.
 
 ---
 
@@ -584,8 +600,8 @@ A **capability** is a named permission a tag or effect requires, e.g. `read`,
 **Today** the standard names and bits live in `mxlang/capability.mojo`
 (`pure=1`, `read=2`, `write=4`, `exec=8`, `net=16`, `ipc=32`). `CapabilitySet`
 parses names, and the kernel compares integer masks with
-`caps_allows(required, allowed)`. `mxcore` still has a parallel set of `CAP_*`
-constants, including DB bits, until the kernel cutover.
+`caps_allows(required, allowed)`. Extensions register additional names (for
+example `db-read`) rather than defining their own numeric constants.
 
 **Target** is names at every boundary: manifests and tags declare names, bits
 are assigned at freeze sorted by name, and the kernel sees only the frozen
@@ -606,16 +622,10 @@ A **provider** contributes `OpSpec`s and effect kinds before execution. Registry
 
 **Provider context.** `validate` gets load facts through facts bag. Runtime state via effects. No provider context mechanism. `mxlang` itself proves `GET_DOCUMENT` doesn't touch `DocStore`.
 
-**Dependency direction target:** `mxtree` has no `mx*` dependency.
-`mxlang` -> `mxtree` only. `mxpersist` -> `mxtree`. `mx-http` -> `mxtree`.
-`mxdb-pg` -> `mxpersist`,`mxtree`, not `mxlang`. `mxactors` -> `mxlang`,
-`mxtree`, not DB/persistence. `mxcore` assembly -> `mxlang`,`mxactors`,
-`mxpersist`,`mx-http`, app-injected `mxdb-pg`.
-
-**Today** `mxcore` -> `mxtree`,`mxpersist`,`mx-http`,`mxdb-pg`; it does not
-import `mxlang` or `mxactors` yet. `mxdb-pg` -> `mxpersist`,`mxtree`. No cycles;
-nothing depends on `mxcore`; `mxcore` is not interpreter/persistence/SQL.
-`mojobox` is retired from these repos. `mxdb-mongo` is deferred. No `mxwork`.
+**Dependency boundary:** `mxlang` depends only on the XML/JSON foundation.
+It does not depend on a DB provider, actor provider, service layer, HTTP
+transport, persistence package, or assembly host. Those compose `mxlang`;
+`mxlang` never composes them. No cycles.
 
 ---
 
@@ -626,9 +636,8 @@ nothing depends on `mxcore`; `mxcore` is not interpreter/persistence/SQL.
 hook identity. Restore re-binds. Fails closed. No silent rebinding.
 `op == bind(unit,node)`. Fingerprints checked. `UnwindStack` codec. Scope
 table snapshot. No `Machine.edit`; a new `Program` generation at an activation
-boundary. `test_edit_keeps_cursor_identity` is Track-A-only on current
-`mxcore.core`, not required on target `mxlang` because `Machine.edit` is
-removed.
+boundary. An older `Machine.edit` cursor-identity test is not required here because
+`Machine.edit` is removed.
 
 ---
 
@@ -639,11 +648,10 @@ statement executed, per loop iteration, per call entry. Budget tests assert
 **suspend-and-resume equivalence**, not exact numbers.
 
 **Today** `mxlang` sets `max_steps` when the `Machine` is constructed and
-`run()` continues until done or `SUSPENDED` + `budget`. The shipped `mxcore`
-machine instead takes fuel per `run(fuel)` call and overwrites the budget each
-call. The target is one explicit budget contract shared across hosts.
-`mxrun`/`mxcore` add limits (`max_output_bytes`, `max_call_depth`,
-`MachineLimits`, etc.). Native pure calls charge fuel. No unmeasured perf
+`run()` continues until done or `SUSPENDED` + `budget`. Some hosts take fuel per
+`run(fuel)` call instead. The target is one explicit budget contract.
+Hosts may add limits (`max_output_bytes`, `max_call_depth`, machine limits,
+etc.). Native pure calls charge fuel. No unmeasured perf
 claims; measured baseline.
 
 ---
@@ -654,8 +662,8 @@ This is the sharp little finding, made simple.
 
 ### Today
 
-No current code in `mxlang` or `mxcore.core` has `OpSpec.before`/`after`: the
-`LegacyOpSpec` hook path is gone, and `mxlang::OpSpec` is
+No current `mxlang` code has `OpSpec.before`/`after`: the legacy hook path is
+gone, and `mxlang::OpSpec` is
 `tag/attrs/grammar/validate/eval/exec/enter/resume/unwind`. There is no
 `Machine.before/after` either. Everything below is about reintroducing a
 narrow hook on the target, if a concrete need appears.
@@ -690,64 +698,82 @@ The target **drops** `before`/`after`. Not because it can't work; because unrest
 
 ## 21. Agent guardrails
 
-When an AI agent or provider edits `mxlang`, or builds `mxactors`/agentic workflows, read this as a checklist.
+When an AI agent or provider edits `mxlang`, read this as a checklist.
 
-**Gate.** No agent work on unproven kernel. M1.5 + M2 first. Don't "fix" current code toward target before gate. Enforce, don't just read.
+**Gate.** No agent work on an unproven kernel. M1.5 + M2 first. Don't "fix"
+current code toward target before the gate. Enforce, don't just read.
 
-**Kernel.** Pure. 5 things. No `if tag=="X"`. No kind names. No hidden I/O/globals. `mxlang` pure. Effects for side effects. No `mxactors` inside `mxlang`. No `mxwork`.
+**Kernel.** Pure. Five things. No `if tag=="X"`. No kind names. No hidden
+I/O or globals. Effects for side effects. No actor, DB, service, or
+persistence code inside `mxlang`.
 
-**Tag.** Own `validate`/`enter`/`resume`/`unwind` + `exec`/`eval`. Return `Directive`. No `Machine`/grammar edit. No `Machine.edit`, `Machine.before/after`, `exit`, `check:Int`. `match`/tables; no spaghetti.
+**Tag.** Own `validate`/`enter`/`resume`/`unwind` + `exec`/`eval`. Return
+`Directive`. No `Machine` or grammar edit. No `Machine.edit`,
+`Machine.before/after`, `exit`, `check:Int`. Use `match`/tables; no spaghetti.
 
-**`before`/`after`.** Dropped in target; narrow Level B only; never Level C. See section 20.
+**`before`/`after`.** Dropped in target; narrow Level B only. See section 20.
 
-**Program.** `Program`/`Unit`. `Document`=data. `Registry`->frozen op table. `op_fingerprint`+`native_fingerprint`. `op==bind(unit,node)`. No privileged root. No `main=`. No `Compiled`. No `Task`. No `Module`. No `Doc`. No `Dialect`. No `TagSpec`. No `DOC_RULES`. No `rule_defs`. No `graph_mode`. No `Registry.checks`. No `check:Int`. No `stmt`+`expr` split. No `before/after` in target. `link_check`. No `mxdb-mongo`. No `mxwork`.
+**Program.** `Program`/`Unit`. `Document` = data. `Registry` -> frozen op table.
+`op_fingerprint` + `native_fingerprint`. `op == bind(unit,node)`. No
+privileged root. No `main=`. No `Compiled`. No `Task`. No `Module`. No `Doc`.
+No `Dialect`. No `TagSpec`. No `DOC_RULES`. No `rule_defs`. No `graph_mode`.
+No `Registry.checks`. No `check:Int`. No `stmt`+`expr` split. No
+`before/after` in target. Use `link_check`.
 
-**Effects/faults/caps.** Slim `Effect`. No `into/scope/generation/effect_id`. `EffectResult`/`EffectPart`. `EffectSink`. Fixed base faults + subcodes + `CATCH subcode=`. Caps names->bits. No kernel `CAP_*`. `NativeCtx`. No provider context. `INVOKE_STATIC`. No hidden I/O. No unmeasured perf claims. Snapshot fails closed.
+**Effects/faults/caps.** Slim `Effect`. No `into/scope/generation/effect_id`.
+`EffectResult`/`EffectPart`. `EffectSink`. Fixed base faults + subcodes +
+`CATCH subcode=`. Caps names->bits. No kernel `CAP_*`. `NativeCtx`. No
+provider context. `INVOKE_STATIC`. No hidden I/O. No unmeasured perf claims.
+Snapshot fails closed.
 
-**mxactors.** Provider. No kernel changes. `SEND`/`REPLY`/`EMIT`. `mxlang` not actors. `mxactors` dep rules. No `Machine.before/after`. Fault-tolerant; no silent failure; retry/dead-letter; no double-apply; idempotency; durable inbox/outbox. LLMs = `EffectSink`/`Invokable`/`mx-http`.
+**Providers.** A provider contributes `OpSpec`s and effect kinds before
+execution. No kernel change. No `Machine` change. No grammar change. No
+context handle. No `AnyProvider`. No segment range. Duplicate names are hard
+errors.
 
-**Quality.** No spaghetti. `match`/tables. No long `if/else`. Minimum working. Proof-gated. One tag/concept per commit. Conformance corpus + dependency guard + no kernel edits + `test-spikes` + `mxcore check`. `mxlang/spikes/` Track-B proof, not normative semantics. `mxcore` evidence, not spec. `docs/VISION.md` single source. **Guardrails are prose unless enforced by tests.**
-
----
+**Quality.** No spaghetti. `match`/tables. No long `if/else`. Minimum working.
+Proof-gated. One tag/concept per commit. Conformance corpus + dependency guard
++ no kernel edits + spike tests. Spikes are proof, not normative semantics.
+**Guardrails are prose unless enforced by tests.**
 
 ## 22. Oracle-first, proof-gated building
 
-No blind rewrite. Current engine is **oracle**.
+No blind rewrite. Existing behavior and the portable task corpus are the
+**oracle**.
 
-### M0 — Preserve MVP
+### M1 - standalone and unbreakable
 
-Keep `mxcore` green. No rewiring. No in-place split. No behavior change while extracting.
+**Track A - oracle first, blocking.** Build a portable conformance corpus.
+Record baseline behavior, throughput, push counts, and fault counts. Run it
+before and after each semantic change. Compare status, fault code and subcode,
+and result. Budget tests assert suspend-and-resume equivalence, not exact
+numbers. Keep a dependency guard: build and test with only the XML/JSON
+foundation. Settle fuel, `FOREACH`, and native fuel semantics. **Gate:** corpus
+green; numbers recorded; semantics written.
 
-### M1 — `mxlang` standalone + unbreakable
+**Track B - spike, parallel.** Tiny kernel spikes proving `FINALLY` + unwind,
+`CALL` scope, `RETURN`/`CONTINUE`, `FOREACH`, inline leaves, and leaves that
+yield. Spikes are **proof**, not normative semantics.
 
-**Track A — oracle, first, blocking.** Portable conformance corpus. Same cases run `mxcore.core` first, then `mxlang`. Compare result/status/fault code+subcode+line+col+tag; message only pinned; budget suspend-and-resume. Sources: `mxlang` tests; `mxcore` pure `test_core`; `test_graph`; 62 golden; 27 tasks; pure `test_regress`; native-gated/effect cases with test resolver. Record baseline throughput, push counts, fault counts. Dependency guard. Build/test alone with only `mxtree`. Settle fuel, `FOREACH`, native fuel. **Gate:** corpus green old engine; numbers recorded; semantics written. `mxdb-mongo` out of scope.
+**Rewrite.** One tag or concept per commit; keep the corpus green each commit.
 
-**Track B — spike, parallel.** Tiny kernel spike proving `FINALLY`+unwind, `CALL` scope, `RETURN`/`CONTINUE`, `FOREACH`, graph next, inline leaf, leaf-that-yields. `mxlang/spikes/`: `spike_kernel`, `spike_registry`, `spike_frame_cost`. Real-machine measurements, not made-up 100ns claims. **Gate:** identical results differential set. **Proof, not normative semantics.**
+### M1.5 - consistency and performance gate
 
-**Rewrite — one tag/concept per commit, corpus green each commit.**
+Steps green; throughput at least the baseline; dependency guard green; docs
+match the verified surface; snapshot round-trip; no silent semantic
+improvements; re-baselined tests listed. **M2 is blocked until sign-off.**
 
-1. Additive `OpSpec` + registry freeze + `op_fingerprint`.
-2. `Activation` + `Directive` + `UnwindStack`; loops -> `CALL` -> `TRY` -> graph.
-3. Slim `Effect`.
-4. `Unit`/`Program`; entry; callable unification.
-5. Declarative attrs + `symbol:<kind>` + `link_check`.
-6. Native table + fuel.
-7. Provider proof: `GET_DOCUMENT` + message tag; no context; subcodes; no `DocStore`.
-8. Baseline rerun + snapshot round-trip + docs. Dependency guard + pure `mxrun`.
+### M2 - prove the extension mechanism
 
-### M1.5 — consistency + performance gate
+Registry merge and freeze; one DB tag and one message tag with no kernel
+change; provider proof with no context handle; subcodes through
+`TRY/CATCH subcode=`; no throughput regression.
 
-Steps 1-8 green; throughput >= baseline; guard green; docs match verified surface; snapshot round-trip; no silent semantic improvements; re-baselined tests listed. **M2 blocked until sign-off.**
+### M3+ - the rest
 
-### M2 — prove extension mechanism
-
-Registry merge/freeze; one DB tag + one message tag no kernel change; provider proof no context; subcodes through `TRY/CATCH subcode=`; no throughput regression.
-
-### M3+ — rest
-
-`mxdb`, `mxactors`, `mxcore` rewiring assembly-only, k8s, LLM adapters, `mxdb-mongo` deferred. `mxpersist` is already seeded and adopted. Propagation: dependency committed->pushed->pin->test->commit->push; rev bump; `mxcore check`, `mxdb-pg n-all`, `mx-http`, real-PG `_test`, `mxhost`, `mxrun`.
-
----
+Assembly hosts, providers, persistence, actor scheduling, HTTP, LLM adapters,
+k8s, and deferred backends. Propagation: a dependency is committed, pushed,
+pinned, tested, committed, and pushed again.
 
 ## 23. The whole story in one train
 
@@ -767,7 +793,7 @@ A **tiny train**.
 - **Snapshot** = photograph; restart only if everything matches. No silent renumbering.
 - **Oracle-first** = prove current engine; rebuild car by car; same corpus green; baseline; safety inspection.
 - **Guardrails** = printed checklist for agents. **Proof** = tests + no kernel edits + guard + fingerprints.
-- **Honesty** = shipped vs sibling vs target vs open. No claim of cross-verification. `mxcore` evidence, not spec. `mxlang` not actors; `mxcore` not interpreter; no `mxwork`.
+- **Honesty** = today vs target vs open. No claim of cross-verification. `mxlang` is not an actor runtime or an assembly host.
 
 ---
 
@@ -775,7 +801,7 @@ A **tiny train**.
 
 ### Adopted target vocabulary
 
-- **`mxlang`**: pure standalone tag-driven runtime; depends only on `mxtree`.
+- **`mxlang`**: pure standalone tag-driven runtime; depends only on the XML/JSON foundation.
 - **kernel**: loop + `Activation` + scope + effect parking + fuel + faults.
 - **tag**: concrete uppercase code name; not kernel string matching.
 - **`OpSpec`**: authoring record for one tag.
@@ -789,7 +815,7 @@ A **tiny train**.
 - **`Document`**: data document only (`$in`,`$msg`,`$out`,scratch,DB row).
 - **callable**: named `workflow`/`xrule`/provider kind; one family.
 - **`Symbol`**: resolved name; global callable/local target/attr ref.
-- **`Activation`**: `{op,node,cursor,s0,s1,s2,scope}` fixed ints.
+- **`Activation`**: `{op,node,unit,cursor,s0,s1,s2,scope}` fixed ints.
 - **`UnwindStack`**: kernel `List[UnwindState{kind,fault,value}]`.
 - **`Directive`**: `{code,arg}`; `DONE`,`PUSH`,`STAY`,`YIELD`,`HALT`,`RAISE`,`PASS`.
 - **`Effect`**: `{kind,payload,seq}`.
@@ -801,43 +827,55 @@ A **tiny train**.
 - **native**: pure host fn; inline; fuel; I/O as effects.
 - **`INVOKE_STATIC`**: standard generic effect call.
 - **provider**: contributes `OpSpec`s + effect kinds; no kernel edit.
-- **`mxactors`**: actor provider; `SEND`/`REPLY`/`EMIT`; not `mxlang`.
-- **`mxpersist`**: seeded generic persistence contracts.
-- **`mxdb-pg`**: PostgreSQL implementation.
-- **`mxcore`**: assembly; not interpreter/persistence/SQL.
-- **`mxtree`**: strict XMLform + typed JSON + `XML` + canonical only.
-- **`mxdb-mongo`**: deferred.
-- **no `mxwork`**.
-
 ### Current names
 
-**`mxlang` (target kernel):** `Program`, `Machine`, `Effect`, `Activation`, `Directive`, `TagCtx`, `OpSpec`, `Registry`, `FrozenRegistry`, `Callable`, `Symbol`, `Unit`, `Workflow`, `XRule`, `ScopeTable`, `EffectResult`, `EffectPart`, `NativeCtx`, `InvokableTable`, `CapabilitySet`, `EffectHandler`, `InvokeHandler`, `CAP_*` (in `capability.mojo`). `SEND` is not in `mxlang`.
-
-**`mxcore` (shipped MVP, not target):** `mxcore.core`, `mxcore.actors`, `Doc`, `Frame`, transitional `Control`, wide `Effect`, `Machine.edit`, `DocStore`, `DBStore`, `DurableStore`, `mxtree`, `mxpersist`, `mxdb-pg`, `mx-http`, `mxhost`, `mxrun`. These are evidence, not target.
+`Program`, `Machine`, `Effect`, `Activation`, `Directive`, `TagCtx`, `OpSpec`,
+`Registry`, `FrozenRegistry`, `Callable`, `Symbol`, `Unit`, `Workflow`,
+`XRule`, `XmlTags`, `ScopeTable`, `EffectResult`, `EffectPart`, `NativeCtx`,
+`InvokableTable`, `CapabilitySet`, `EffectHandler`, `InvokeHandler`, `CAP_*`
+(in `capability.mojo`). `SEND` is not in `mxlang`.
 
 ### Rejected / removed names
 
-`Module`, `Frame`, `Signal`, `Dialect`, `TagSpec`, program-side `Document`, `Compiled`, `main=`, `Task`, `Doc`, `rule_defs`, `DOC_RULES`, `graph_mode`, `check:Int`, `Registry.checks`, `OpSpec.stmt`+`expr`, `before/after` in target, `Machine.edit`, `Machine.before/after`, `exit`, kernel `CAP_*`, `Effect.into/scope/generation/effect_id`, `InvokableTable` runtime, machine `_push_*`/`_advance_*`/`_finish_*`, `control_kind`, `frame_rule`, `FR_*`, `FR_BLOCK`, `FR_WHILE`, `FR_FOR`, `FR_FOREACH`, `FR_CALL`, `FR_GRAPH`, `FR_TRY`, `FR_CATCH`, `FR_FINALLY`, `SIG_*`, `CTL_*`, `mxwork`, `requires=` in v1. `before/after` narrowly reintroducible per section 20. `mxdb-mongo` deferred. `mxstore`/`mxschema` not chosen.
+`Module`, `Frame`, `Signal`, `Dialect`, `TagSpec`, program-side `Document`,
+`Compiled`, `main=`, `Task`, `Doc`, `rule_defs`, `DOC_RULES`, `graph_mode`,
+`check:Int`, `Registry.checks`, `OpSpec.stmt`+`expr`, `before/after` in target,
+`Machine.edit`, `Machine.before/after`, `exit`, kernel `CAP_*`,
+`Effect.into/scope/generation/effect_id`, `InvokableTable` runtime, machine
+`_push_*`/`_advance_*`/`_finish_*`, `control_kind`, `frame_rule`, `FR_*`,
+`FR_BLOCK`, `FR_WHILE`, `FR_FOR`, `FR_FOREACH`, `FR_CALL`, `FR_GRAPH`,
+`FR_TRY`, `FR_CATCH`, `FR_FINALLY`, `SIG_*`, `CTL_*`, `requires=` in v1.
+`before/after` is narrowly reintroducible per section 20.
 
 ---
 
 ## 25. Honest status
 
-### Shipped & tested
+### Today
 
-`mxcore` MVP. `mxdb-pg`. `mx-http`. `mxpersist`. `mxtree`. `mxrun`. `mxhost`. Real PostgreSQL. Core `Effect`. `TRY/CATCH/FINALLY`. XRules. Graph. `SEND`. `INVOKE_STATIC`. DB. Actors. Services. Durable host. `mxcore` still bundles `mxcore.core`. Not `mxwork`. Not `mxdb-mongo`.
+The target kernel is cut over. `Program`/`Machine`/`Effect`, `Activation`,
+`Directive`, `TagCtx`, frozen op/native tables, `Workflow`/`XRule`/`XmlTags`,
+and the reusable runner exist. Capability names live in `capability.mojo`. The
+own test suite is green. Snapshot round-trip, `UnwindStack` integration, and
+named result parts are not landed.
 
-### Sibling repos
+### Target, not yet
 
-`mxlang` (target kernel, own suite green), `mxtree`, `mxpersist`, `mx-http`. `mxtree`/`mxpersist` are wired into `mxcore`/`mxdb-pg`; `mxlang` is not wired into `mxcore`. Not the full corpus. `mxlang` spikes run; not the baseline. Do not claim cross-verification.
-
-### Target/not yet
-
-Pure `mxlang`. `mxtree` only. 5-part kernel. 6-method tag contract. `Directive`. `Activation`. `UnwindStack`. `Unit`. `Program`. Callables. Entry. Frozen tables. Fingerprints. Slim `Effect`. `EffectSink`. Fixed faults + subcodes. Caps names->bits. Natives table. Provider. `mxactors`. `mxdb`. `mxdb-pg`. `mxcore` assembly. `mxdb-mongo`. `Machine.edit` removal. No `Machine.before/after`. No kernel `CAP_*`. No `mxwork`. **M1 not passed. M1.5 not passed. M2 not started.**
+A fully pure `mxlang` on the XML/JSON foundation only. Five-part kernel.
+Six-method tag contract. `Directive`. `Activation`. `UnwindStack`. `Unit`.
+`Program`. Callables. Entry argument. Frozen tables. Fingerprints. Slim
+`Effect`. `EffectSink` integration. Fixed faults + subcodes. Capability
+names->bits at freeze. Native table. Provider extension. `Machine.edit`
+removal. No `Machine.before/after`. No kernel `CAP_*`. **M1 not passed. M1.5
+not passed. M2 not started.**
 
 ### Open
 
-`FOREACH` mutation; native fuel; `Directive` payload; node packing; blob escape hatch; `link_check` set; `SEND` split; native pack; `mxdb` name; `mxactors` timing; remaining `mxpersist` store/durable boundary; durable DB journaling; worker offload; named-query timing; replacement count; `requires`; reserved names; review artifacts; `GO` commands; doc split reconsiderable.
+`FOREACH` mutation; native fuel; `Directive` payload; node packing; blob escape
+hatch; `link_check` set; `SEND` split; native pack; DB provider name; actor
+provider timing; persistence boundary; durable DB journaling; worker offload;
+named-query timing; replacement count; `requires`; reserved names; review
+artifacts; `GO` commands; doc split reconsiderable.
 
 ---
 
@@ -847,4 +885,136 @@ You don't need to memorize every detail. Keep the picture:
 
 **Small pure kernel. Self-sufficient tags. Tiny slips. Tiny stack cards. Polite effects. Clear faults. Named permits. Locked tables. Safe restore. Oracle-first proof. Provider extension. Agent guardrails. Honest status.**
 
-If you can remember that, you can read any part of the full `VISION.md`, `mxlang`, or `mxcore` and know where things belong.
+If you can remember that, you can read any part of `mxlang` and know where things belong.
+
+---
+
+## 27. Addendum: adding a new tag or expression
+
+A checklist for extending the language without touching the kernel.
+
+### 1. Decide what kind it is
+
+- **Expression** (`eval`): returns a `Value`, runs inline through `ctx.eval`.
+  No activation, no effect, no I/O.
+- **Statement / leaf** (`exec`): returns a `Directive`. It may finish inline
+  (`DONE`), open an activation (`STAY`), or transfer control (`PUSH`, `RAISE`,
+  `HALT`).
+- **Block / container** (`exec` + `enter`/`resume`/`unwind`): drives children
+  through its own `cursor`, usually with `seq_exec`/`seq_enter`/`seq_resume`.
+- **Clause**: a child tag a parent consumes (`THEN`, `ELSE`, `CATCH`, `LIMIT`,
+  `BODY`, ...). Register it, give it a grammar, and let the parent validate it.
+- **Unit / declaration kind**: a root tag such as `workflow`, `xrules`, or
+  `xrule`. It usually exports symbols and participates in entry selection.
+
+### 2. Pick the provider
+
+Put related tags in one provider struct with a `register(reg)` method:
+`StdStatements`, `StdExpressions`, `Workflow`, `XRule`, `XmlTags`, or a new
+extension provider. The kernel knows none of these names.
+
+### 3. Write the handler
+
+```mojo
+def mytag_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    ...
+
+def myexpr_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
+    ...
+```
+
+- **Validate yourself.** `validate` gets the unit node, not a data document.
+  Check attributes and children with `x_attr`, `x_child`, `x_count`, `x_tag`,
+  and `data_limits`. The `grammar` string is metadata for the op table and
+  fingerprint; it is not a generic enforcer.
+- **Use the toolbox, not the machine.** `ctx.eval(child)`, `ctx.read`/`ctx.write`
+  for paths, `ctx.open_scope`/`bind_scope`/`lookup_scope`/`close_scope` for
+  values, `ctx.push_blob`/`blob`/`drop_blob` for larger provider state,
+  `ctx.emit` for effects and output, `ctx.set_return`/`set_return_tree` for
+  results.
+- **Keep state on the activation.** Use `act.s0..s2`, the scope handle, or a
+  blob. Never reach into `Machine`.
+- **Return only a `Directive`.** `DONE`, `PUSH`, `STAY`, `YIELD`, `HALT`,
+  `RAISE`, `PASS`.
+- **No hidden I/O.** Anything outside the pure world is an effect.
+
+### 4. Register it
+
+```mojo
+reg.register_op(
+    OpSpec(
+        "MYTAG",
+        "attr?",
+        "E BODY",
+        validate=mytag_validate,
+        exec=mytag_exec,
+        enter=mytag_enter,
+        resume=mytag_resume,
+        unwind=mytag_unwind,
+    )
+)
+```
+
+- Omitted handlers default to no-ops; default `unwind` returns `PASS`.
+- If it emits an effect, call `reg.register_effect("my-effect")` and make a
+  host resolve it.
+- If it exports named callables, call `reg.register_symbol_source(my_symbols)`
+  so `link_check` and entry selection see them.
+- If it needs a capability, register the name in the capability table and
+  declare the requirement (target `OpSpec.caps`; today native/effect code checks
+  the mask).
+- Compose the provider in `embedding_authoring_registry()` (or
+  `target_authoring_registry()` for pure core tags).
+
+### 5. Wire the host
+
+- Extend the host's `EffectHandler` (or resolver) for any new effect.
+- For a native, implement `Invokable` (`NAME`, `CAPS`, `IS_EFFECT`, `invoke`)
+  and add it to `invokable_table[...]`.
+- If the CLI exposes a new capability name, add it to the capability table's
+  parser path, not to a private if/else chain.
+- Update the response envelope if the tag returns new named result fields.
+
+### 6. Test and prove it
+
+- Add `tests/test_<tag>.mojo` with a small `Tally`: a valid case, bad
+  attribute/grammar, missing path, fault code, unwind behavior, effect
+  yield/resume, and capability deny where applicable.
+- If the program is portable, add `tasks/<name>/` with `program.xml`,
+  `input.xml`, optional `rules.xml`, and `expected.xml`, plus a
+  `tasks/MANIFEST` entry. Run `pixi run test-tasks`. Do not regenerate
+  `expected.xml` without explicit approval.
+- Run `pixi run test`; the import guard must stay green.
+- Confirm the kernel is untouched: no diff in `mxlang/activation_loop.mojo`.
+- Update `docs/LANGUAGE.md` for semantics, `docs/CAPABILITIES.md` for new
+  capability names, and append a `docs/DESIGN_LOG.md` entry.
+
+### Expression-specific rules
+
+- An expression handler returns `Value`; it cannot push an activation or yield
+  an effect.
+- Evaluate children through `ctx.eval`; do not step them yourself.
+- If it needs I/O, it is not an expression: make it a statement or an effectful
+  `INVOKE_STATIC` native.
+- Keep it pure and deterministic; no hidden state.
+
+### Quick checklist
+
+```text
+[ ] kind chosen (expr / stmt / block / clause / unit)
+[ ] provider chosen
+[ ] validate checks its own attrs + children
+[ ] exec/eval/enter/resume/unwind written
+[ ] state kept in slots / scope / blob
+[ ] OpSpec registered
+[ ] effect kind registered (if any)
+[ ] symbol source registered (if it exports names)
+[ ] capability name registered (if any)
+[ ] host handler / native wired
+[ ] tests added (allow + deny + fault + resume)
+[ ] task corpus case added (if portable)
+[ ] pixi run test and test-tasks green
+[ ] docs updated; kernel untouched
+```

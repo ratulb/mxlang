@@ -2006,3 +2006,14 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   `activation_loop.mojo`, `activation.mojo`, `seq.mojo`, `workflow.mojo`,
   `target_invoke.mojo`, `program.mojo`, `unit.mojo`, `registry.mojo`,
   `capability.mojo`, and `unwind.mojo`.
+
+## Nutshell guide: mxlang-only story + tag addendum
+
+- Removed cross-project references from `docs/MXLANG_IN_NUTSHELL.md`; it now
+  tells `mxlang`'s own story and names only concepts (assembly host, DB/actor/
+  persistence providers, XML/JSON foundation).
+- Added §27: adding a new tag or expression -- kind selection, provider choice,
+  handler contract, `OpSpec` registration, effect/capability/symbol wiring,
+  host wiring, tests, task corpus, docs, and expression-specific rules, with a
+  quick checklist.
+- Updated the contents; no code changed.
