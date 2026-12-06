@@ -99,17 +99,36 @@ def target_authoring_registry() raises -> Registry:
 
 
 def split_fault_code(message: String) -> Tuple[String, String]:
-    var b = message.as_bytes()
-    var i = 0
+    var parts = split_fault_parts(message)
+    return (parts[0], parts[2])
+
+
+def _word_len(b: Span[UInt8, _], start: Int) -> Int:
+    var i = start
     while i < len(b):
         var c = b[i]
         if (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95:
             i += 1
         else:
             break
-    if i == 0 or i + 1 >= len(b) or b[i] != 58 or b[i + 1] != 32:
-        return (String("fault"), message.copy())
-    return (String(message[byte=0:i]), String(message[byte=i + 2 :]))
+    return i - start
+
+
+def split_fault_parts(message: String) -> Tuple[String, String, String]:
+    var b = message.as_bytes()
+    var n = _word_len(b, 0)
+    if n == 0 or n + 1 >= len(b) or b[n] != 58 or b[n + 1] != 32:
+        return (String("fault"), String(), message.copy())
+    var code = String(message[byte=0:n])
+    var rest = n + 2
+    var m = _word_len(b, rest)
+    if m > 0 and rest + m + 1 < len(b) and b[rest + m] == 58 and b[rest + m + 1] == 32:
+        return (
+            code,
+            String(message[byte=rest : rest + m]),
+            String(message[byte=rest + m + 2 :]),
+        )
+    return (code, String(), String(message[byte=rest:]))
 
 
 # ---- kernel ----------------------------------------------------------------
@@ -324,12 +343,13 @@ struct Machine(Movable):
         return Directive(DIRECTIVE_DONE)
 
     def _set_error(mut self, message: String):
-        var parts = split_fault_code(message)
+        var parts = split_fault_parts(message)
         self.fault.code = parts[0]
-        self.fault.message = parts[1]
+        self.fault.subcode = parts[1]
+        self.fault.message = parts[2]
         self.fault.step = self.steps
         self.ctx.fault_code = parts[0]
-        self.ctx.fault_subcode = String("")
+        self.ctx.fault_subcode = parts[1]
 
     def _fail_error(mut self, message: String):
         var parts = split_fault_code(message)

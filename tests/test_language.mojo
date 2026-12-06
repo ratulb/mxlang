@@ -896,6 +896,26 @@ def test_fault_control(mut t: Tally) raises:
     t.eq("uncaught fault code", uncaught.fault_code(), "path")
     t.eq("finally after uncaught fault", val(uncaught.data(), "log"), "finally")
 
+    var subcoded = run(
+        "<SET path='log'><TEXT></TEXT></SET>"
+        + "<TRY><BODY><FAIL><TEXT>native</TEXT>"
+        + "<TEXT>transient: db busy</TEXT></FAIL></BODY>"
+        + "<CATCH code='native' subcode='transient'><SET path='log'>"
+        + "<TEXT>caught</TEXT></SET></CATCH></TRY>"
+    )
+    t.eq("catch matches subcode", val(subcoded, "log"), "caught")
+    var wrong_subcode = machine(
+        "<SET path='log'><TEXT></TEXT></SET>"
+        + "<TRY><BODY><FAIL><TEXT>native</TEXT>"
+        + "<TEXT>transient: db busy</TEXT></FAIL></BODY>"
+        + "<CATCH code='native' subcode='conflict'><SET path='log'>"
+        + "<TEXT>caught</TEXT></SET></CATCH></TRY>"
+    )
+    wrong_subcode.run()
+    t.eq("catch rejects other subcode", wrong_subcode.fault_code(), "native")
+    t.eq("subcode is structured", wrong_subcode.fault.subcode, "transient")
+    t.eq("subcode message is stripped", wrong_subcode.fault.message, "db busy")
+
 
 def main() raises:
     print("mxlang language conformance (target)")

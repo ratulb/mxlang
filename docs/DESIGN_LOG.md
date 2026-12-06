@@ -2024,3 +2024,15 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   `Json.parse`, effectful `Echo`), the activation table, the stack before and
   after the effect, and why only the yielding leaf needs a temporary card.
 - No code changed.
+
+## CATCH subcode= matching
+
+- `split_fault_parts` now parses `code: subcode: message` (one optional
+  lowercase second segment); `_set_error` stores the subcode on `Fault` and
+  exposes it to tags via `ctx.fault_subcode`, so `<CATCH code='...'
+  subcode='...'>` can match provider subcodes such as `transient`.
+- `FAIL` with message `transient: db busy` produces code `native`, subcode
+  `transient`, message `db busy`; wrong subcodes do not catch and the fault
+  keeps its structured parts.
+- Proof: `tests/test_language.mojo` 161 passed; full suite and the 27-case task
+  corpus green.
