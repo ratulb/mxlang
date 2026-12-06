@@ -5,7 +5,7 @@ not every VISION item is implemented yet.** The
 single source of truth is **`mxcore/docs/VISION.md`** (v0.5.4). This page
 summarizes the architecture **in sync with VISION**; it introduces no new
 vocabulary and no new contracts. For the lay-person guide,
-see `mxlang/docs/mxlang_in_nutsell.md`. The pre-rewrite proposal (older
+see `mxlang/docs/MXLANG_IN_NUTSHELL.md`. The pre-rewrite proposal (older
 `Dialect`/`TagSpec`/`Module`/`Document`/`<task kind>` vocabulary) is preserved
 verbatim in `mxlang/docs/ARCHITECTURE.history.md` for reference; it is **not**
 normative.
@@ -375,7 +375,7 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 - **`mxcore/docs/VISION.md`** — normative single source (kernel, tag contract,
   `Unit`/`Program`, `before`/`after` §2.1.7, guardrails §8.1, glossary §12,
   open questions §13, migration §9). 
-- **`mxlang/docs/mxlang_in_nutsell.md`** — lay-person guide; no reviewer refs.
+- **`mxlang/docs/MXLANG_IN_NUTSHELL.md`** — lay-person guide; no reviewer refs.
 - **`mxlang/docs/ARCHITECTURE.history.md`** — pre-rewrite proposal; historical;
   not normative; older vocabulary.
 - **`mxlang/docs/LANGUAGE.md`**, **`mxlang/docs/RUNTIME_INTERNALS.md`** —

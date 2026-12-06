@@ -5,7 +5,7 @@
 > This document says **how to build what VISION says**, with concrete Mojo-oriented shapes, invariants, loader/machine rules, tests, and migration order.
 > It introduces **no new vocabulary**, no new contracts, and **no claim that current `mxlang` code already implements the target**.
 > Append-only discussion history: `mxlang/docs/DESIGN_LOG.md`.
-> Lay-person guide: `mxlang/docs/mxlang_in_nutsell.md`.
+> Lay-person guide: `mxlang/docs/MXLANG_IN_NUTSHELL.md`.
 > Synced architecture companion: `mxlang/docs/ARCHITECTURE.md`.
 > Pre-rewrite architecture proposal: `mxlang/docs/ARCHITECTURE.history.md`.
 > Shipped-seed references: `mxlang/docs/LANGUAGE.md`, `mxlang/docs/RUNTIME_INTERNALS.md`; inherited, possibly stale, **not target**.

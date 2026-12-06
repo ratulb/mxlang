@@ -1984,3 +1984,25 @@ parallel `CAP_*` until the kernel cutover.
 
 **Proof.** `pixi run test` **526 passed, 0 failed** plus the 20 capability
 checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
+
+## MXLANG_IN_NUTSHELL.md rename and kernel sync
+
+- Renamed `docs/mxlang_in_nutsell.md` to `docs/MXLANG_IN_NUTSHELL.md`; updated
+  the active references in `docs/ARCHITECTURE.md` and `docs/DESIGN.md`.
+  Historical entries in this log keep the old name (append-only).
+- Added §9.1: a real workflow snippet walked step by step through
+  `Activation` push/pop, `cursor` increments, the inline-leaf rule, a yielding
+  leaf, `s0` scratch, scope handles, and unit-local node ids.
+- Added §9.2 (who drives what) and a `Frame` (shipped `mxcore`) vs
+  `Activation` (target `mxlang`) comparison.
+- Synced the doc with current code: `Activation` has eight fields including
+  `unit`; `UnwindStack` is a contract not yet maintained by the loop;
+  snapshots are target-only; `Machine` takes `max_steps` at construction;
+  `PRINT` is not an effect; `OpSpec` has nine current fields with target extras;
+  `Program`/`Unit`/`Registry.freeze` current shapes are labeled separately;
+  capabilities point at `capability.mojo` and `CAPABILITIES.md`;
+  `mxcore` no longer pins `mojobox`; `mxpersist` is seeded and adopted.
+- No code changed; the walk-through was checked against
+  `activation_loop.mojo`, `activation.mojo`, `seq.mojo`, `workflow.mojo`,
+  `target_invoke.mojo`, `program.mojo`, `unit.mojo`, `registry.mojo`,
+  `capability.mojo`, and `unwind.mojo`.
