@@ -2,6 +2,9 @@
 from mxtree import XMLform
 
 from mxlang import (
+    OpSpec,
+    Registry,
+    TagCtx,
     TargetProgram,
     bind,
     target_registry,
@@ -104,6 +107,42 @@ def main() raises:
     t.check("op fingerprint exposed", program.op_fingerprint().byte_length() > 0)
     t.check("native fingerprint exposed", program.native_fingerprint().byte_length() > 0)
     _ = program.native_table()
+
+
+    def bad_validate(mut ctx: TagCtx, node: XMLform) raises:
+        _ = ctx
+        _ = node
+        raise Error("static: bad node")
+
+    var bad_reg = Registry()
+    bad_reg.register_op(OpSpec("BAD", "", "", validate=bad_validate))
+    var bad_sources = List[XMLform]()
+    bad_sources.append(XMLform.parse("<BAD/>"))
+    var validate_rejected = False
+    try:
+        _ = TargetProgram(bad_sources^, bad_reg.freeze())
+    except e:
+        validate_rejected = String(e).find("bad node") >= 0
+    t.check("tag validate runs at load", validate_rejected)
+
+
+    var bad_num_sources = List[XMLform]()
+    bad_num_sources.append(XMLform.parse("<SET path=\"x\"><NUM>abc</NUM></SET>"))
+    var bad_num_rejected = False
+    try:
+        _ = TargetProgram(bad_num_sources^, target_registry())
+    except e:
+        bad_num_rejected = String(e).find("invalid NUM") >= 0
+    t.check("standard NUM validate runs", bad_num_rejected)
+
+    var bad_set_sources = List[XMLform]()
+    bad_set_sources.append(XMLform.parse("<SET><NUM>1</NUM></SET>"))
+    var bad_set_rejected = False
+    try:
+        _ = TargetProgram(bad_set_sources^, target_registry())
+    except e:
+        bad_set_rejected = String(e).find("SET missing") >= 0
+    t.check("standard SET validate runs", bad_set_rejected)
 
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

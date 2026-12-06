@@ -146,6 +146,7 @@ from .standard import embedding_registry
 from .workflow import UNWIND_NEXT, Workflow
 from .xrule import XRule
 from .unit import Symbol, Unit
+from .validate_unit import validate_unit
 from .callable import Callable
 from .bind import bind
 from .link_unit import link_unit
@@ -178,6 +179,7 @@ from .activation_loop import (
     target_fail_exec,
     target_ge_eval,
     target_get_eval,
+    target_get_validate,
     target_gt_eval,
     target_halt_exec,
     target_if_exec,
@@ -189,6 +191,7 @@ from .activation_loop import (
     target_ne_eval,
     target_not_eval,
     target_num_eval,
+    target_num_validate,
     target_or_eval,
     target_print_exec,
     target_read_path,
@@ -198,6 +201,7 @@ from .activation_loop import (
     target_seq_exec,
     target_seq_resume,
     target_set_exec,
+    target_set_validate,
     target_split_exec,
     target_sub_eval,
     target_text_eval,

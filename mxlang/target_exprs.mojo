@@ -75,6 +75,14 @@ def _literal_value(node: XMLform) raises -> Value:
     raise Error("mxlang::target unsupported literal <" + tag + ">")
 
 
+def target_num_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx
+    try:
+        _ = _literal_value(node)
+    except e:
+        raise Error("static: invalid NUM: " + String(e))
+
+
 def target_num_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     _ = ctx
     return _literal_value(node)
@@ -103,6 +111,12 @@ def target_eq_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     var a = ctx.eval(x_child(node, 0))
     var b = ctx.eval(x_child(node, 1))
     return Value.from_bool(_value_equal(a, b))
+
+
+def target_get_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx
+    if x_attr(node, "path", "").byte_length() == 0:
+        raise Error("static: GET missing 'path'")
 
 
 def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:

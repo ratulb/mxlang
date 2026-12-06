@@ -95,6 +95,7 @@ from .target_exprs import (
     target_exists_eval,
     target_ge_eval,
     target_get_eval,
+    target_get_validate,
     target_gt_eval,
     target_le_eval,
     target_lt_eval,
@@ -103,6 +104,7 @@ from .target_exprs import (
     target_ne_eval,
     target_not_eval,
     target_num_eval,
+    target_num_validate,
     target_or_eval,
     target_sub_eval,
     target_text_eval,
@@ -431,6 +433,12 @@ def target_seq_resume(
     return seq_resume(ctx, act, node)
 
 
+def target_set_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx
+    if x_attr(node, "path", "").byte_length() == 0:
+        raise Error("static: SET missing 'path'")
+
+
 def target_set_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -630,7 +638,7 @@ def target_authoring_registry() raises -> Registry:
             resume=target_seq_resume,
         )
     )
-    reg.register_op(OpSpec("SET", "to", "EXPR", exec=target_set_exec))
+    reg.register_op(OpSpec("SET", "to", "EXPR", validate=target_set_validate, exec=target_set_exec))
     reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
     reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
     reg.register_op(
@@ -682,11 +690,11 @@ def target_authoring_registry() raises -> Registry:
             resume=target_seq_resume,
         )
     )
-    reg.register_op(OpSpec("NUM", "", "", eval=target_num_eval))
+    reg.register_op(OpSpec("NUM", "", "", validate=target_num_validate, eval=target_num_eval))
     reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
     reg.register_op(OpSpec("CHAR", "code", "", eval=target_char_eval))
     reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
-    reg.register_op(OpSpec("GET", "path default", "", eval=target_get_eval))
+    reg.register_op(OpSpec("GET", "path default", "", validate=target_get_validate, eval=target_get_eval))
     reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))
     reg.register_op(OpSpec("COUNT", "path default", "", eval=target_count_eval))
     reg.register_op(OpSpec("ADD", "", "E E", eval=target_add_eval))

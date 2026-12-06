@@ -1645,3 +1645,24 @@ legacy: `Machine`, `Program`, `Doc`, `Frame`, `Control`, rules document,
 
 **Proof.** `pixi run test` **632 passed, 0 failed + import guard green**
 (31 graph/legacy checks removed with their features).
+
+---
+
+## 2026-12-05 — target validation wiring
+
+**Changed.** `mxlang` only.
+
+- New `mxlang::validate_unit`: after `link_unit`, `TargetProgram` walks every
+  element and calls the bound tag's `OpSpec.validate` with a static `TagCtx`
+  (unit set, no data document). Non-op nodes are skipped.
+- Standard validators added: `SET` requires `path`, `GET` requires `path`,
+  `NUM` must parse. `tests/test_target_program.mojo` proves a custom tag's
+  `validate` runs at load and that the standard checks reject bad input
+  (26 checks).
+
+**Honest status.** Most standard tags still use `noop_validate`; validation is
+now a real load-time seam, not complete coverage. `Workflow`/`XRule` checks
+remain runtime for now. `validate_unit` shares one `TagCtx` across nodes;
+validators must be stateless.
+
+**Proof.** `pixi run test` **635 passed, 0 failed + import guard green**.

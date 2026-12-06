@@ -16,6 +16,7 @@ from .link_unit import link_unit
 from .op_spec import OpSpec
 from .registry import FrozenRegistry
 from .unit import Unit
+from .validate_unit import validate_unit
 
 
 struct TargetProgram(Movable):
@@ -40,6 +41,7 @@ struct TargetProgram(Movable):
         for i in range(len(sources)):
             var unit = Unit(sources[i].copy(), i)
             _ = link_unit(unit, self.frozen)
+            validate_unit(unit, self.frozen)
             unit.kind_op = self.frozen.op_id(unit.kind)
             var name = x_attr(unit.tree, "name", "")
             if name.byte_length() > 0:
