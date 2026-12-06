@@ -2078,3 +2078,26 @@ Plan (one behavior-preserving slice at a time):
 
 Do not combine step 1 with a semantic change; the existing unwind suite is
 the guard.
+
+## Next: native table as dense thin-pointer entries
+
+Current: `InvokableTable` is four thin fn pointers into one
+`InvokablePack[A..J]`; the pack is capped at 10, `bind` is a linear name
+chain, and `invoke`/`caps`/`effect` are id matches.
+
+Target: a frozen table of `NativeSpec { name, caps, is_effect, invoke }`
+with dense ids and a name index, built by the same `Registry` that collects
+tags, effects, and ops.
+
+Migration slices:
+1. Add `NativeSpec` and `Registry.register_native(spec)`; freeze assigns
+   dense ids, rejects duplicate names, and validates cap names against the
+   frozen capability vocabulary. Keep `invokable_table[...]` as a shim.
+2. Move `TagCtx` native reads (`caps`, `effect`, `invoke`) onto the table.
+3. Convert std natives and test packs to entries; delete `InvokablePack`.
+4. Tests: bind known/unknown, metadata lookup, duplicate rejection,
+   multi-provider composition, invocation through the table, and the full
+   existing suite.
+
+No global registry: the table is a value owned by the frozen registry and
+passed explicitly; live reload rebuilds it and swaps a generation.
