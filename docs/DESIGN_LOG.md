@@ -1890,3 +1890,25 @@ ownership step, not done here.
 
 **Proof.** `pixi run test` **509 passed, 0 failed + import guard green**;
 `pixi run test-tasks` **27 passed, 0 failed**.
+
+---
+
+## 2026-12-05 — statement handlers leave the kernel file
+
+**Changed.** `mxlang` only.
+
+- New `mxlang::StdStatements` provider module `mxlang/std_statements.mojo`:
+  every standard statement handler, its helpers (`_child_by_tag`, `_try_*`,
+  `_ensure_path`, `_foreach_write_var`, loop helpers), and
+  `StdStatements.register`.
+- `mxlang/activation_loop.mojo` now holds only the kernel: path callbacks,
+  `target_authoring_registry` composition, `split_fault_code`, the `Machine`
+  loop, and `target_registry`.
+- Imports pruned; `README.md` layout and workflow section updated.
+
+**Honest status.** Standard expression handlers already lived in
+`target_exprs.mojo`; this completes the statement side. The kernel file still
+owns path callbacks and fault-code parsing, which are kernel concerns.
+
+**Proof.** `pixi run test` **509 passed, 0 failed + import guard green**;
+`pixi run test-tasks` **27 passed, 0 failed**.

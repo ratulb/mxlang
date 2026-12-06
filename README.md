@@ -153,7 +153,7 @@ faults. There is no `<db>` request and no store in this repo.
 `CAP_ALL` gate `INVOKE_STATIC` at validation time. `NativeCtx(root)` confines
 filesystem natives to a root directory.
 
-## Rules and graph workflows
+## Rules and workflows
 
 `XRules` are reusable functions with named parameters and recursion:
 
@@ -175,35 +175,37 @@ filesystem natives to a root directory.
 </xrules>
 ```
 
-Named `<start>`/`<node>`/`<decision>`/`<end>` declarations switch the same
-machine into graph mode; `<next node="..."/>` moves control. See
-[`docs/LANGUAGE.md`](docs/LANGUAGE.md) and
-[`docs/RUNTIME_INTERNALS.md`](docs/RUNTIME_INTERNALS.md) for the complete
-language and runtime reference.
+`<xrule>` declarations may appear anywhere in a unit, including inside a task
+body; they are callable globally. A workflow is either a block of statements or
+a graph of named `<task>` blocks joined by `<next to="..."/>` (see
+[`docs/DESIGN.md`](docs/DESIGN.md) §23). `SEND` belongs to the actor provider,
+not `mxlang`.
 
 ## Layout
 
 ```
 mxlang/            the interpreter package
-  machine.mojo     VM, stepping, frames, effects, faults
-  grammar.mojo     document validation and dispatch
-  builtins.mojo    statement/expression/check registry
-  ops_stmt.mojo    statement handlers
-  ops_expr.mojo    expression handlers
-  paths.mojo       $var / data path resolution
-  registry.mojo    Registry, LegacyOpSpec, Effect, Control
-  op_spec.mojo     target OpSpec + context-aware tag method contracts
-  tag_ctx.mojo     TagCtx eval/path callbacks, scope, steps, fuel
-  link_unit.mojo   load-time node -> dense op binding
-  unit.mojo        Unit, Symbol
-  activation.mojo  Activation
-  directive.mojo   Directive codes
-  unwind.mojo      UnwindStack
-  natives.mojo     built-in pure/read/write invokables
+  activation_loop.mojo  Machine kernel loop
+  program.mojo      Program: units, symbols, entry, frozen tables
+  std_statements.mojo  standard statement tag set
+  target_exprs.mojo    standard expression tag set
+  workflow.mojo     Workflow provider (workflow/task/next)
+  xrule.mojo        XRule provider (xrule)
+  seq.mojo          shared sequence handlers
+  scope.mojo        scope table
+  op_spec.mojo      OpSpec contract
+  registry.mojo     Registry + FrozenRegistry
+  tag_ctx.mojo      TagCtx
+  unit.mojo         Unit, Symbol
+  activation.mojo   Activation
+  directive.mojo    Directive
+  unwind.mojo       UnwindStack
+  effect.mojo       Effect
+  natives.mojo      built-in invokables
+tasks/             27-case task corpus
 tests/             14 test suites + import guard
-tools/mxrun.mojo   CLI runner
-examples/          runnable workflows and Mojo demos
-docs/              language and runtime reference
+tools/             mxrun + task runner
+examples/          runnable workflows and demos
 ```
 
 ## Tests
