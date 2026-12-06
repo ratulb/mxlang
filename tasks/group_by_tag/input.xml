@@ -1,1 +1,19 @@
-<data><record><type>a</type><value>1</value></record><record><type>b</type><value>2</value></record><record><type>a</type><value>3</value></record><record><type>b</type><value>4</value></record></data>
+<data>
+  <record>
+    <type>a</type>
+    <value>1</value>
+  </record>
+  <record>
+    <type>b</type>
+    <value>2</value>
+  </record>
+  <record>
+    <type>a</type>
+    <value>3</value>
+  </record>
+  <record>
+    <type>b</type>
+    <value>4</value>
+  </record>
+</data>
+

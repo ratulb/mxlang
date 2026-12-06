@@ -1,1 +1,10 @@
-<workflow name='messages_json' version='1'><COPY from='src/one' to='messages' as='item'/><COPY from='src/two' to='messages' as='item'/><COPY from='src/three' to='messages' as='item'/><INVOKE_STATIC name='Json.stringify' from='messages' into='json'/><RETURN><GET path='json'/></RETURN></workflow>
+<workflow name="messages_json" version="1">
+  <COPY from="src/one" to="messages" as="item"/>
+  <COPY from="src/two" to="messages" as="item"/>
+  <COPY from="src/three" to="messages" as="item"/>
+  <INVOKE_STATIC name="Json.stringify" from="messages" into="json"/>
+  <RETURN>
+    <GET path="json"/>
+  </RETURN>
+</workflow>
+

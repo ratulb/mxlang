@@ -1,1 +1,19 @@
-<workflow name='filter' version='1'><FOREACH var='o' path='orders'><BODY><IF><GT><GET path='o/total'/><NUM>100</NUM></GT><THEN><APPEND path='large' tag='order'><GET path='o/id'/></APPEND></THEN></IF></BODY></FOREACH><RETURN from='large'/></workflow>
+<workflow name="filter" version="1">
+  <FOREACH var="o" path="orders">
+    <BODY>
+      <IF>
+        <GT>
+          <GET path="o/total"/>
+          <NUM>100</NUM>
+        </GT>
+        <THEN>
+          <APPEND path="large" tag="order">
+            <GET path="o/id"/>
+          </APPEND>
+        </THEN>
+      </IF>
+    </BODY>
+  </FOREACH>
+  <RETURN from="large"/>
+</workflow>
+

@@ -1,1 +1,16 @@
-<workflow name='csv' version='1'><SPLIT sep=',' into='field'><TEXT>Ada,42,admin</TEXT></SPLIT><SET path='user/name'><GET path='field/item[1]'/></SET><SET path='user/age'><GET path='field/item[2]'/></SET><SET path='user/role'><GET path='field/item[3]'/></SET><RETURN from='user'/></workflow>
+<workflow name="csv" version="1">
+  <SPLIT sep="," into="field">
+    <TEXT>Ada,42,admin</TEXT>
+  </SPLIT>
+  <SET path="user/name">
+    <GET path="field/item[1]"/>
+  </SET>
+  <SET path="user/age">
+    <GET path="field/item[2]"/>
+  </SET>
+  <SET path="user/role">
+    <GET path="field/item[3]"/>
+  </SET>
+  <RETURN from="user"/>
+</workflow>
+

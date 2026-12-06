@@ -1,1 +1,32 @@
-<xrules><xrule name='gcd' params='a b'><IF><EQ><GET path='b'/><NUM>0</NUM></EQ><THEN><RETURN><GET path='a'/></RETURN></THEN><ELSE><CALL rule='gcd' into='r'><ARG name='a'><GET path='b'/></ARG><ARG name='b'><MOD><GET path='a'/><GET path='b'/></MOD></ARG></CALL><RETURN><GET path='r'/></RETURN></ELSE></IF></xrule></xrules>
+<xrules>
+  <xrule name="gcd" params="a b">
+    <IF>
+      <EQ>
+        <GET path="b"/>
+        <NUM>0</NUM>
+      </EQ>
+      <THEN>
+        <RETURN>
+          <GET path="a"/>
+        </RETURN>
+      </THEN>
+      <ELSE>
+        <CALL rule="gcd" into="r">
+          <ARG name="a">
+            <GET path="b"/>
+          </ARG>
+          <ARG name="b">
+            <MOD>
+              <GET path="a"/>
+              <GET path="b"/>
+            </MOD>
+          </ARG>
+        </CALL>
+        <RETURN>
+          <GET path="r"/>
+        </RETURN>
+      </ELSE>
+    </IF>
+  </xrule>
+</xrules>
+

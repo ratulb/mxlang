@@ -1,1 +1,11 @@
-<data><group><item>a</item><item>b</item></group><group><item>c</item><item>d</item></group></data>
+<data>
+  <group>
+    <item>a</item>
+    <item>b</item>
+  </group>
+  <group>
+    <item>c</item>
+    <item>d</item>
+  </group>
+</data>
+

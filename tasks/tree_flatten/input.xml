@@ -1,1 +1,10 @@
-<data><tree><item>a</item><item><item>b</item><item>c</item></item></tree></data>
+<data>
+  <tree>
+    <item>a</item>
+    <item>
+      <item>b</item>
+      <item>c</item>
+    </item>
+  </tree>
+</data>
+

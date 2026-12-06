@@ -1,1 +1,13 @@
-<data><left><person><name>Ada</name></person></left><right><person><name>Grace</name></person></right></data>
+<data>
+  <left>
+    <person>
+      <name>Ada</name>
+    </person>
+  </left>
+  <right>
+    <person>
+      <name>Grace</name>
+    </person>
+  </right>
+</data>
+

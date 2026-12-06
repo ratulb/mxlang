@@ -1,1 +1,27 @@
-<workflow name='flatten' version='1'><FOR var='i'><FROM><NUM>1</NUM></FROM><TO><NUM>2</NUM></TO><BODY><FOR var='j'><FROM><NUM>1</NUM></FROM><TO><NUM>2</NUM></TO><BODY><APPEND path='flat' tag='item'><GET path='group[i]/item[j]'/></APPEND></BODY></FOR></BODY></FOR><RETURN from='flat'/></workflow>
+<workflow name="flatten" version="1">
+  <FOR var="i">
+    <FROM>
+      <NUM>1</NUM>
+    </FROM>
+    <TO>
+      <NUM>2</NUM>
+    </TO>
+    <BODY>
+      <FOR var="j">
+        <FROM>
+          <NUM>1</NUM>
+        </FROM>
+        <TO>
+          <NUM>2</NUM>
+        </TO>
+        <BODY>
+          <APPEND path="flat" tag="item">
+            <GET path="group[i]/item[j]"/>
+          </APPEND>
+        </BODY>
+      </FOR>
+    </BODY>
+  </FOR>
+  <RETURN from="flat"/>
+</workflow>
+

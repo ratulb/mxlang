@@ -1,1 +1,38 @@
-<workflow name='dedupe' version='1'><FOREACH var='n' path='items'><BODY><SET path='dup'><NUM>0</NUM></SET><FOREACH var='s' path='seen'><BODY><IF><EQ><GET path='s'/><GET path='n'/></EQ><THEN><SET path='dup'><NUM>1</NUM></SET><BREAK/></THEN></IF></BODY></FOREACH><IF><EQ><GET path='dup'/><NUM>0</NUM></EQ><THEN><APPEND path='seen' tag='item'><GET path='n'/></APPEND></THEN></IF></BODY></FOREACH><RETURN from='seen'/></workflow>
+<workflow name="dedupe" version="1">
+  <FOREACH var="n" path="items">
+    <BODY>
+      <SET path="dup">
+        <NUM>0</NUM>
+      </SET>
+      <FOREACH var="s" path="seen">
+        <BODY>
+          <IF>
+            <EQ>
+              <GET path="s"/>
+              <GET path="n"/>
+            </EQ>
+            <THEN>
+              <SET path="dup">
+                <NUM>1</NUM>
+              </SET>
+              <BREAK/>
+            </THEN>
+          </IF>
+        </BODY>
+      </FOREACH>
+      <IF>
+        <EQ>
+          <GET path="dup"/>
+          <NUM>0</NUM>
+        </EQ>
+        <THEN>
+          <APPEND path="seen" tag="item">
+            <GET path="n"/>
+          </APPEND>
+        </THEN>
+      </IF>
+    </BODY>
+  </FOREACH>
+  <RETURN from="seen"/>
+</workflow>
+

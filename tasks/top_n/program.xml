@@ -1,1 +1,22 @@
-<workflow name='topn' version='1'><SET path='n'><COUNT path='items'/></SET><FOREACH var='v' path='items'><BODY><IF><GT><GET path='v'/><GET path='n'/></GT><THEN><APPEND path='top' tag='item'><GET path='v'/></APPEND></THEN></IF></BODY></FOREACH><RETURN from='top'/></workflow>
+<workflow name="topn" version="1">
+  <SET path="n">
+    <COUNT path="items"/>
+  </SET>
+  <FOREACH var="v" path="items">
+    <BODY>
+      <IF>
+        <GT>
+          <GET path="v"/>
+          <GET path="n"/>
+        </GT>
+        <THEN>
+          <APPEND path="top" tag="item">
+            <GET path="v"/>
+          </APPEND>
+        </THEN>
+      </IF>
+    </BODY>
+  </FOREACH>
+  <RETURN from="top"/>
+</workflow>
+

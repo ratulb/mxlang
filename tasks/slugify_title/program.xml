@@ -1,1 +1,16 @@
-<workflow name='slug' version='1'><SPLIT sep=' ' into='parts'><TRIM><GET path='title'/></TRIM></SPLIT><SET path='slug'><LOWER><JOIN path='parts' sep='-'/></LOWER></SET><RETURN><GET path='slug'/></RETURN></workflow>
+<workflow name="slug" version="1">
+  <SPLIT sep=" " into="parts">
+    <TRIM>
+      <GET path="title"/>
+    </TRIM>
+  </SPLIT>
+  <SET path="slug">
+    <LOWER>
+      <JOIN path="parts" sep="-"/>
+    </LOWER>
+  </SET>
+  <RETURN>
+    <GET path="slug"/>
+  </RETURN>
+</workflow>
+

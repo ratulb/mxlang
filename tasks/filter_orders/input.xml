@@ -1,1 +1,21 @@
-<data><orders><order><id>a</id><total>80</total></order><order><id>b</id><total>120</total></order><order><id>c</id><total>50</total></order><order><id>d</id><total>300</total></order></orders></data>
+<data>
+  <orders>
+    <order>
+      <id>a</id>
+      <total>80</total>
+    </order>
+    <order>
+      <id>b</id>
+      <total>120</total>
+    </order>
+    <order>
+      <id>c</id>
+      <total>50</total>
+    </order>
+    <order>
+      <id>d</id>
+      <total>300</total>
+    </order>
+  </orders>
+</data>
+

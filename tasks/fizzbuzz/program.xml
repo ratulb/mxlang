@@ -1,1 +1,85 @@
-<workflow name='fizzbuzz' version='1'><SET path='out'><TEXT></TEXT></SET><FOR var='i'><FROM><NUM>1</NUM></FROM><TO><NUM>15</NUM></TO><BODY><IF><EQ><MOD><GET path='i'/><NUM>15</NUM></MOD><NUM>0</NUM></EQ><THEN><SET path='out'><CONCAT><GET path='out'/><TEXT>FizzBuzz</TEXT></CONCAT></SET></THEN><ELSE><IF><EQ><MOD><GET path='i'/><NUM>3</NUM></MOD><NUM>0</NUM></EQ><THEN><SET path='out'><CONCAT><GET path='out'/><TEXT>Fizz</TEXT></CONCAT></SET></THEN><ELSE><IF><EQ><MOD><GET path='i'/><NUM>5</NUM></MOD><NUM>0</NUM></EQ><THEN><SET path='out'><CONCAT><GET path='out'/><TEXT>Buzz</TEXT></CONCAT></SET></THEN><ELSE><SET path='out'><CONCAT><GET path='out'/><GET path='i'/></CONCAT></SET></ELSE></IF></ELSE></IF></ELSE></IF></BODY></FOR><PRINT><GET path='out'/></PRINT><RETURN><GET path='out'/></RETURN></workflow>
+<workflow name="fizzbuzz" version="1">
+  <SET path="out">
+    <TEXT/>
+  </SET>
+  <FOR var="i">
+    <FROM>
+      <NUM>1</NUM>
+    </FROM>
+    <TO>
+      <NUM>15</NUM>
+    </TO>
+    <BODY>
+      <IF>
+        <EQ>
+          <MOD>
+            <GET path="i"/>
+            <NUM>15</NUM>
+          </MOD>
+          <NUM>0</NUM>
+        </EQ>
+        <THEN>
+          <SET path="out">
+            <CONCAT>
+              <GET path="out"/>
+              <TEXT>FizzBuzz</TEXT>
+            </CONCAT>
+          </SET>
+        </THEN>
+        <ELSE>
+          <IF>
+            <EQ>
+              <MOD>
+                <GET path="i"/>
+                <NUM>3</NUM>
+              </MOD>
+              <NUM>0</NUM>
+            </EQ>
+            <THEN>
+              <SET path="out">
+                <CONCAT>
+                  <GET path="out"/>
+                  <TEXT>Fizz</TEXT>
+                </CONCAT>
+              </SET>
+            </THEN>
+            <ELSE>
+              <IF>
+                <EQ>
+                  <MOD>
+                    <GET path="i"/>
+                    <NUM>5</NUM>
+                  </MOD>
+                  <NUM>0</NUM>
+                </EQ>
+                <THEN>
+                  <SET path="out">
+                    <CONCAT>
+                      <GET path="out"/>
+                      <TEXT>Buzz</TEXT>
+                    </CONCAT>
+                  </SET>
+                </THEN>
+                <ELSE>
+                  <SET path="out">
+                    <CONCAT>
+                      <GET path="out"/>
+                      <GET path="i"/>
+                    </CONCAT>
+                  </SET>
+                </ELSE>
+              </IF>
+            </ELSE>
+          </IF>
+        </ELSE>
+      </IF>
+    </BODY>
+  </FOR>
+  <PRINT>
+    <GET path="out"/>
+  </PRINT>
+  <RETURN>
+    <GET path="out"/>
+  </RETURN>
+</workflow>
+

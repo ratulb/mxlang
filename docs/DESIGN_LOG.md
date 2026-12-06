@@ -1856,3 +1856,13 @@ historical contexts.
 
 **Proof.** `pixi run test-tasks` **27 passed, 0 failed**;
 `pixi run test` **509 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — pretty-print the task corpus XML
+
+**Changed.** Reformatted `tasks/**/program.xml`, `rules.xml`, and `input.xml`
+with `XMLform.toString(pretty=True)` (input parsed with `data_limits()` so
+whitespace semantics are preserved). `expected.xml` left untouched.
+
+**Proof.** `pixi run test-tasks` **27 passed, 0 failed**.

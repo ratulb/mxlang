@@ -1,1 +1,24 @@
-<workflow name='fallback' version='1'><SET path='n'><NUM>0</NUM></SET><TRY><BODY><SET path='n'><ADD><GET path='raw'/><NUM>0</NUM></ADD></SET></BODY><CATCH code='type'><SET path='n'><NUM>0</NUM></SET></CATCH></TRY><RETURN><GET path='n'/></RETURN></workflow>
+<workflow name="fallback" version="1">
+  <SET path="n">
+    <NUM>0</NUM>
+  </SET>
+  <TRY>
+    <BODY>
+      <SET path="n">
+        <ADD>
+          <GET path="raw"/>
+          <NUM>0</NUM>
+        </ADD>
+      </SET>
+    </BODY>
+    <CATCH code="type">
+      <SET path="n">
+        <NUM>0</NUM>
+      </SET>
+    </CATCH>
+  </TRY>
+  <RETURN>
+    <GET path="n"/>
+  </RETURN>
+</workflow>
+

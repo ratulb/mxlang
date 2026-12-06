@@ -1,1 +1,18 @@
-<data><src><one jt='object'><_ jk='role' jt='string'>system</_><_ jk='content' jt='string'>you are helpful</_></one><two jt='object'><_ jk='role' jt='string'>user</_><_ jk='content' jt='string'>hello</_></two><three jt='object'><_ jk='role' jt='string'>assistant</_><_ jk='content' jt='string'>hi</_></three></src><messages jt='array'/></data>
+<data>
+  <src>
+    <one jt="object">
+      <_ jk="role" jt="string">system</_>
+      <_ jk="content" jt="string">you are helpful</_>
+    </one>
+    <two jt="object">
+      <_ jk="role" jt="string">user</_>
+      <_ jk="content" jt="string">hello</_>
+    </two>
+    <three jt="object">
+      <_ jk="role" jt="string">assistant</_>
+      <_ jk="content" jt="string">hi</_>
+    </three>
+  </src>
+  <messages jt="array"/>
+</data>
+
