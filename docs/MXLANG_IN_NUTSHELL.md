@@ -247,10 +247,6 @@ Program {
 }
 ```
 
-No `Registry` field inside `Program`. Registry is **authoring**; frozen tables are **runtime**. No `Compiled` name. No `main=`. No `Task` type. No `Doc`. No `Module`. No `Frame`. No `Signal`. No `Dialect`. No `TagSpec`. No `DOC_RULES`. No `rule_defs`. No `graph_mode`. No `check:Int`. No `Machine.edit`. No kernel `CAP_*`.
-
----
-
 ## 8. Directives: tiny slips, not rewiring
 
 A tag returns only:
