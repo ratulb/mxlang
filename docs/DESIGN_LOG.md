@@ -2056,3 +2056,23 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   effect registry only had `SEQ`/`SET`/`ASK`.
 - Proof: `tests/test_activation_loop.mojo` 182 passed; full suite and the
   27-case task corpus green.
+
+## Next: make `UnwindStack` the loop's in-flight unwind state
+
+Current state: `UnwindStack`/`UnwindState` exist in `mxlang/unwind.mojo`, but
+`ActivationLoop._unwind` walks and pops `self.stack` directly, keeping the
+fault in `self.fault`. Nothing reads `UnwindStack`.
+
+Plan (one behavior-preserving slice at a time):
+1. Add an `unwinds: UnwindStack` field to the loop. `_unwind(kind)` pushes
+   `UnwindState(kind, self.fault.copy())` on entry and pops it when the
+   unwind finishes (handled, done, or uncaught).
+2. On each `PASS` pop, refresh the top state from the loop fault so the
+   stack always describes the in-flight exit.
+3. Add assertions in the unwind tests that the stack is empty after every
+   completed run and exactly one deep mid-unwind.
+4. Only after that, switch fault reads to the top `UnwindState` so the
+   stack becomes the source of truth, then drop the mirrored field.
+
+Do not combine step 1 with a semantic change; the existing unwind suite is
+the guard.
