@@ -4,7 +4,6 @@ from .common import (
     FR_CALL,
     FR_FOREACH,
     FR_FOR,
-    FR_GRAPH,
     FR_WHILE,
     FR_TRY,
     FR_CATCH,
@@ -19,7 +18,6 @@ from .common import (
     SIG_HALT,
     SIG_NEXT,
     SIG_RETURN,
-    SIG_TRANSITION,
     SIG_TRY,
     SIG_WHILE,
     DOC_PROGRAM,
@@ -29,19 +27,17 @@ from .common import (
 
 comptime CTL_NONE = 0
 comptime CTL_POP = 1
-comptime CTL_GRAPH_FINISH = 2
-comptime CTL_LOOP_AGAIN = 3
-comptime CTL_LOOP_EXIT = 4
-comptime CTL_RETURN = 5
-comptime CTL_BREAK = 6
-comptime CTL_CONTINUE = 7
-comptime CTL_HALT = 8
-comptime CTL_GOTO = 9
-comptime CTL_PUSH_BLOCK = 10
-comptime CTL_PUSH_LOOP = 11
-comptime CTL_PUSH_CALL = 12
-comptime CTL_SUSPEND = 13
-comptime CTL_PUSH_TRY = 14
+comptime CTL_LOOP_AGAIN = 2
+comptime CTL_LOOP_EXIT = 3
+comptime CTL_RETURN = 4
+comptime CTL_BREAK = 5
+comptime CTL_CONTINUE = 6
+comptime CTL_HALT = 7
+comptime CTL_PUSH_BLOCK = 8
+comptime CTL_PUSH_LOOP = 9
+comptime CTL_PUSH_CALL = 10
+comptime CTL_SUSPEND = 11
+comptime CTL_PUSH_TRY = 12
 
 
 struct Frame(Copyable, Movable):
@@ -63,8 +59,6 @@ struct Frame(Copyable, Movable):
     var result_written: Bool
     var scope_id: Int
     var into_path: String
-    var node_name: String
-    var target: String
 
     def __init__(
         out self,
@@ -92,8 +86,6 @@ struct Frame(Copyable, Movable):
         self.result_written = False
         self.scope_id = 0
         self.into_path = String("")
-        self.node_name = String("")
-        self.target = String("")
 
 
 struct FrameRule(Movable):
@@ -116,8 +108,6 @@ struct FrameRule(Movable):
 def frame_rule(kind: Int) raises -> FrameRule:
     if kind == FR_BLOCK:
         return FrameRule(CTL_POP)
-    if kind == FR_GRAPH:
-        return FrameRule(CTL_GRAPH_FINISH)
     if kind == FR_WHILE or kind == FR_FOR or kind == FR_FOREACH:
         var rule = FrameRule(CTL_LOOP_AGAIN)
         rule.catches.append(CTL_BREAK)
@@ -155,6 +145,4 @@ def control_kind(sig_kind: Int) -> Int:
         return CTL_CONTINUE
     if sig_kind == SIG_RETURN:
         return CTL_RETURN
-    if sig_kind == SIG_TRANSITION:
-        return CTL_GOTO
     return CTL_SUSPEND

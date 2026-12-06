@@ -358,7 +358,9 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
   provider extension (`GET_DOCUMENT` etc. yield `<db>` effects).
 - **`mxlang`** seeded, unverified; current code still has `Doc`,`Frame`,
   `Signal`,`StepResult`,`Registry.checks`,`check:Int`,wide `Effect`,kernel
-  `CAP_*`,`Machine.edit`,`graph_mode`,`rule_defs`,`DOC_RULES`,`before/after`.
+  `CAP_*`,`Machine.edit`,`rule_defs`,`DOC_RULES`,`before/after`. The legacy
+  named-node graph (`start`/`node`/`decision`/`end`, `next`, `graph_mode`,
+  `FR_GRAPH`) is removed.
   Not proven standalone. Not M1/M1.5/M2 yet.
 - **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
   importing `mxlang`. `mxcore` evidence, not spec.

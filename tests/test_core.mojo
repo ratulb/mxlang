@@ -859,13 +859,6 @@ def test_fault_codes(mut t: Tally) raises:
         ),
         "depth",
     )
-    t.eq(
-        "rule fault code",
-        fault_code_of(
-            "<decision name='d'><SET path='x'><NUM>1</NUM></SET></decision>"
-        ),
-        "rule",
-    )
     t.eq("static fault code", fault_code_of("<FROB/>"), "static")
     var limit_machine = Machine(
         XMLform.parse(wf("<PRINT><TEXT>xx</TEXT></PRINT>")),
@@ -879,21 +872,6 @@ def test_fault_codes(mut t: Tally) raises:
         limit_machine.status == STATUS_FAULTED
         and limit_machine.fault.code == "limit",
     )
-    var state_machine = Machine(
-        XMLform.parse(wf(
-            "<start name='s'><next node='gone'/></start>"
-            "<node name='gone'><SET path='x'><NUM>1</NUM></SET></node>"
-        )),
-        XMLform.parse("<data/>"),
-    )
-    _ = state_machine.step()
-    try:
-        state_machine.edit(XMLform.parse(wf(
-            "<start name='s'><SET path='x'><NUM>1</NUM></SET></start>"
-        )))
-    except:
-        pass
-    t.eq("state fault code", state_machine.fault.code, "state")
     var suspended_edit_machine = Machine(
         XMLform.parse(wf(
             "<WHILE><GT><NUM>1</NUM><NUM>0</NUM></GT><BODY><SEQ/></BODY></WHILE>"

@@ -10,7 +10,6 @@ from .checks import (
     check_foreach,
     check_invoke_static,
     check_loop,
-    check_next,
     check_num,
     check_path,
     check_return,
@@ -109,7 +108,6 @@ from .ops_stmt import (
     do_foreach,
     do_if,
     do_invoke_static,
-    do_next,
     do_print,
     do_remove,
     do_return,
@@ -129,7 +127,6 @@ struct CheckIds(Copyable, Movable):
     var num: Int
     var path: Int
     var set: Int
-    var next: Int
     var send: Int
     var invoke: Int
     var loop: Int
@@ -152,7 +149,6 @@ struct CheckIds(Copyable, Movable):
         num: Int,
         path: Int,
         set: Int,
-        next: Int,
         send: Int,
         invoke: Int,
         loop: Int,
@@ -173,7 +169,6 @@ struct CheckIds(Copyable, Movable):
         self.num = num
         self.path = path
         self.set = set
-        self.next = next
         self.send = send
         self.invoke = invoke
         self.loop = loop
@@ -197,7 +192,6 @@ def register_checks(mut reg: Registry) -> CheckIds:
         reg.register_check(check_num),
         reg.register_check(check_path),
         reg.register_check(check_set),
-        reg.register_check(check_next),
         reg.register_check(check_send),
         reg.register_check(check_invoke_static),
         reg.register_check(check_loop),
@@ -221,10 +215,6 @@ def register_decls(mut reg: Registry, checks: CheckIds):
     reg.register_decl("workflow", "name version entry", "")
     reg.register_decl("xrules", "", "xrule*", checks.none)
     reg.register_decl("xrule", "name params effects", "S*", checks.none)
-    reg.register_decl("start", "name", "S*", checks.none)
-    reg.register_decl("node", "name", "S*", checks.none)
-    reg.register_decl("decision", "name", "S*", checks.none)
-    reg.register_decl("end", "name", "", checks.none)
     reg.register_clause("THEN", "", "S*", checks.none)
     reg.register_clause("ELSE", "", "S*", checks.none)
     reg.register_clause("BODY", "", "S*", checks.none)
@@ -265,7 +255,6 @@ def register_stmts(mut reg: Registry, checks: CheckIds):
         "HALT", "id", "", signal_handler[SIG_HALT], checks.none
     )
     _ = reg.register_stmt("CALL", "in rule into id", "ARG*", do_call, checks.call)
-    _ = reg.register_stmt("next", "node id", "", do_next, checks.next)
     _ = reg.register_stmt("SEND", "to type corr id", "E", do_send, checks.send)
     _ = reg.register_stmt(
         "INVOKE_STATIC", "name into id from", "E?", do_invoke_static, checks.invoke

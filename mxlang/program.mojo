@@ -2,7 +2,7 @@ from std.memory import ArcPointer
 
 from .builtins import builtin_registry
 from .common import DOC_PROGRAM, DOC_RULES
-from .grammar import make_entry, make_nodes, validate_all
+from .grammar import validate_all
 from .binding import Binding, make_binding, make_rule_defs
 from .callable import Callable
 from .link_check import link_check
@@ -28,9 +28,6 @@ struct Doc(Movable):
 struct Program(Movable):
     var program: Unit
     var rules: Optional[Unit]
-    var nodes: Dict[String, XMLform]
-    var entry: String
-    var graph_mode: Bool
     var rule_defs: Dict[String, XMLform]
     var binding: Binding
     var registry: ArcPointer[Registry]
@@ -51,12 +48,9 @@ struct Program(Movable):
             self.rules = Unit(rules.value().copy(), DOC_RULES)
             rules_tree = Optional[XMLform](self.rules.value().tree.copy())
         validate_all(self.program.tree, rules_tree, self.registry[].copy())
-        self.nodes = make_nodes(self.program.tree)
         self.binding = make_binding(
             self.program.tree, DOC_PROGRAM, self.registry[].copy()
         )
-        self.entry = make_entry(self.program.tree, self.nodes)
-        self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
         self.symbols = List[Callable]()
         self.frozen = self.registry[].freeze()
@@ -76,12 +70,9 @@ struct Program(Movable):
             self.rules = Unit(rules.value().copy(), DOC_RULES)
             rules_tree = Optional[XMLform](self.rules.value().tree.copy())
         validate_all(self.program.tree, rules_tree, self.registry[].copy())
-        self.nodes = make_nodes(self.program.tree)
         self.binding = make_binding(
             self.program.tree, DOC_PROGRAM, self.registry[].copy()
         )
-        self.entry = make_entry(self.program.tree, self.nodes)
-        self.graph_mode = len(self.nodes) > 0
         self.rule_defs = make_rule_defs(rules_tree)
         self.symbols = List[Callable]()
         self.frozen = self.registry[].freeze()

@@ -8,16 +8,12 @@ struct FramePatch(Copyable, Movable):
     var block_id: Int
     var owner_id: Int
     var cursor: Int
-    var node_name: String
-    var target: String
 
     def __init__(out self, doc: Int, block_id: Int, owner_id: Int, cursor: Int):
         self.doc = doc
         self.block_id = block_id
         self.owner_id = owner_id
         self.cursor = cursor
-        self.node_name = String("")
-        self.target = String("")
 
 
 def stable_key(node: XMLform) raises -> String:
@@ -92,29 +88,6 @@ def remap_frame_id(
     return resolve_address(new_tree, node_address(old_tree, old_id))
 
 
-def patch_graph_frame(
-    old_tree: XMLform,
-    new_tree: XMLform,
-    nodes: Dict[String, XMLform],
-    remap: Dict[Int, Int],
-    fr: Frame,
-) raises -> FramePatch:
-    if fr.node_name not in nodes:
-        raise Error("state: node '" + fr.node_name + "' missing after edit")
-    if fr.target.byte_length() > 0 and fr.target not in nodes:
-        raise Error("state: node '" + fr.target + "' missing after edit")
-    var node = nodes[fr.node_name].copy()
-    var patch = FramePatch(DOC_PROGRAM, node.nodeId(), node.nodeId(), NONE)
-    if fr.cursor != NONE:
-        var cursor = remap_frame_id(old_tree, new_tree, remap, fr.cursor)
-        if not contains_node(new_tree, node.nodeId(), cursor):
-            raise Error("state: frame cursor left its node after edit")
-        patch.cursor = cursor
-    patch.node_name = fr.node_name.copy()
-    patch.target = fr.target.copy()
-    return patch^
-
-
 def patch_block_frame(
     old_tree: XMLform,
     new_tree: XMLform,
@@ -133,7 +106,6 @@ def patch_block_frame(
 def plan_frame_patches(
     old_tree: XMLform,
     new_tree: XMLform,
-    nodes: Dict[String, XMLform],
     old_keys: Dict[Int, String],
     new_keys: Dict[Int, String],
     stack: List[Frame],
@@ -143,9 +115,6 @@ def plan_frame_patches(
     for fr in stack:
         if fr.doc != DOC_PROGRAM:
             patches.append(FramePatch(fr.doc, fr.block_id, fr.owner_id, fr.cursor))
-            continue
-        if fr.node_name.byte_length() > 0:
-            patches.append(patch_graph_frame(old_tree, new_tree, nodes, remap, fr))
             continue
         patches.append(patch_block_frame(old_tree, new_tree, remap, fr))
     return patches^

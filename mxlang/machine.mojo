@@ -10,8 +10,6 @@ from .fault import Fault, is_catchable, make_fault, status_allows
 from .frames import (
     CTL_BREAK,
     CTL_CONTINUE,
-    CTL_GRAPH_FINISH,
-    CTL_GOTO,
     CTL_HALT,
     CTL_LOOP_AGAIN,
     CTL_LOOP_EXIT,
@@ -172,14 +170,11 @@ struct Machine(Movable):
         self.stack = List[Frame]()
         self.eval_doc = DOC_PROGRAM
         ref compiled = self.program_ref[]
-        if compiled.graph_mode:
-            self.enter_node(compiled.entry.copy())
-        else:
-            var tree = compiled.program.tree
-            var root_id = tree.nodeId()
-            self.stack.append(
-                Frame(FR_BLOCK, DOC_PROGRAM, root_id, root_id, first_child_id(tree))
-            )
+        var tree = compiled.program.tree
+        var root_id = tree.nodeId()
+        self.stack.append(
+            Frame(FR_BLOCK, DOC_PROGRAM, root_id, root_id, first_child_id(tree))
+        )
 
     def restart(mut self) raises:
         self.output = List[String]()
@@ -204,21 +199,6 @@ struct Machine(Movable):
 
     def program_generation(self) -> Int:
         return self.generation
-
-    def enter_node(mut self, name: String) raises:
-        ref compiled = self.program_ref[]
-        if name not in compiled.nodes:
-            fail("state", "unknown node '" + name + "'", Optional[XMLform](), self.steps)
-        var node = compiled.nodes[name].copy()
-        var fr = Frame(
-            FR_GRAPH,
-            DOC_PROGRAM,
-            node.nodeId(),
-            node.nodeId(),
-            first_child_id(node),
-        )
-        fr.node_name = name.copy()
-        self.stack.append(fr^)
 
     def charge(mut self, n: Int) raises:
         if self.fuel < n:
@@ -529,7 +509,6 @@ struct Machine(Movable):
             var patches = plan_frame_patches(
                 old_compiled.program.tree,
                 compiled.program.tree,
-                compiled.nodes,
                 old_compiled.binding.node_keys,
                 compiled.binding.node_keys,
                 self.stack,
@@ -541,8 +520,6 @@ struct Machine(Movable):
                 self.stack[i].block_id = patches[i].block_id
                 self.stack[i].owner_id = patches[i].owner_id
                 self.stack[i].cursor = patches[i].cursor
-                self.stack[i].node_name = patches[i].node_name.copy()
-                self.stack[i].target = patches[i].target.copy()
             self.move(STATUS_RUNNING)
         except e:
             self._record_fault(String(e), Optional[XMLform]())
@@ -674,9 +651,6 @@ struct Machine(Movable):
             if len(self.stack) == 0:
                 self.move(STATUS_DONE)
             return
-        if action == CTL_GRAPH_FINISH:
-            self._finish_graph()
-            return
         if action == CTL_LOOP_AGAIN:
             self._advance_loop(kind)
             return
@@ -684,22 +658,6 @@ struct Machine(Movable):
             self._return_at(top, Value())
             return
         fail("state", "bad frame exhaustion", Optional[XMLform](), self.steps)
-
-    def _finish_graph(mut self) raises:
-        var top = len(self.stack) - 1
-        var fr = self.stack[top].copy()
-        var node = node_for(self, fr.doc, fr.owner_id)
-        var target = fr.target.copy()
-        if target.byte_length() > 0 and target not in self.program_ref[].nodes:
-            fail("state", "unknown node '" + target + "'", Optional[XMLform](), self.steps)
-        if target.byte_length() == 0 and x_tag(node) == "decision":
-            fail("rule", "decision selected no next", as_optional(node), self.steps)
-        _ = self.stack.pop()
-        if target.byte_length() > 0:
-            self.enter_node(target)
-            return
-        self.stack.clear()
-        self.move(STATUS_DONE)
 
     def _advance_loop(mut self, kind: Int) raises:
         var top = len(self.stack) - 1
@@ -813,17 +771,6 @@ struct Machine(Movable):
     def _suspend(mut self) raises:
         self.move(STATUS_SUSPENDED)
 
-    def _goto(mut self, target: String) raises:
-        var i = len(self.stack) - 1
-        while i >= 0:
-            if self.stack[i].kind == FR_GRAPH:
-                if target.byte_length() > 0 and target not in self.program_ref[].nodes:
-                    fail("state", "unknown node '" + target + "'", Optional[XMLform](), self.steps)
-                self.stack[i].target = target.copy()
-                return
-            i -= 1
-        fail("state", "<next> outside graph node", Optional[XMLform](), self.steps)
-
     def _return_at(mut self, index: Int, value: Value) raises:
         _ = value
         var fr = self.stack[index].copy()
@@ -923,9 +870,6 @@ struct Machine(Movable):
             return
         if ctl == CTL_SUSPEND:
             self._suspend()
-            return
-        if ctl == CTL_GOTO:
-            self._goto(sig.target)
             return
         if ctl == CTL_RETURN:
             var i = len(self.stack) - 1

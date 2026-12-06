@@ -99,16 +99,6 @@ def check_set(mut env: CheckCtx, node: XMLform) raises:
     validate_path_attr(node, "path", True, True)
 
 
-def check_next(mut env: CheckCtx, node: XMLform) raises:
-    if len(env.nodes) == 0:
-        fail_static(node, "<next> outside a graph node")
-    var target = need_attr(node, "node")
-    if not valid_name(target):
-        fail_static(node, "bad node target '" + target + "'")
-    if target not in env.nodes:
-        fail_static(node, "unknown node target '" + target + "'")
-
-
 def check_send(mut env: CheckCtx, node: XMLform) raises:
     _ = env
     _ = need_attr(node, "to")

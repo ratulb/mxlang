@@ -1620,3 +1620,28 @@ declaration names are caught by `link_check`.
 
 **Proof.** `pixi run test` **663 passed, 0 failed + import guard green**
 (`test_workflow` 25, `test_xrule` 14).
+
+---
+
+## 2026-12-05 — legacy graph removed (stage 1)
+
+**Changed.** `mxlang` only.
+
+- Deleted the named-node graph surface: `start`/`node`/`decision`/`end`
+  declarations, the `next` statement, `graph_mode`, `Program.nodes`/`entry`,
+  `make_nodes`/`make_entry`/`is_node_tag`, `FR_GRAPH`, `CTL_GRAPH_FINISH`,
+  `CTL_GOTO`, `SIG_TRANSITION`, `do_next`, `check_next`, and the graph frame
+  fields `Frame.node_name`/`target` plus the graph branch of `Machine.edit`.
+- Deleted `tests/test_graph.mojo` and `examples/graph_demo.mojo`; removed the
+  `test-graph` pixi task. Graph behavior is replaced by the target
+  `Workflow` provider (`task`/`next`).
+- Trimmed two `test_core` fault-code checks (decision rule fault, graph edit
+  state fault) and the legacy `Program.entry` check.
+
+**Honest status.** This removes the legacy graph engine, not all legacy. Still
+legacy: `Machine`, `Program`, `Doc`, `Frame`, `Control`, rules document,
+`SEND`, natives/CAP, `INVOKE_STATIC`, validation, limits, `Machine.edit`.
+`SEND` is agreed to move to `mxactors`.
+
+**Proof.** `pixi run test` **632 passed, 0 failed + import guard green**
+(31 graph/legacy checks removed with their features).

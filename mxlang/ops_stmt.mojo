@@ -1,7 +1,6 @@
 from mxtree import XMLform
 from .common import (
     DOC_RULES,
-    FR_GRAPH,
     SIG_BREAK,
     SIG_CALL,
     SIG_CONTINUE,
@@ -11,7 +10,6 @@ from .common import (
     SIG_HALT,
     SIG_NEXT,
     SIG_RETURN,
-    SIG_TRANSITION,
     SIG_TRY,
     SIG_WHILE,
     as_optional,
@@ -255,13 +253,6 @@ def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     s.caller_data = ctx.data.copy()
     s.input_doc = input_doc.copy()
     s.into_path = into
-    return s^
-
-
-def do_next(mut ctx: MachineCtx, node: XMLform) raises -> Control:
-    _ = ctx
-    var s = Control(SIG_TRANSITION)
-    s.target = x_attr(node, "node", "")
     return s^
 
 

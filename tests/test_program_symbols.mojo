@@ -1,4 +1,4 @@
-# `mxlang::Program.symbols` + `mxlang::Program.entry` + `mxlang::link_check`.
+# `mxlang::Program.symbols` + `mxlang::link_check` (legacy Program).
 from mxtree import XMLform
 from mxlang import Callable, Program
 
@@ -20,11 +20,10 @@ struct Tally:
 
 
 def main() raises:
-    print("mxlang Program.symbols + Program.entry")
+    print("mxlang Program.symbols")
     var t = Tally()
 
     var p = Program(XMLform("workflow"))
-    t.check("Program.entry exists", p.entry.byte_length() >= 0)
     t.check("symbols initially empty", len(p.symbols) == 0)
 
     p.add_symbol(Callable("a", "workflow", 0, 0))

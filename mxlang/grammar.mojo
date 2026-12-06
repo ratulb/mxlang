@@ -127,40 +127,6 @@ def collect_rules(rules: XMLform) raises -> Dict[String, String]:
     return out^
 
 
-def is_node_tag(tag: String) -> Bool:
-    return tag == "start" or tag == "node" or tag == "decision" or tag == "end"
-
-
-def make_nodes(program: XMLform) raises -> Dict[String, XMLform]:
-    var nodes = Dict[String, XMLform]()
-    for child in program.children():
-        var tag = x_tag(child)
-        if not is_node_tag(tag):
-            continue
-        var name = need_attr(child, "name")
-        if not valid_name(name):
-            fail_static(child, "bad node name '" + name + "'")
-        if name in nodes:
-            fail_static(child, "duplicate node name '" + name + "'")
-        nodes[name] = child.copy()
-    return nodes^
-
-
-def make_entry(program: XMLform, nodes: Dict[String, XMLform]) raises -> String:
-    if program.hasAttribute("entry"):
-        var name = need_attr(program, "entry")
-        if name not in nodes:
-            fail_static(program, "entry node '" + name + "' does not exist")
-        return name
-    for child in program.children():
-        if x_tag(child) == "start":
-            return x_attr(child, "name", "")
-    for child in program.children():
-        if is_node_tag(x_tag(child)):
-            return x_attr(child, "name", "")
-    return String("")
-
-
 def parse_grammar(text: String) raises -> List[GrammarToken]:
     var out = List[GrammarToken]()
     for item in split_tokens(text):
@@ -310,18 +276,6 @@ def validate_program(program: XMLform, registry: Registry, mut env: CheckCtx) ra
             fail_static(program, "version must be a positive integer")
     var seen = Dict[String, Int]()
     check_ids(program, seen)
-    var nodes = make_nodes(program)
-    env.nodes = nodes.copy()
-    if len(nodes) > 0:
-        var entry = make_entry(program, nodes)
-        if entry.byte_length() == 0:
-            fail_static(program, "graph needs an entry node")
-        for child in program.children():
-            var tag = x_tag(child)
-            if not is_node_tag(tag):
-                fail_static(child, "graph node or statement expected, got <" + tag + ">")
-            validate_node(child, POS_DECL, registry, env)
-        return
     for child in program.children():
         validate_node(child, POS_STMT, registry, env)
 

@@ -90,7 +90,6 @@ comptime SIG_HALT = 5
 comptime SIG_BREAK = 6
 comptime SIG_CONTINUE = 7
 comptime SIG_RETURN = 8
-comptime SIG_TRANSITION = 9
 comptime SIG_FOREACH = 10
 comptime SIG_TRY = 11
 
@@ -98,11 +97,10 @@ comptime FR_BLOCK = 0
 comptime FR_WHILE = 1
 comptime FR_FOR = 2
 comptime FR_CALL = 3
-comptime FR_GRAPH = 4
-comptime FR_FOREACH = 5
-comptime FR_TRY = 6
-comptime FR_CATCH = 7
-comptime FR_FINALLY = 8
+comptime FR_FOREACH = 4
+comptime FR_TRY = 5
+comptime FR_CATCH = 6
+comptime FR_FINALLY = 7
 
 comptime STATUS_RUNNING = 0
 comptime STATUS_DONE = 1

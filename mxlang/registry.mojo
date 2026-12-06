@@ -173,7 +173,6 @@ struct CheckCtx(Movable):
     var rule_params: Dict[String, String]
     var in_loop: Bool
     var in_rule: Bool
-    var nodes: Dict[String, XMLform]
     var invokable: InvokableTable
     var allowed_caps: Int
 
@@ -181,7 +180,6 @@ struct CheckCtx(Movable):
         self.rule_params = Dict[String, String]()
         self.in_loop = False
         self.in_rule = False
-        self.nodes = Dict[String, XMLform]()
         self.invokable = InvokableTable()
         self.allowed_caps = CAP_ALL
 
