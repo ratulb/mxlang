@@ -151,7 +151,9 @@ faults. There is no `<db>` request and no store in this repo.
 
 `CAP_PURE`, `CAP_READ`, `CAP_WRITE`, `CAP_EXEC`, `CAP_NET`, `CAP_IPC`, and
 `CAP_ALL` gate `INVOKE_STATIC` at validation time. `NativeCtx(root)` confines
-filesystem natives to a root directory.
+filesystem natives to a root directory. See
+[`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) for how the flags work, where
+checks run, and how to extend the vocabulary.
 
 ## Rules and workflows
 
