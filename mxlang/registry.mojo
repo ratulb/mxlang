@@ -2,7 +2,7 @@
 # `FrozenRegistry` (dense op table + native table + effect names + fingerprints).
 from mxtree import XMLform
 from .capability import CAP_ALL
-from .invokables import InvokableTable
+from .invokables import Invokable, InvokableTable, NativeSpec, native_spec
 from .op_spec import OpSpec
 from .unit import Symbol, Unit
 
@@ -85,6 +85,7 @@ def op_fingerprint(specs: List[OpSpec]) -> String:
 struct Registry(Copyable, Movable):
     var target_specs: List[OpSpec]
     var invokable: InvokableTable
+    var native_specs: List[NativeSpec]
     var allowed_caps: Int
     var effect_names: List[String]
     var symbol_sources: List[SymbolSourceFn]
@@ -92,6 +93,7 @@ struct Registry(Copyable, Movable):
     def __init__(out self):
         self.target_specs = List[OpSpec]()
         self.invokable = InvokableTable()
+        self.native_specs = List[NativeSpec]()
         self.allowed_caps = CAP_ALL
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
@@ -99,6 +101,7 @@ struct Registry(Copyable, Movable):
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
         self.target_specs = List[OpSpec]()
         self.invokable = invokable.copy()
+        self.native_specs = List[NativeSpec]()
         self.allowed_caps = allowed_caps
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
@@ -114,6 +117,12 @@ struct Registry(Copyable, Movable):
     def register_op(mut self, spec: OpSpec):
         self.target_specs.append(spec.copy())
 
+    def register_native(mut self, spec: NativeSpec):
+        self.native_specs.append(spec.copy())
+
+    def register_native[N: Invokable](mut self):
+        self.native_specs.append(native_spec[N]())
+
     def register_symbol_source(mut self, source: SymbolSourceFn):
         self.symbol_sources.append(source)
 
@@ -123,9 +132,13 @@ struct Registry(Copyable, Movable):
         for i in range(len(op_table)):
             if i > 0 and op_table[i - 1].tag == op_table[i].tag:
                 raise Error("duplicate mxlang::OpSpec tag '" + op_table[i].tag + "'")
+        var native_entries = self.invokable.entries.copy()
+        for i in range(len(self.native_specs)):
+            native_entries.append(self.native_specs[i].copy())
+        var native_table = InvokableTable(native_entries^)
         return FrozenRegistry(
             op_table.copy(),
-            self.invokable.copy(),
+            native_table,
             op_fingerprint(op_table),
             fnv1a(String(self.allowed_caps)),
             self.allowed_caps,

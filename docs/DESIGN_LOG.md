@@ -2079,25 +2079,29 @@ Plan (one behavior-preserving slice at a time):
 Do not combine step 1 with a semantic change; the existing unwind suite is
 the guard.
 
-## Next: native table as dense thin-pointer entries
+## Done: native table as dense thin-pointer entries
 
-Current: `InvokableTable` is four thin fn pointers into one
-`InvokablePack[A..J]`; the pack is capped at 10, `bind` is a linear name
-chain, and `invoke`/`caps`/`effect` are id matches.
+`InvokableTable` is now a value type holding `entries: List[NativeSpec]`
+(dense ids = registration order) plus a sorted `name_index: List[Int]`.
+`NativeSpec { name, caps, is_effect, invoke }` carries one thin
+`NativeInvokeFn` per native. `bind` binary-searches the name index;
+`invoke`/`caps`/`effect` index the dense entries. `Registry.register_native`
+collects entries and `freeze()` builds the table, rejecting duplicate names
+with a clear error. No global registry: the frozen table is owned by
+`FrozenRegistry` and passed through `TagCtx`.
 
-Target: a frozen table of `NativeSpec { name, caps, is_effect, invoke }`
-with dense ids and a name index, built by the same `Registry` that collects
-tags, effects, and ops.
+Slices:
+1. DONE: `NativeSpec` + `native_spec[N]` + `Registry.register_native(spec)`
+   / `register_native[N]()`; freeze builds dense ids and the name index and
+   rejects duplicates. The 10-slot `invokable_table[...]` shim was removed
+   after migrating its callers to entry-based construction.
+2. DONE: `TagCtx`/`target_invoke`/`InvokeHandler` read bind/caps/effect/invoke
+   through the table.
+3. DONE: std natives and test packs build `NativeSpec` entries;
+   `InvokablePack`, `NoTool`, and the old fn-pointer fields were deleted.
+4. DONE: `tests/test_native_table.mojo` covers known/unknown bind, metadata,
+   duplicate rejection (including across providers), multi-provider
+   composition, invocation through the table, and an 11-native table.
 
-Migration slices:
-1. Add `NativeSpec` and `Registry.register_native(spec)`; freeze assigns
-   dense ids, rejects duplicate names, and validates cap names against the
-   frozen capability vocabulary. Keep `invokable_table[...]` as a shim.
-2. Move `TagCtx` native reads (`caps`, `effect`, `invoke`) onto the table.
-3. Convert std natives and test packs to entries; delete `InvokablePack`.
-4. Tests: bind known/unknown, metadata lookup, duplicate rejection,
-   multi-provider composition, invocation through the table, and the full
-   existing suite.
-
-No global registry: the table is a value owned by the frozen registry and
-passed explicitly; live reload rebuilds it and swaps a generation.
+No 10-native ceiling remains. Cap names are not part of a native entry (it
+carries capability bits), so there is no cap-name validation at freeze.

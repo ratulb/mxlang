@@ -28,7 +28,7 @@ from mxlang import (
     canonical_float,
     embedding_authoring_registry,
     get_path,
-    invokable_table,
+    native_spec,
     parse_data_xml,
     parse_number,
     x_attr,
@@ -597,7 +597,7 @@ def test_invoke_static(mut t: Tally) raises:
         "<INVOKE_STATIC name='Echo' into='result'>"
         "<TEXT>&lt;p&gt;hi&lt;/p&gt;</TEXT></INVOKE_STATIC>"
     )
-    var table = invokable_table[Echo]()
+    var table = InvokableTable(native_spec[Echo]())
     var m = invoke_machine(body, "<data/>", table)
     m.run()
     t.check("INVOKE_STATIC reaches effect", m.status == STATUS_EFFECT)
@@ -622,7 +622,7 @@ def test_invoke_static(mut t: Tally) raises:
 
     var denied = False
     try:
-        _ = invoke_machine(body, "<data/>", invokable_table[Writer](), CAP_PURE)
+        _ = invoke_machine(body, "<data/>", InvokableTable(native_spec[Writer]()), CAP_PURE)
     except e:
         denied = "static" in String(e)
     t.check("undeclared capability fails static", denied)

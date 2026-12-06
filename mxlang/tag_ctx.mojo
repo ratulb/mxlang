@@ -9,6 +9,7 @@ from .effect import Effect
 from .effect_result import EffectResult
 from .capability import CAP_ALL
 from .invokables import InvokableTable
+from .native_ctx import NativeCtx
 from .numbers import Value
 from .scope import ScopeTable
 from .unit import Symbol, Unit
@@ -128,10 +129,27 @@ struct TagCtx(Movable):
                 return i
         raise Error("mxlang::TagCtx unknown effect '" + name + "'")
 
-    def invokable(self) raises -> InvokableTable:
+    def bind_native(self, name: String) raises -> Int:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
-        return self.natives.value().copy()
+        return self.natives.value().bind(name)
+
+    def native_caps(self, id: Int) raises -> Int:
+        if not self.natives:
+            raise Error("mxlang::TagCtx no native table")
+        return self.natives.value().caps(id)
+
+    def native_effect(self, id: Int) raises -> Bool:
+        if not self.natives:
+            raise Error("mxlang::TagCtx no native table")
+        return self.natives.value().effect(id)
+
+    def invoke_native(
+        self, id: Int, input: XMLform, output: XMLform, ctx: NativeCtx
+    ) raises:
+        if not self.natives:
+            raise Error("mxlang::TagCtx no native table")
+        self.natives.value().invoke(id, input, output, ctx)
 
     def set_unit(mut self, var unit: Unit):
         self.unit = Optional[Unit](unit^)

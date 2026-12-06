@@ -1006,7 +1006,7 @@ reg.register_op(
 
 - Extend the host's `EffectHandler` (or resolver) for any new effect.
 - For a native, implement `Invokable` (`NAME`, `CAPS`, `IS_EFFECT`, `invoke`)
-  and add it to `invokable_table[...]`.
+  and register it with `reg.register_native[MyNative]()`.
 - If the CLI exposes a new capability name, add it to the capability table's
   parser path, not to a private if/else chain.
 - Update the response envelope if the tag returns new named result fields.

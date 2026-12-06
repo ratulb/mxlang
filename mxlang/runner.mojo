@@ -21,7 +21,7 @@ from .common import (
 from .effect_result import EffectResult
 from .fault import native_fault_code
 from .capability import caps_allows
-from .invokables import InvokableTable, invokable_table
+from .invokables import InvokableTable, NativeSpec, native_spec
 from .activation_loop import Machine
 from .native_ctx import NativeCtx
 from .natives import (
@@ -106,17 +106,17 @@ struct InvokeHandler(EffectHandler, Copyable, Movable):
             )
 
 
-def baseline_native_table() -> InvokableTable:
-    return invokable_table[
-        XmlParse,
-        XmlSerialize,
-        JsonParse,
-        JsonStringify,
-        FsRead,
-        FsWrite,
-        FsExists,
-        Echo,
-    ]()
+def baseline_native_table() raises -> InvokableTable:
+    var entries = List[NativeSpec]()
+    entries.append(native_spec[XmlParse]())
+    entries.append(native_spec[XmlSerialize]())
+    entries.append(native_spec[JsonParse]())
+    entries.append(native_spec[JsonStringify]())
+    entries.append(native_spec[FsRead]())
+    entries.append(native_spec[FsWrite]())
+    entries.append(native_spec[FsExists]())
+    entries.append(native_spec[Echo]())
+    return InvokableTable(entries^)
 
 
 def failure_envelope(code: String, message: String) raises -> String:

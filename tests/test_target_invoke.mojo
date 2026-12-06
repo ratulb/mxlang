@@ -12,7 +12,6 @@ from mxlang import (
     FsRead,
     XmlParse,
     get_path,
-    invokable_table,
     target_authoring_registry,
     x_attr,
     x_tag,
@@ -49,7 +48,7 @@ def main() raises:
     var t = Tally()
 
     var reg = target_authoring_registry()
-    reg.invokable = invokable_table[XmlParse]()
+    reg.register_native[XmlParse]()
     reg.allowed_caps = CAP_ALL
     var m1 = Machine(
         XMLform.parse(
@@ -66,7 +65,7 @@ def main() raises:
     t.check("pure invoke wrote", val(m1.data(), "p") == "<x>1</x>")
 
     var reg_denied = target_authoring_registry()
-    reg_denied.invokable = invokable_table[FsRead]()
+    reg_denied.register_native[FsRead]()
     reg_denied.allowed_caps = CAP_PURE
     var denied = False
     try:
@@ -82,7 +81,7 @@ def main() raises:
     t.check("capability denied at load", denied)
 
     var reg_effect = target_authoring_registry()
-    reg_effect.invokable = invokable_table[Echo]()
+    reg_effect.register_native[Echo]()
     reg_effect.allowed_caps = CAP_ALL
     var m3 = Machine(
         XMLform.parse(
@@ -101,7 +100,7 @@ def main() raises:
     t.check("effect result written", val(m3.data(), "e") == "yes")
 
     var reg_missing = target_authoring_registry()
-    reg_missing.invokable = invokable_table[XmlParse]()
+    reg_missing.register_native[XmlParse]()
     var missing_into = False
     try:
         _ = Machine(

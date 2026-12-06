@@ -25,13 +25,12 @@ def target_invoke_static_validate(mut ctx: TagCtx, node: XMLform) raises:
         raise Error("static: INVOKE_STATIC cannot combine from and expression")
     if not has_from and not has_expr:
         raise Error("static: INVOKE_STATIC needs an expression or from")
-    var natives = ctx.invokable()
     var id: Int
     try:
-        id = natives.bind(name)
+        id = ctx.bind_native(name)
     except:
         raise Error("static: unknown invokable '" + name + "'")
-    if not caps_allows(natives.caps(id), ctx.allowed_caps):
+    if not caps_allows(ctx.native_caps(id), ctx.allowed_caps):
         raise Error(
             "static: invokable '" + name + "' needs undeclared capabilities"
         )
@@ -55,12 +54,11 @@ def target_invoke_static_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
     var name = x_attr(node, "name", "")
-    var natives = ctx.invokable()
-    var id = natives.bind(name)
-    if not caps_allows(natives.caps(id), ctx.allowed_caps):
+    var id = ctx.bind_native(name)
+    if not caps_allows(ctx.native_caps(id), ctx.allowed_caps):
         raise Error("denied: invokable '" + name + "' is not allowed")
     var input = _payload(ctx, node)
-    if natives.effect(id):
+    if ctx.native_effect(id):
         act.s0 = 1
         var request = XMLform("invoke")
         _ = request.setAttribute("id", String(id))
@@ -70,7 +68,7 @@ def target_invoke_static_exec(
         ctx.emit(ctx.effect_kind("invoke"), request)
         return Directive(DIRECTIVE_YIELD)
     var output = XMLform("out")
-    natives.invoke(id, input, output, NativeCtx("."))
+    ctx.invoke_native(id, input, output, NativeCtx("."))
     ctx.write(x_attr(node, "into", ""), output)
     return Directive(DIRECTIVE_DONE)
 

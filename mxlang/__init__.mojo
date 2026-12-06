@@ -84,7 +84,7 @@ from .numbers import (
     parse_number,
 )
 from .native_ctx import NativeCtx
-from .native import Native, native_table
+from .native import Native
 from .effect_sink import EffectSink
 from .scope import ScopeTable
 from .seq import seq_enter, seq_exec, seq_resume
@@ -213,7 +213,8 @@ from .effect_result import (
 from .invokables import (
     Invokable,
     InvokableTable,
-    invokable_table,
+    NativeSpec,
+    native_spec,
 )
 from mxtree import parse_json, stringify_json
 from .natives import (
