@@ -32,6 +32,21 @@ struct Fault(Movable):
         self.node = Optional[XMLform]()
         self.step = -1
 
+    def copy(self) -> Fault:
+        var out = Fault()
+        out.code = self.code.copy()
+        out.subcode = self.subcode.copy()
+        out.message = self.message.copy()
+        out.detail = self.detail.copy()
+        out.line = self.line
+        out.col = self.col
+        out.tag = self.tag.copy()
+        out.node = Optional[XMLform]()
+        if self.node:
+            out.node = Optional[XMLform](self.node.value().copy())
+        out.step = self.step
+        return out^
+
     def with_subcode(mut self, subcode: String) -> Fault:
         """Return a copy carrying a structured subcode (DB: conflict, transient, ...)."""
         var out = Fault()

@@ -60,7 +60,7 @@ from .tag_ctx import EvalChildFn, TagCtx
 from .target_exprs import StdExpressions
 from .program import Program
 from .unit import Symbol, Unit
-from .unwind import UNWIND_FAULT, UNWIND_RETURN
+from .unwind import UNWIND_FAULT, UNWIND_RETURN, UnwindStack, UnwindState
 
 
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
@@ -139,6 +139,7 @@ struct Machine(Movable):
     var frozen: FrozenRegistry
     var ctx: TagCtx
     var stack: List[Activation]
+    var unwinds: UnwindStack
     var entry_unit: Int
     var root: Int
     var directive_unit: Int
@@ -183,6 +184,7 @@ struct Machine(Movable):
         self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
         self.ctx.set_effects(self.frozen.effect_table.copy())
         self.stack = List[Activation]()
+        self.unwinds = UnwindStack()
         self.status = STATUS_RUNNING
         self.steps = 0
         self.max_steps = max_steps
@@ -220,6 +222,7 @@ struct Machine(Movable):
         self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
         self.ctx.set_effects(self.frozen.effect_table.copy())
         self.stack = List[Activation]()
+        self.unwinds = UnwindStack()
         self.status = STATUS_RUNNING
         self.steps = 0
         self.max_steps = max_steps
@@ -321,17 +324,21 @@ struct Machine(Movable):
         return d^
 
     def _unwind(mut self, kind: Int) raises -> Directive:
+        self.unwinds.push(UnwindState(kind, self.fault.copy()))
         while len(self.stack) > 0:
             var d = self._unwind_top(kind)
             if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
+                _ = self.unwinds.pop()
                 return d^
             if d.code == DIRECTIVE_DONE:
                 _ = self.stack.pop()
+                _ = self.unwinds.pop()
                 if len(self.stack) == 0:
                     self.status = STATUS_DONE
                     return Directive(DIRECTIVE_DONE)
                 return self._resume_top()
             _ = self.stack.pop()
+        _ = self.unwinds.pop()
         if kind == UNWIND_RETURN:
             self.status = STATUS_DONE
             return Directive(DIRECTIVE_DONE)

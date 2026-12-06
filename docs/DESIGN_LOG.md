@@ -2064,9 +2064,10 @@ Current state: `UnwindStack`/`UnwindState` exist in `mxlang/unwind.mojo`, but
 fault in `self.fault`. Nothing reads `UnwindStack`.
 
 Plan (one behavior-preserving slice at a time):
-1. Add an `unwinds: UnwindStack` field to the loop. `_unwind(kind)` pushes
-   `UnwindState(kind, self.fault.copy())` on entry and pops it when the
-   unwind finishes (handled, done, or uncaught).
+1. DONE: `Machine` owns `unwinds: UnwindStack`; `_unwind(kind)` pushes
+   `UnwindState(kind, self.fault.copy())` on entry and pops it on every exit
+   (handler started, done, or uncaught). `Fault.copy()` was added explicitly
+   because `Fault` is `Movable`, not implicitly copyable.
 2. On each `PASS` pop, refresh the top state from the loop fault so the
    stack always describes the in-flight exit.
 3. Add assertions in the unwind tests that the stack is empty after every
