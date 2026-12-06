@@ -30,6 +30,7 @@ def validate_unit(unit: Unit, frozen: FrozenRegistry) raises:
     var ctx = TagCtx(XMLform("data"))
     ctx.set_unit(unit.copy())
     ctx.set_natives(frozen.native_table.copy(), frozen.allowed_caps)
+    ctx.set_effects(frozen.effect_table.copy())
     for node in nodes:
         var node_id = node.nodeId()
         if node_id < 0 or node_id >= len(unit.binding):

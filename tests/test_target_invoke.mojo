@@ -5,14 +5,17 @@ from mxlang import (
     CAP_ALL,
     CAP_PURE,
     STATUS_DONE,
-    STATUS_FAULTED,
+    STATUS_EFFECT,
     ActivationMachine,
     Echo,
+    EffectResult,
     FsRead,
     XmlParse,
     get_path,
     invokable_table,
     target_authoring_registry,
+    x_attr,
+    x_tag,
     x_text,
 )
 
@@ -83,14 +86,19 @@ def main() raises:
     reg_effect.allowed_caps = CAP_ALL
     var m3 = ActivationMachine(
         XMLform.parse(
-            "<INVOKE_STATIC name='Echo' into='e'><TEXT>x</TEXT></INVOKE_STATIC>"
+            "<INVOKE_STATIC name='Echo' into='e' from='payload'/>"
         ),
-        XMLform("data"),
+        XMLform.parse("<data><payload><mode>fail</mode></payload></data>"),
         reg_effect.freeze(),
     )
     m3.run()
-    t.check("effect native faults", m3.status == STATUS_FAULTED)
-    t.check("effect native code", m3.fault_code() == "effect")
+    t.check("effect native parks", m3.status == STATUS_EFFECT)
+    var effect_payload = m3.pending_effect.value().payload
+    t.check("effect payload is invoke", x_tag(effect_payload) == "invoke")
+    t.check("effect payload names native", x_attr(effect_payload, "name", "") == "Echo")
+    m3.resume_effect(EffectResult.from_tree(XMLform.parse("<ok>yes</ok>")))
+    t.check("effect resume DONE", m3.status == STATUS_DONE)
+    t.check("effect result written", val(m3.data(), "e") == "yes")
 
     var reg_missing = target_authoring_registry()
     reg_missing.invokable = invokable_table[XmlParse]()

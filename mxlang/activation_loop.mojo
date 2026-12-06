@@ -69,6 +69,7 @@ from .seq import seq_exec, seq_resume
 from .tag_ctx import EvalChildFn, TagCtx
 from .target_invoke import (
     target_invoke_static_exec,
+    target_invoke_static_resume,
     target_invoke_static_validate,
 )
 from .target_exprs import (
@@ -632,6 +633,7 @@ def target_halt_exec(
 
 def target_authoring_registry() raises -> Registry:
     var reg = Registry()
+    _ = reg.register_effect("invoke")
     reg.register_op(
         OpSpec(
             "SEQ",
@@ -660,6 +662,7 @@ def target_authoring_registry() raises -> Registry:
             "E?",
             validate=target_invoke_static_validate,
             exec=target_invoke_static_exec,
+            resume=target_invoke_static_resume,
         )
     )
     reg.register_op(
@@ -884,6 +887,7 @@ struct ActivationMachine(Movable):
         self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
         self.ctx.set_symbols(self.symbols.copy())
         self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
+        self.ctx.set_effects(self.frozen.effect_table.copy())
         self.stack = List[Activation]()
         self.status = STATUS_RUNNING
         self.steps = 0
@@ -920,6 +924,7 @@ struct ActivationMachine(Movable):
         self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
         self.ctx.set_symbols(self.symbols.copy())
         self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
+        self.ctx.set_effects(self.frozen.effect_table.copy())
         self.stack = List[Activation]()
         self.status = STATUS_RUNNING
         self.steps = 0

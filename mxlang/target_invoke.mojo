@@ -7,7 +7,7 @@ from mxtree import XMLform
 
 from .activation import Activation
 from .common import data_limits, x_attr, x_child, x_count
-from .directive import DIRECTIVE_DONE, Directive
+from .directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from .invokables import caps_allows
 from .native_ctx import NativeCtx
 from .tag_ctx import TagCtx
@@ -54,16 +54,38 @@ def _payload(mut ctx: TagCtx, node: XMLform) raises -> XMLform:
 def target_invoke_static_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
-    _ = act
     var name = x_attr(node, "name", "")
     var natives = ctx.invokable()
     var id = natives.bind(name)
     if not caps_allows(natives.caps(id), ctx.allowed_caps):
         raise Error("denied: invokable '" + name + "' is not allowed")
-    if natives.effect(id):
-        raise Error("effect: invokable '" + name + "' requires a host")
     var input = _payload(ctx, node)
+    if natives.effect(id):
+        act.s0 = 1
+        var request = XMLform("invoke")
+        _ = request.setAttribute("id", String(id))
+        _ = request.setAttribute("name", name)
+        var body = request.addElement("in")
+        _ = body.setText(input.toString())
+        ctx.emit(ctx.effect_kind("invoke"), request)
+        return Directive(DIRECTIVE_YIELD)
     var output = XMLform("out")
     natives.invoke(id, input, output, NativeCtx("."))
     ctx.write(x_attr(node, "into", ""), output)
+    return Directive(DIRECTIVE_DONE)
+
+
+def target_invoke_static_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    if act.s0 == 1:
+        act.s0 = 0
+        var result = ctx.result()
+        var into = x_attr(node, "into", "")
+        if result.is_tree():
+            ctx.write(into, result.tree.value().copy())
+        else:
+            var box = XMLform("v")
+            _ = box.setText(result.value.canonical())
+            ctx.write(into, box)
     return Directive(DIRECTIVE_DONE)

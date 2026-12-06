@@ -185,6 +185,7 @@ from .activation_loop import (
     target_if_exec,
     target_if_resume,
     target_invoke_static_exec,
+    target_invoke_static_resume,
     target_invoke_static_validate,
     target_le_eval,
     target_lt_eval,

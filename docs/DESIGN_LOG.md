@@ -1690,3 +1690,23 @@ until the machine takes a sandbox root. `INVOKE_STATIC` requires `into` on the
 target path.
 
 **Proof.** `pixi run test` **641 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — target effectful `INVOKE_STATIC`
+
+**Changed.** `mxlang` only.
+
+- `TagCtx` carries the frozen effect-name table (`set_effects`/`effect_kind`);
+  the machine and `validate_unit` seed it. `target_authoring_registry` registers
+  the `invoke` effect kind.
+- Effectful natives now build `<invoke id name><in>payload</in>`, emit the
+  `invoke` effect, park at `YIELD`, and on `resume` write the `EffectResult`
+  (tree or value) at `into`. Pure natives still run inline.
+- `tests/test_target_invoke.mojo` now 9 checks: parking, payload shape, resume,
+  result write.
+
+**Honest status.** The host effect resolver is still outside `mxlang`; the test
+resumes manually. `NativeCtx` root remains `.`.
+
+**Proof.** `pixi run test` **644 passed, 0 failed + import guard green**.

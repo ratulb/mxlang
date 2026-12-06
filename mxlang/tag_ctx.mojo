@@ -59,6 +59,7 @@ struct TagCtx(Movable):
     var call_value: Value
     var natives: Optional[InvokableTable]
     var allowed_caps: Int
+    var effect_names: List[String]
     var call_unit: Int
     var symbols: List[Symbol]
     var scopes: ScopeTable
@@ -97,6 +98,7 @@ struct TagCtx(Movable):
         self.call_value = Value()
         self.natives = Optional[InvokableTable]()
         self.allowed_caps = CAP_ALL
+        self.effect_names = List[String]()
         self.call_unit = -1
         self.symbols = List[Symbol]()
         self.scopes = ScopeTable()
@@ -105,6 +107,15 @@ struct TagCtx(Movable):
     def set_natives(mut self, table: InvokableTable, allowed_caps: Int):
         self.natives = Optional[InvokableTable](table.copy())
         self.allowed_caps = allowed_caps
+
+    def set_effects(mut self, names: List[String]):
+        self.effect_names = names.copy()
+
+    def effect_kind(self, name: String) raises -> Int:
+        for i in range(len(self.effect_names)):
+            if self.effect_names[i] == name:
+                return i
+        raise Error("mxlang::TagCtx unknown effect '" + name + "'")
 
     def invokable(self) raises -> InvokableTable:
         if not self.natives:
