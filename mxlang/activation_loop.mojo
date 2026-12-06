@@ -67,6 +67,10 @@ from .paths import get_path, path_attr, replace_path_contents, set_path
 from .registry import FrozenRegistry, Registry
 from .seq import seq_exec, seq_resume
 from .tag_ctx import EvalChildFn, TagCtx
+from .target_invoke import (
+    target_invoke_static_exec,
+    target_invoke_static_validate,
+)
 from .target_exprs import (
     target_add_eval,
     target_ceil_eval,
@@ -651,6 +655,15 @@ def target_authoring_registry() raises -> Registry:
     reg.register_op(OpSpec("PRINT", "", "E", exec=target_print_exec))
     reg.register_op(
         OpSpec(
+            "INVOKE_STATIC",
+            "name into from",
+            "E?",
+            validate=target_invoke_static_validate,
+            exec=target_invoke_static_exec,
+        )
+    )
+    reg.register_op(
+        OpSpec(
             "CALL",
             "rule",
             "",
@@ -870,6 +883,7 @@ struct ActivationMachine(Movable):
             eval_ops.append(self.frozen.op_table[i].eval)
         self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
         self.ctx.set_symbols(self.symbols.copy())
+        self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
         self.stack = List[Activation]()
         self.status = STATUS_RUNNING
         self.steps = 0
@@ -905,6 +919,7 @@ struct ActivationMachine(Movable):
             eval_ops.append(self.frozen.op_table[i].eval)
         self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
         self.ctx.set_symbols(self.symbols.copy())
+        self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
         self.stack = List[Activation]()
         self.status = STATUS_RUNNING
         self.steps = 0

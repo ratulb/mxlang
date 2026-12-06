@@ -1666,3 +1666,27 @@ remain runtime for now. `validate_unit` shares one `TagCtx` across nodes;
 validators must be stateless.
 
 **Proof.** `pixi run test` **635 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — target `INVOKE_STATIC` (pure natives)
+
+**Changed.** `mxlang` only.
+
+- `TagCtx` now carries the frozen native table and allowed capability mask
+  (`set_natives`/`invokable`); both `ActivationMachine` constructors and
+  `validate_unit` seed it from the frozen registry.
+- New `mxlang/target_invoke.mojo`: `INVOKE_STATIC name= into= from=|expr`
+  resolves the native at load, checks capabilities, evaluates or reads the
+  payload, invokes a **pure** native with `NativeCtx(".")`, and writes the
+  result tree at `into`. Effectful natives are rejected with
+  `effect: invokable ... requires a host` until target effect routing lands.
+- New `tests/test_target_invoke.mojo` (6 checks): pure call, load-time
+  capability denial, effectful rejection, missing `into`.
+
+**Honest status.** Target natives are pure-inline only; `Fs.*`/`Env.get`/
+`Rand.int`/`Echo` still require the legacy host path. `NativeCtx` root is `.`
+until the machine takes a sandbox root. `INVOKE_STATIC` requires `into` on the
+target path.
+
+**Proof.** `pixi run test` **641 passed, 0 failed + import guard green**.

@@ -7,6 +7,7 @@ from mxtree import XMLform
 from .bind import bind
 from .effect import KernelEffect
 from .effect_result import EffectResult
+from .invokables import CAP_ALL, InvokableTable
 from .numbers import Value
 from .scope import ScopeTable
 from .unit import Symbol, Unit
@@ -56,6 +57,8 @@ struct TagCtx(Movable):
     var return_value: Value
     var has_call_value: Bool
     var call_value: Value
+    var natives: Optional[InvokableTable]
+    var allowed_caps: Int
     var call_unit: Int
     var symbols: List[Symbol]
     var scopes: ScopeTable
@@ -92,10 +95,21 @@ struct TagCtx(Movable):
         self.return_value = Value()
         self.has_call_value = False
         self.call_value = Value()
+        self.natives = Optional[InvokableTable]()
+        self.allowed_caps = CAP_ALL
         self.call_unit = -1
         self.symbols = List[Symbol]()
         self.scopes = ScopeTable()
         self.output = List[String]()
+
+    def set_natives(mut self, table: InvokableTable, allowed_caps: Int):
+        self.natives = Optional[InvokableTable](table.copy())
+        self.allowed_caps = allowed_caps
+
+    def invokable(self) raises -> InvokableTable:
+        if not self.natives:
+            raise Error("mxlang::TagCtx no native table")
+        return self.natives.value().copy()
 
     def set_unit(mut self, var unit: Unit):
         self.unit = Optional[Unit](unit^)
