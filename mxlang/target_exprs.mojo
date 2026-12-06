@@ -60,7 +60,9 @@ from .numbers import (
     parse_int,
     parse_number,
 )
+from .op_spec import OpSpec
 from .paths import path_attr
+from .registry import Registry
 from .tag_ctx import TagCtx
 
 
@@ -432,3 +434,46 @@ def target_round_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
 
 def target_trunc_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     return _rounding[E_TRUNC](ctx.eval(x_child(node, 0)))
+
+
+struct StdExpressions:
+    @staticmethod
+    def register(mut reg: Registry):
+        reg.register_op(OpSpec("NUM", "", "", validate=target_num_validate, eval=target_num_eval))
+        reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
+        reg.register_op(OpSpec("CHAR", "code", "", eval=target_char_eval))
+        reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
+        reg.register_op(OpSpec("GET", "path default", "", validate=target_get_validate, eval=target_get_eval))
+        reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))
+        reg.register_op(OpSpec("COUNT", "path default", "", eval=target_count_eval))
+        reg.register_op(OpSpec("ADD", "", "E E", eval=target_add_eval))
+        reg.register_op(OpSpec("SUB", "", "E E", eval=target_sub_eval))
+        reg.register_op(OpSpec("MUL", "", "E E", eval=target_mul_eval))
+        reg.register_op(OpSpec("DIV", "", "E E", eval=target_div_eval))
+        reg.register_op(OpSpec("MOD", "", "E E", eval=target_mod_eval))
+        reg.register_op(OpSpec("GT", "", "E E", eval=target_gt_eval))
+        reg.register_op(OpSpec("LT", "", "E E", eval=target_lt_eval))
+        reg.register_op(OpSpec("GE", "", "E E", eval=target_ge_eval))
+        reg.register_op(OpSpec("LE", "", "E E", eval=target_le_eval))
+        reg.register_op(OpSpec("NE", "", "E E", eval=target_ne_eval))
+        reg.register_op(OpSpec("AND", "", "E E", eval=target_and_eval))
+        reg.register_op(OpSpec("OR", "", "E E", eval=target_or_eval))
+        reg.register_op(OpSpec("NOT", "", "E", eval=target_not_eval))
+        reg.register_op(OpSpec("CONCAT", "", "E*", eval=target_concat_eval))
+        reg.register_op(OpSpec("LEN", "", "E", eval=target_len_eval))
+        reg.register_op(OpSpec("SUBSTR", "", "E E E", eval=target_substr_eval))
+        reg.register_op(OpSpec("CONTAINS", "", "E E", eval=target_contains_eval))
+        reg.register_op(OpSpec("STARTS_WITH", "", "E E", eval=target_starts_with_eval))
+        reg.register_op(OpSpec("ENDS_WITH", "", "E E", eval=target_ends_with_eval))
+        reg.register_op(OpSpec("UPPER", "", "E", eval=target_upper_eval))
+        reg.register_op(OpSpec("LOWER", "", "E", eval=target_lower_eval))
+        reg.register_op(OpSpec("TRIM", "", "E", eval=target_trim_eval))
+        reg.register_op(OpSpec("REPLACE", "", "E E E", eval=target_replace_eval))
+        reg.register_op(OpSpec("INDEX_OF", "", "E E", eval=target_index_of_eval))
+        reg.register_op(OpSpec("JOIN", "path sep", "", eval=target_join_eval))
+        reg.register_op(OpSpec("QUOT", "", "E E", eval=target_quot_eval))
+        reg.register_op(OpSpec("TO_FLOAT", "", "E", eval=target_to_float_eval))
+        reg.register_op(OpSpec("FLOOR", "", "E", eval=target_floor_eval))
+        reg.register_op(OpSpec("CEIL", "", "E", eval=target_ceil_eval))
+        reg.register_op(OpSpec("ROUND", "", "E", eval=target_round_eval))
+        reg.register_op(OpSpec("TRUNC", "", "E", eval=target_trunc_eval))

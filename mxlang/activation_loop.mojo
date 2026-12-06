@@ -73,6 +73,7 @@ from .target_invoke import (
     target_invoke_static_validate,
 )
 from .target_exprs import (
+    StdExpressions,
     target_add_eval,
     target_ceil_eval,
     target_contains_eval,
@@ -676,191 +677,162 @@ def target_halt_exec(
 def target_authoring_registry() raises -> Registry:
     var reg = Registry()
     _ = reg.register_effect("invoke")
-    reg.register_op(
-        OpSpec(
-            "SEQ",
-            "",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
-    reg.register_op(OpSpec("SET", "to", "EXPR", validate=target_set_validate, exec=target_set_exec))
-    reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
-    reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
-    reg.register_op(
-        OpSpec("RETURN", "expr?", "E E", exec=target_return_exec)
-    )
-    reg.register_op(OpSpec("COPY", "from to as", "", exec=target_copy_exec))
-    reg.register_op(OpSpec("APPEND", "path tag", "E", exec=target_append_exec))
-    reg.register_op(OpSpec("REMOVE", "path", "", exec=target_remove_exec))
-    reg.register_op(OpSpec("SPLIT", "sep into tag", "SEP? E", exec=target_split_exec))
-    reg.register_op(OpSpec("PRINT", "", "E", exec=target_print_exec))
-    reg.register_op(
-        OpSpec(
-            "INVOKE_STATIC",
-            "name into from",
-            "E?",
-            validate=target_invoke_static_validate,
-            exec=target_invoke_static_exec,
-            resume=target_invoke_static_resume,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "CALL",
-            "rule in into",
-            "",
-            exec=target_call_exec,
-            resume=target_call_resume,
-            unwind=target_call_unwind,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "TRY",
-            "",
-            "BODY CATCH* FINALLY?",
-            exec=target_try_exec,
-            enter=target_try_enter,
-            resume=target_try_resume,
-            unwind=target_try_unwind,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "CATCH",
-            "code subcode",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "FINALLY",
-            "",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
-    reg.register_op(OpSpec("NUM", "", "", validate=target_num_validate, eval=target_num_eval))
-    reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
-    reg.register_op(OpSpec("CHAR", "code", "", eval=target_char_eval))
-    reg.register_op(OpSpec("EQ", "", "E E", eval=target_eq_eval))
-    reg.register_op(OpSpec("GET", "path default", "", validate=target_get_validate, eval=target_get_eval))
-    reg.register_op(OpSpec("EXISTS", "path", "", eval=target_exists_eval))
-    reg.register_op(OpSpec("COUNT", "path default", "", eval=target_count_eval))
-    reg.register_op(OpSpec("ADD", "", "E E", eval=target_add_eval))
-    reg.register_op(OpSpec("SUB", "", "E E", eval=target_sub_eval))
-    reg.register_op(OpSpec("MUL", "", "E E", eval=target_mul_eval))
-    reg.register_op(OpSpec("DIV", "", "E E", eval=target_div_eval))
-    reg.register_op(OpSpec("MOD", "", "E E", eval=target_mod_eval))
-    reg.register_op(OpSpec("GT", "", "E E", eval=target_gt_eval))
-    reg.register_op(OpSpec("LT", "", "E E", eval=target_lt_eval))
-    reg.register_op(OpSpec("GE", "", "E E", eval=target_ge_eval))
-    reg.register_op(OpSpec("LE", "", "E E", eval=target_le_eval))
-    reg.register_op(OpSpec("NE", "", "E E", eval=target_ne_eval))
-    reg.register_op(OpSpec("AND", "", "E E", eval=target_and_eval))
-    reg.register_op(OpSpec("OR", "", "E E", eval=target_or_eval))
-    reg.register_op(OpSpec("NOT", "", "E", eval=target_not_eval))
-    reg.register_op(OpSpec("CONCAT", "", "E*", eval=target_concat_eval))
-    reg.register_op(OpSpec("LEN", "", "E", eval=target_len_eval))
-    reg.register_op(OpSpec("SUBSTR", "", "E E E", eval=target_substr_eval))
-    reg.register_op(OpSpec("CONTAINS", "", "E E", eval=target_contains_eval))
-    reg.register_op(OpSpec("STARTS_WITH", "", "E E", eval=target_starts_with_eval))
-    reg.register_op(OpSpec("ENDS_WITH", "", "E E", eval=target_ends_with_eval))
-    reg.register_op(OpSpec("UPPER", "", "E", eval=target_upper_eval))
-    reg.register_op(OpSpec("LOWER", "", "E", eval=target_lower_eval))
-    reg.register_op(OpSpec("TRIM", "", "E", eval=target_trim_eval))
-    reg.register_op(OpSpec("REPLACE", "", "E E E", eval=target_replace_eval))
-    reg.register_op(OpSpec("INDEX_OF", "", "E E", eval=target_index_of_eval))
-    reg.register_op(OpSpec("JOIN", "path sep", "", eval=target_join_eval))
-    reg.register_op(OpSpec("QUOT", "", "E E", eval=target_quot_eval))
-    reg.register_op(OpSpec("TO_FLOAT", "", "E", eval=target_to_float_eval))
-    reg.register_op(OpSpec("FLOOR", "", "E", eval=target_floor_eval))
-    reg.register_op(OpSpec("CEIL", "", "E", eval=target_ceil_eval))
-    reg.register_op(OpSpec("ROUND", "", "E", eval=target_round_eval))
-    reg.register_op(OpSpec("TRUNC", "", "E", eval=target_trunc_eval))
-    reg.register_op(
-        OpSpec(
-            "IF",
-            "",
-            "E THEN ELSE?",
-            exec=target_if_exec,
-            resume=target_if_resume,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "THEN",
-            "",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "ELSE",
-            "",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "WHILE",
-            "",
-            "E BODY",
-            exec=target_while_exec,
-            enter=target_while_enter,
-            resume=target_while_resume,
-            unwind=target_while_unwind,
-        )
-    )
-    reg.register_op(OpSpec("BREAK", "", "", exec=target_break_exec))
-    reg.register_op(OpSpec("CONTINUE", "", "", exec=target_continue_exec))
-    reg.register_op(
-        OpSpec(
-            "FOR",
-            "var",
-            "FROM TO BODY",
-            exec=target_for_exec,
-            enter=target_for_enter,
-            resume=target_for_resume,
-            unwind=target_for_unwind,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "FOREACH",
-            "var path",
-            "BODY",
-            exec=target_foreach_exec,
-            enter=target_for_enter,
-            resume=target_foreach_resume,
-            unwind=target_for_unwind,
-        )
-    )
-    reg.register_op(
-        OpSpec(
-            "BODY",
-            "",
-            "BODY*",
-            exec=target_seq_exec,
-            enter=target_seq_resume,
-            resume=target_seq_resume,
-        )
-    )
+    StdStatements.register(reg)
+    StdExpressions.register(reg)
     return reg^
+
+
+struct StdStatements:
+    @staticmethod
+    def register(mut reg: Registry):
+        reg.register_op(
+            OpSpec(
+                "SEQ",
+                "",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+        reg.register_op(OpSpec("SET", "to", "EXPR", validate=target_set_validate, exec=target_set_exec))
+        reg.register_op(OpSpec("HALT", "", "", exec=target_halt_exec))
+        reg.register_op(OpSpec("FAIL", "id", "E E", exec=target_fail_exec))
+        reg.register_op(
+            OpSpec("RETURN", "expr?", "E E", exec=target_return_exec)
+        )
+        reg.register_op(OpSpec("COPY", "from to as", "", exec=target_copy_exec))
+        reg.register_op(OpSpec("APPEND", "path tag", "E", exec=target_append_exec))
+        reg.register_op(OpSpec("REMOVE", "path", "", exec=target_remove_exec))
+        reg.register_op(OpSpec("SPLIT", "sep into tag", "SEP? E", exec=target_split_exec))
+        reg.register_op(OpSpec("PRINT", "", "E", exec=target_print_exec))
+        reg.register_op(
+            OpSpec(
+                "INVOKE_STATIC",
+                "name into from",
+                "E?",
+                validate=target_invoke_static_validate,
+                exec=target_invoke_static_exec,
+                resume=target_invoke_static_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "CALL",
+                "rule in into",
+                "",
+                exec=target_call_exec,
+                resume=target_call_resume,
+                unwind=target_call_unwind,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "TRY",
+                "",
+                "BODY CATCH* FINALLY?",
+                exec=target_try_exec,
+                enter=target_try_enter,
+                resume=target_try_resume,
+                unwind=target_try_unwind,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "CATCH",
+                "code subcode",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "FINALLY",
+                "",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "IF",
+                "",
+                "E THEN ELSE?",
+                exec=target_if_exec,
+                resume=target_if_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "THEN",
+                "",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "ELSE",
+                "",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "WHILE",
+                "",
+                "E BODY",
+                exec=target_while_exec,
+                enter=target_while_enter,
+                resume=target_while_resume,
+                unwind=target_while_unwind,
+            )
+        )
+        reg.register_op(OpSpec("BREAK", "", "", exec=target_break_exec))
+        reg.register_op(OpSpec("CONTINUE", "", "", exec=target_continue_exec))
+        reg.register_op(
+            OpSpec(
+                "FOR",
+                "var",
+                "FROM TO BODY",
+                exec=target_for_exec,
+                enter=target_for_enter,
+                resume=target_for_resume,
+                unwind=target_for_unwind,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "FOREACH",
+                "var path",
+                "BODY",
+                exec=target_foreach_exec,
+                enter=target_for_enter,
+                resume=target_foreach_resume,
+                unwind=target_for_unwind,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "BODY",
+                "",
+                "BODY*",
+                exec=target_seq_exec,
+                enter=target_seq_resume,
+                resume=target_seq_resume,
+            )
+        )
+
+
 
 
 # ---- fault codes -----------------------------------------------------------

@@ -1866,3 +1866,27 @@ with `XMLform.toString(pretty=True)` (input parsed with `data_limits()` so
 whitespace semantics are preserved). `expected.xml` left untouched.
 
 **Proof.** `pixi run test-tasks` **27 passed, 0 failed**.
+
+---
+
+## 2026-12-05 — standard tag sets own their registration
+
+**Changed.** `mxlang` only.
+
+- `StdStatements` (`mxlang/activation_loop.mojo`) and `StdExpressions`
+  (`mxlang/target_exprs.mojo`) are provider structs with `register(reg)`.
+  `target_authoring_registry()` is now just: register the `invoke` effect,
+  `StdStatements.register`, `StdExpressions.register`.
+- No handler behavior changed; this is ownership of registration only.
+
+**Decision.** One handler per tag/expression: yes (already true). One
+file/struct per tag: no. Tags are grouped by provider (`StdStatements`,
+`StdExpressions`, `Workflow`, `XRule`, DB/actor providers) so each group owns
+its contract without a file explosion.
+
+**Honest status.** Statement handlers still live in the kernel file
+`activation_loop.mojo`; extracting them into `std_statements.mojo` is the next
+ownership step, not done here.
+
+**Proof.** `pixi run test` **509 passed, 0 failed + import guard green**;
+`pixi run test-tasks` **27 passed, 0 failed**.
