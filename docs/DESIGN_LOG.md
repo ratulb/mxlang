@@ -1912,3 +1912,30 @@ owns path callbacks and fault-code parsing, which are kernel concerns.
 
 **Proof.** `pixi run test` **509 passed, 0 failed + import guard green**;
 `pixi run test-tasks` **27 passed, 0 failed**.
+
+---
+
+## 2026-12-05 — XML view pipeline provider
+
+**Changed.** `mxlang` only.
+
+- New `mxlang::XmlTags` (`mxlang/xml_tags.mojo`, tag `XML`) exposes
+  `mxtree.XML` as one statement with a child pipeline:
+  `CHILDREN`, `DESCENDANTS`, `PARENTS`, `SELECT`, `WHERE_TAG`, `WHERE_ATTR`
+  (name, optional value), `WITHOUT_ATTR`, `WHERE_TEXT`, `REV`, `DISTINCT`,
+  `TAKE`, `SKIP`, `SORT_BY_ATTR`, and terminals `TEXTS`, `ATTRS`, `TAGS`.
+- The intermediate view lives only inside the statement's `exec`; no activation
+  slots, scope values, or new value kinds are needed. Default output is a
+  carrier element under `into`; a terminal writes joined text.
+- `XML` validates its own op children (`from`/`into` required, known ops,
+  terminal last). Registered by `embedding_registry()`.
+- New `tests/test_xml_tags.mojo` (17 checks), wired into `pixi run test`.
+
+**Honest status.** Read-only view ops only. Mutating `XML` methods
+(`set_attr`, `set_text`, `detach`, `wrap`) and higher-order methods
+(`filter`/`map`/`fold` with closures) are not exposed; closure-based methods
+need a predicate-expression design (like `FOREACH`) rather than direct
+mapping. `mxlang/docs/DESIGN.md` does not yet have a dedicated section.
+
+**Proof.** `pixi run test` **526 passed, 0 failed + import guard green**;
+`pixi run test-tasks` **27 passed, 0 failed**.

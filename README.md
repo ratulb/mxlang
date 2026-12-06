@@ -181,6 +181,25 @@ a graph of named `<task>` blocks joined by `<next to="..."/>` (see
 [`docs/DESIGN.md`](docs/DESIGN.md) §23). `SEND` belongs to the actor provider,
 not `mxlang`.
 
+## XML views
+
+`<XML from="root" into="result">` runs a pipeline of `mxtree.XML` view
+operations over an element: `CHILDREN`, `DESCENDANTS`, `PARENTS`, `SELECT`,
+`WHERE_TAG`, `WHERE_ATTR`, `WITHOUT_ATTR`, `WHERE_TEXT`, `REV`, `DISTINCT`,
+`TAKE`, `SKIP`, `SORT_BY_ATTR`, and the terminals `TEXTS`, `ATTRS`, `TAGS`.
+
+```xml
+<XML from="root" into="ids">
+  <DESCENDANTS/>
+  <WHERE_TAG tag="item"/>
+  <SORT_BY_ATTR name="id"/>
+  <ATTRS name="id" sep=","/>
+</XML>
+```
+
+The final view is written as a carrier element under `into`; a terminal writes
+joined text instead.
+
 ## Layout
 
 ```
@@ -191,6 +210,7 @@ mxlang/            the interpreter package
   target_exprs.mojo    standard expression tag set
   workflow.mojo     Workflow provider (workflow/task/next)
   xrule.mojo        XRule provider (xrule)
+  xml_tags.mojo     XML view pipeline provider
   seq.mojo          shared sequence handlers
   scope.mojo        scope table
   op_spec.mojo      OpSpec contract

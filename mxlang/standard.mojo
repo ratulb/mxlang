@@ -7,6 +7,7 @@
 from .activation_loop import target_authoring_registry
 from .registry import FrozenRegistry, Registry
 from .workflow import Workflow
+from .xml_tags import XmlTags
 from .xrule import XRule
 
 
@@ -14,6 +15,7 @@ def embedding_authoring_registry() raises -> Registry:
     var reg = target_authoring_registry()
     Workflow.register(reg)
     XRule.register(reg)
+    XmlTags.register(reg)
     return reg^
 
 
