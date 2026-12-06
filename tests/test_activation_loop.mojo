@@ -21,6 +21,7 @@ from mxlang import (
     Program,
     Value,
     get_path,
+    target_authoring_registry,
     target_registry,
     target_seq_exec,
     target_seq_resume,
@@ -294,6 +295,33 @@ def main() raises:
     m9.resume_effect(EffectResult.from_value(Value.from_text("B")))
     t.check("effect run DONE", m9.status == STATUS_DONE)
     t.check("second effect resumed", path_text(m9.data(), "b") == "B")
+
+    var reg_retry = target_authoring_registry()
+    reg_retry.register_op(
+        OpSpec("ASK", "to,q", "", exec=ask_exec, resume=ask_resume)
+    )
+    _ = reg_retry.register_effect("ask")
+    var frozen_retry = reg_retry.freeze()
+    var retry = Machine(
+        XMLform.parse(
+            "<SEQ><TRY><BODY><ASK to='a' q='one'/></BODY>"
+            "<CATCH code='native' subcode='transient'>"
+            "<ASK to='b' q='two'/></CATCH></TRY></SEQ>"
+        ),
+        XMLform("data"),
+        frozen_retry,
+    )
+    retry.run()
+    t.check("retry first attempt parks", retry.status == STATUS_EFFECT)
+    retry.resume_fault("native", "transient: db busy")
+    t.check("retry catch runs second attempt", retry.status == STATUS_EFFECT)
+    t.check(
+        "retry second payload",
+        x_text(retry.pending_effect.value().payload) == "two",
+    )
+    retry.resume_effect(EffectResult.from_value(Value.from_text("B")))
+    t.check("retry succeeds", retry.status == STATUS_DONE)
+    t.check("retry result", path_text(retry.data(), "b") == "B")
 
     var m10 = Machine(
         XMLform.parse(

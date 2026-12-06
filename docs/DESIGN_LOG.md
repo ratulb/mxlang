@@ -2044,3 +2044,15 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   first task silently won). Block workflows (no tasks) are unchanged.
 - Proof: `tests/test_workflow.mojo` covers start-task default and the
   multiple-task fault; full suite and task corpus green.
+
+## Transient effect fault retries
+
+- Added a target-loop proof: an `ASK` effect parks, `resume_fault("native",
+  "transient: db busy")` unwinds into `<CATCH code='native'
+  subcode='transient'>`, the catch runs a second `ASK`, and resuming it
+  finishes the workflow with the result written.
+- The test builds an authoring registry from `target_authoring_registry()` so
+  `TRY`/`CATCH` are present alongside the test effect; the earlier minimal
+  effect registry only had `SEQ`/`SET`/`ASK`.
+- Proof: `tests/test_activation_loop.mojo` 182 passed; full suite and the
+  27-case task corpus green.
