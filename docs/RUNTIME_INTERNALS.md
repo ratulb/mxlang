@@ -3,6 +3,12 @@
 > actors, services, persistence, or `<db>` statements are historical and are
 > being trimmed; the current surface is described in `README.md`.
 
+> **Superseded status note:** this is an inherited shipped-seed reference. The
+> legacy `Program`/`Machine`/`Frame`/`Control` engine, graph mode, the rules
+> document, and `SEND` are removed from `mxlang`. Treat statements about those
+> as historical; `mxcore/docs/VISION.md`, `mxlang/docs/ARCHITECTURE.md`, and
+> `mxlang/docs/DESIGN.md` describe the current target kernel.
+
 # Runtime Internals
 
 **Status:** descriptive notes on shipped behavior in this repository and the

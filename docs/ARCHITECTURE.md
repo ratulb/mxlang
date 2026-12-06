@@ -358,7 +358,7 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 - **`mxlang`** kernel cut over. `CAP_*` integer constants still live in the
   native provider layer (`invokables.mojo`); capability name→bit mapping is
   still design-only.
-  Not proven standalone. Not M1/M1.5/M2 yet.
+  Not cross-verified against `mxcore`; M1.5 not signed off; M2 not started.
 - **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
   importing `mxlang`. `mxcore` evidence, not spec.
 - **`mxactors`,`mxdb`,`mxpersist`** not built/split yet. `mxdb-pg`,`mx-http`

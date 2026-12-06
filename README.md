@@ -10,14 +10,16 @@ that the caller resolves. The tree/XML/JSON primitives come from
 
 ## Status
 
-Early, but no longer only a cookie-cut. The pure interpreter still runs the
-legacy `Frame`/`Control` engine, and the target contracts (`Unit`,
-`Activation`, `Directive`, `UnwindStack`, `TagCtx`, `OpSpec`, `Registry.freeze`,
-`Callable`, `link_check`) are being added beside it. The `Machine` still uses
-`Frame`, wide `Effect`, and kernel `CAP_*`; the target activation loop is not
-wired yet. `pixi run test` runs 11 test suites plus the import guard (411 passed,
-0 failed at the latest slice). This repo is not cross-verified against
-`mxcore`; `mxcore/docs/VISION.md` is the normative target.
+The target kernel has cut over. `Program` (units, symbols, entry, frozen op/
+native tables) and `Machine` (Activations, directives, scopes, effect parking,
+fuel, faults) are the engine; `Effect{kind,payload,seq}` is slim. `Workflow`
+and `XRule` are provider tag sets composed by `embedding_registry()`. The
+legacy `Frame`/`Control` engine, graph mode, the rules document, and `SEND`
+(owned by `mxactors`) are removed.
+
+`pixi run test` runs 14 test suites plus the import guard (508 passed, 0 failed
+at the latest slice). This repo is not cross-verified against `mxcore`;
+`mxcore/docs/VISION.md` is the normative target.
 
 ## Quick start
 
@@ -198,7 +200,7 @@ mxlang/            the interpreter package
   directive.mojo   Directive codes
   unwind.mojo      UnwindStack
   natives.mojo     built-in pure/read/write invokables
-tests/             11 test suites + import guard
+tests/             14 test suites + import guard
 tools/mxrun.mojo   CLI runner
 examples/          runnable workflows and Mojo demos
 docs/              language and runtime reference

@@ -122,17 +122,17 @@ Data documents are not program units. Program source = **unit**. Runtime tree = 
 
 ## 4. What runs today vs what is proposed
 
-This doc separates **shipped**, **seeded**, **target**, and **open**.
+This doc separates **shipped**, **sibling repos**, **target**, and **open**.
 
 ### Shipped today
 
 `mxcore` has a working MVP: linear workflows, XRules/recursion, graph mode, `TRY/CATCH/FINALLY`, fuel, effects `<message>`, `<invoke>`, `<db>`, `<SEND>`, `<INVOKE_STATIC>`, DB bridge, actors, service loader/boot, durable host, `mxhost`, `mxrun`, real PostgreSQL. Current `mxcore` pins `mojobox` and still bundles `mxcore.core`. It does not yet import `mxlang`.
 
-Current seed code still uses names like `Doc`, `Frame`, transitional `Control`, wide `Effect`, kernel `CAP_*`, `check:Int`, `Machine.edit`. `Signal` and `StepResult` are removed; `Machine.step` returns `Directive`. Those are **today's evidence**, not target names.
+`mxlang` has cut over to the target kernel: `Program`/`Machine`/`Effect`, the `Activation` loop, `TagCtx`, frozen op/native tables, and the `Workflow`/`XRule` providers. The legacy `Doc`/`Frame`/`Control` engine, graph mode, the rules document, and `SEND` are removed. Integer `CAP_*` constants remain in the native provider layer, and snapshot round-trip / named result parts are not landed.
 
-### Seeded but unverified
+### Sibling repos, not cross-verified
 
-`mxlang` and `mxtree` are sibling repos pinned by revision. `mxlang` is a seed, not a proven product. The spikes under `mxlang/spikes/` run, but they are **proof snippets**, not normative semantics or the full baseline.
+`mxlang` and `mxtree` are sibling repos pinned by revision and not wired into `mxcore`. `mxlang` now runs the target kernel with its own green suite, but it is not cross-verified against `mxcore`'s corpus. `mxtree` is unverified. The spikes under `mxlang/spikes/` run, but they are **proof snippets**, not normative semantics or the full baseline.
 
 ### Target
 
@@ -611,7 +611,7 @@ A **tiny train**.
 - **Snapshot** = photograph; restart only if everything matches. No silent renumbering.
 - **Oracle-first** = prove current engine; rebuild car by car; same corpus green; baseline; safety inspection.
 - **Guardrails** = printed checklist for agents. **Proof** = tests + no kernel edits + guard + fingerprints.
-- **Honesty** = shipped vs seeded vs target vs open. No claim seed works. `mxcore` evidence, not spec. `mxlang` not actors; `mxcore` not interpreter; no `mxwork`.
+- **Honesty** = shipped vs sibling vs target vs open. No claim of cross-verification. `mxcore` evidence, not spec. `mxlang` not actors; `mxcore` not interpreter; no `mxwork`.
 
 ---
 
@@ -653,9 +653,11 @@ A **tiny train**.
 - **`mxdb-mongo`**: deferred.
 - **no `mxwork`**.
 
-### Current shipped names (not target)
+### Current names
 
-`mxcore.core`, `mxcore.actors`, `Doc`, `Frame`, transitional `Control`, `Directive`, `Activation`, `TagCtx`, `Registry.checks`, `CheckCtx`, `MachineCtx`, `Machine.edit`, `CAP_*`, `InvokableTable`, `EffectResult`, `EffectPart`, `DocStore`, `DBStore`, `DurableStore`, `mojobox`, `mxdb-pg`, `mx-http`, `mxhost`, `mxrun`. Current `Effect` has `request`,`into`,`scope`,`generation`,`effect_id`,`effect_seq`. Current `Program` has `program`,`rules`,`nodes`,`entry`,`graph_mode`,`rule_defs`,`binding`,`registry`. Current `Frame` has 20 fields. Current `Hook` is `fn(mut ctx,node)->None`. Current `SEND` syntax + routing split. These are evidence, not target.
+**`mxlang` (target kernel):** `Program`, `Machine`, `Effect`, `Activation`, `Directive`, `TagCtx`, `OpSpec`, `Registry`, `FrozenRegistry`, `Callable`, `Symbol`, `Unit`, `Workflow`, `XRule`, `ScopeTable`, `EffectResult`, `EffectPart`, `NativeCtx`, `InvokableTable`, `CAP_*` (provider layer). `SEND` is not in `mxlang`.
+
+**`mxcore` (shipped MVP, not target):** `mxcore.core`, `mxcore.actors`, `Doc`, `Frame`, transitional `Control`, wide `Effect`, `Machine.edit`, `DocStore`, `DBStore`, `DurableStore`, `mojobox`, `mxdb-pg`, `mx-http`, `mxhost`, `mxrun`. These are evidence, not target.
 
 ### Rejected / removed names
 
@@ -669,9 +671,9 @@ A **tiny train**.
 
 `mxcore` MVP. `mxdb-pg`. `mx-http`. `mojobox`. `mxrun`. `mxhost`. Real PostgreSQL. Core `Effect`. `TRY/CATCH/FINALLY`. XRules. Graph. `SEND`. `INVOKE_STATIC`. DB. Actors. Services. Durable host. `mxcore` still bundles `mxcore.core`. Not `mxwork`. Not `mxdb-mongo`.
 
-### Seeded & unverified
+### Sibling repos
 
-`mxlang`, `mxtree`. Not wired into `mxcore`. Not full corpus. Old names remain. `mxlang` spikes run; not baseline. Don't claim seed works.
+`mxlang` (target kernel, own suite green), `mxtree` (unverified). Not wired into `mxcore`. Not the full corpus. `mxlang` spikes run; not the baseline. Do not claim cross-verification.
 
 ### Target/not yet
 

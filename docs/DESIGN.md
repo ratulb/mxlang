@@ -29,68 +29,34 @@ A **small, standalone, pure, tag-driven program runtime**:
 
 ### Status vocabulary
 
-- **Shipped seed:** current `mxlang` code; evidence, not contract.
+- **Current `mxlang`:** target kernel cut over; evidence, not contract.
 - **Current `mxcore` MVP:** shipped `mxcore`; evidence, not specification.
 - **Target:** `mxcore/docs/VISION.md` v0.5.4.
 - **Design draft:** this file.
 - **Not verified:** target shape not yet proven by `pixi run test`, conformance corpus, guard, baseline, snapshot, or provider proof.
 
-### Current `mxlang` is not target
+### Current `mxlang` is the target kernel (cut over)
 
-Today `mxlang` seed has, among other things:
+`mxlang` now runs the target loop: `Program` (units, symbols, entry, frozen op/
+native tables) and `Machine` (Activations, directives, scopes, effect parking,
+fuel, faults). `Effect{kind,payload,seq}` is slim. `Workflow` and `XRule` are
+provider tag sets; `embedding_registry()` composes them. `SEND` and graph mode
+are removed (`mxactors` owns `SEND`).
 
-```text
-Doc
-Program(workflow, rules)
-DOC_PROGRAM
-DOC_RULES
-Doc.label
-rules
-rule_defs
-DOC_RULES
-graph_mode
-current entry behavior shipped (`workflow entry=`, graph start, `Machine.entry`); target removes main=
-Binding{doc, stmt_ops, expr_ops, node_keys}
-POS_STMT / POS_EXPR / POS_DECL / POS_CLAUSE
-OpSpec{tag,pos,attrs,grammar,op,check,stmt,expr,before,after}
-check:Int
-Registry.checks:List[CheckFn>
-stmt + expr split
-StmtHandler
-ExprHandler
-CheckFn
-Hook
-before/after
-Signal
-StepResult
-Frame
-FrameRule
-FR_*
-SIG_*
-CTL_*
-control_kind
-frame_rule
-Machine._push_*
-Machine._advance_*
-Machine._finish_*
-Machine.edit
-Effect{request,into,scope,generation,effect_id,effect_seq}
-EffectResult
-EffectPart
-CAP_*
-NativeCtx
-Invokable
-InvokableTable
-native_table()
-```
+Not yet landed (do not claim them): capability names→bits (`CAP_*` integers
+remain in the native provider layer), snapshot round-trip, `EffectResult`
+named parts on resume, full `OpSpec.validate` coverage, host `EffectSink`
+integration, the default entry policy (unique callable→workflow), and full
+M1.5 conformance against `mxcore`.
 
-Do **not** say any target name already exists. Verify exact Mojo syntax in code before editing.
+Names in VISION §12.2 are landed only where code and tests show them. Verify
+exact Mojo syntax in code before editing.
 
 ### No invented scaffolding
 
 Reject my own simplifications unless later adopted explicitly:
 
-- `ValidateFn` — **invented**; use **`validate`**; current seed has **`CheckFn`**.
+- `ValidateFn` — **invented**; use **`validate`** (landed).
 - `kind_flags` — **invented**.
 - `NativeEntry` — **invented**.
 - `OpEntry`-collapse — my pseudo merged `OpSpec` + frozen table. `OpEntry` name appears in VISION, but **exact layout is not verbatim**.

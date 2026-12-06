@@ -1800,3 +1800,29 @@ JSON natives, rules-document data isolation, `CALL in=`/`ARG tree`, `$in`/
 Those are the remaining parity gaps.
 
 **Proof.** `pixi run test` **508 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — documentation audit after cutover
+
+**Changed.** Docs only.
+
+- **Retained and updated:** `README.md` (status + suite count),
+  `docs/ARCHITECTURE.md` (synced companion; current engine status),
+  `docs/DESIGN.md` (§1 now says the target kernel is the engine),
+  `docs/mxlang_in_nutsell.md` (current names/status), and this log.
+- **Retained unchanged:** `docs/ARCHITECTURE.history.md` (pre-rewrite
+  proposal, explicitly historical).
+- **Retained as superseded references:** `docs/LANGUAGE.md` and
+  `docs/RUNTIME_INTERNALS.md`. Both are inherited from `mxcore` and describe
+  removed layers; a prominent superseded banner was added. They stay until a
+  target language/runtime spec replaces them.
+- **`mxcore/docs/VISION.md`:** updated the `mxlang` repo row, §0.2.1 `OpSpec`,
+  §0.2.2 current program source, §0.5/§0.6 status, §4.2 kernel vocabulary,
+  §12.1 glossary, and §11 corrections to the cut-over state.
+
+**Honest status.** `LANGUAGE.md`/`RUNTIME_INTERNALS.md` remain stale in detail;
+they are marked, not rewritten. VISION status claims for `mxlang` are updated
+but `mxlang` is still not cross-verified against `mxcore`.
+
+**Proof.** Documentation only; last suite run 508 passed.
