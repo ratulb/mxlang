@@ -2068,12 +2068,13 @@ Plan (one behavior-preserving slice at a time):
    `UnwindState(kind, self.fault.copy())` on entry and pops it on every exit
    (handler started, done, or uncaught). `Fault.copy()` was added explicitly
    because `Fault` is `Movable`, not implicitly copyable.
-2. On each `PASS` pop, refresh the top state from the loop fault so the
-   stack always describes the in-flight exit.
-3. Add assertions in the unwind tests that the stack is empty after every
-   completed run and exactly one deep mid-unwind.
-4. Only after that, switch fault reads to the top `UnwindState` so the
-   stack becomes the source of truth, then drop the mirrored field.
+2. DONE: on each `PASS` pop, `UnwindStack.refresh(kind, fault)` rewrites the
+   top state from the loop fault.
+3. PARTIAL: the retry test asserts the stack is empty after a completed run;
+   asserting one deep mid-unwind needs an observation hook.
+4. PARTIAL: the uncaught-fault decision now reads the popped `UnwindState`
+   (`kind`, `fault`), not the `kind` argument or `self.fault`. `Machine.fault`
+   remains the public mirror for `fault_code()` and `resume_fault`.
 
 Do not combine step 1 with a semantic change; the existing unwind suite is
 the guard.

@@ -33,3 +33,6 @@ struct UnwindStack(Movable):
 
     def len(self) -> Int:
         return len(self.states)
+
+    def refresh(mut self, kind: Int, fault: Fault):
+        self.states[len(self.states) - 1] = UnwindState(kind, fault.copy())

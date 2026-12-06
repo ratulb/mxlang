@@ -322,6 +322,7 @@ def main() raises:
     retry.resume_effect(EffectResult.from_value(Value.from_text("B")))
     t.check("retry succeeds", retry.status == STATUS_DONE)
     t.check("retry result", path_text(retry.data(), "b") == "B")
+    t.check("unwind stack empty after run", retry.unwinds.len() == 0)
 
     var m10 = Machine(
         XMLform.parse(

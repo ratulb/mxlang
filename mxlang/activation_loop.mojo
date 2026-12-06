@@ -338,13 +338,14 @@ struct Machine(Movable):
                     return Directive(DIRECTIVE_DONE)
                 return self._resume_top()
             _ = self.stack.pop()
-        _ = self.unwinds.pop()
-        if kind == UNWIND_RETURN:
+            self.unwinds.refresh(kind, self.fault)
+        var state = self.unwinds.pop()
+        if state.kind == UNWIND_RETURN:
             self.status = STATUS_DONE
             return Directive(DIRECTIVE_DONE)
-        if kind != UNWIND_FAULT or self.fault.code.byte_length() == 0:
+        if state.kind != UNWIND_FAULT or state.fault.code.byte_length() == 0:
             self.fault.code = "unwind"
-            self.fault.message = "uncaught unwind kind " + String(kind)
+            self.fault.message = "uncaught unwind kind " + String(state.kind)
             self.fault.step = self.steps
         self.status = STATUS_FAULTED
         return Directive(DIRECTIVE_DONE)
