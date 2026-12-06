@@ -99,12 +99,6 @@ def check_set(mut env: CheckCtx, node: XMLform) raises:
     validate_path_attr(node, "path", True, True)
 
 
-def check_send(mut env: CheckCtx, node: XMLform) raises:
-    _ = env
-    _ = need_attr(node, "to")
-    _ = need_attr(node, "type")
-
-
 def check_invoke_static(mut env: CheckCtx, node: XMLform) raises:
     var name = need_attr(node, "name")
     validate_path_attr(node, "into", True, True)

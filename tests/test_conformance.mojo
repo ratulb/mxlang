@@ -155,20 +155,6 @@ def test_call(mut t: Tally) raises:
     t.eq("CALL", val(m.data, "y"), "ok")
 
 
-def test_effect(mut t: Tally) raises:
-    var m = run("<SEND to='a' type='ping'><TEXT>hello</TEXT></SEND>")
-    t.check("STATUS_EFFECT", m.status == STATUS_EFFECT)
-    if m.pending_effect:
-        t.check("effect parks", True)
-        var e = copy_effect(m.pending_effect.value())
-        t.check("effect request", x_tag(e.request) == "message")
-        t.eq("effect target", x_attr(e.request, "to", ""), "a")
-        t.eq("effect type", x_attr(e.request, "type", ""), "ping")
-        t.eq("effect seq", String(e.effect_seq), "0")
-    else:
-        t.check("effect present", False)
-
-
 def test_fuel(mut t: Tally) raises:
     var m = run("<SET path='a'><NUM>1</NUM></SET><SET path='b'><NUM>2</NUM></SET>", fuel=1)
     t.check("fuel suspends", m.is_suspended())
@@ -188,7 +174,6 @@ def main() raises:
     test_break_continue(t)
     test_finally_catch(t)
     test_call(t)
-    test_effect(t)
     test_fuel(t)
     test_unknown(t)
     print("  total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

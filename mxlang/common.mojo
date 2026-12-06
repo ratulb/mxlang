@@ -33,7 +33,6 @@ comptime S_RETURN = 8
 comptime S_HALT = 9
 comptime S_CALL = 10
 comptime S_NEXT = 11
-comptime S_SEND = 12
 comptime S_INVOKE_STATIC = 13
 comptime S_FOREACH = 14
 comptime S_COUNT = 15

@@ -425,10 +425,6 @@ def test_floats(mut t: Tally) raises:
         "<SET path='x'><TO_FLOAT/></SET>", "needs at least 1"
     ))
 
-    var fm = machine("<SEND to='b@n' type='note'><NUM>2.5</NUM></SEND>")
-    _ = fm.step()
-    t.eq("send payload uses canonical float", x_text(x_child(fm.pending_effect.value().request, 0)), "2.5")
-
 
 def test_float_property(mut t: Tally) raises:
     print("float property")
@@ -654,22 +650,8 @@ def test_validation(mut t: Tally) raises:
     t.check("break outside loop", validate_fails("<BREAK/>", "outside a loop"))
     t.check("bare top-level return rejected", validate_fails("<RETURN/>", "needs a value"))
     t.check("bad NUM", validate_fails("<SET path='x'><NUM>abc</NUM></SET>", "static"))
-    t.check("SEND needs a target", validate_fails(
-        "<SEND type='note'><NUM>1</NUM></SEND>", "needs a to"
-    ))
-    var corr_valid = True
-    try:
-        _ = validate(XMLform.parse(wf(
-            "<SEND to='b@n' type='note' corr='..'><NUM>1</NUM></SEND>"
-        )))
-    except:
-        corr_valid = False
-    t.check("SEND accepts literal corr", corr_valid)
     t.check("REPLY rejected", validate_fails(
         "<REPLY type='pong'><TEXT>x</TEXT></REPLY>", "unknown"
-    ))
-    t.check("SEND into rejected", validate_fails(
-        "<SEND to='b@n' type='note' into='r'><NUM>1</NUM></SEND>", "unknown"
     ))
     t.check("duplicate ids rejected", validate_fails(
         "<SET id='a' path='x'><NUM>1</NUM></SET>"
@@ -800,21 +782,6 @@ def test_machine(mut t: Tally) raises:
     )))
     wm.run()
     t.eq("while condition re-read after edit", val(wdata, "n"), "6")
-
-    var send_data = XMLform.parse("<data/>")
-    var send_machine = Machine(XMLform.parse(wf(
-        "<SEND to='b@n' type='note'><NUM>7</NUM></SEND>"
-        "<SET path='after'><TEXT>ok</TEXT></SET>"
-    )), send_data)
-    var send_result = send_machine.step()
-    t.check("SEND yields an effect", send_result.code == DIRECTIVE_YIELD)
-    var request = send_machine.pending_effect.value().request
-    t.eq("effect request is a message", x_tag(request), "message")
-    t.eq("effect request carries target", x_attr(request, "to", ""), "b@n")
-    t.eq("effect request carries type", x_attr(request, "type", ""), "note")
-    send_machine.resume(EffectResult.from_value(Value.from_text("")))
-    send_machine.run()
-    t.eq("machine resumes after SEND", val(send_data, "after"), "ok")
 
     var scoped = Machine(XMLform.parse(wf(
         "<SET path='$out/sum'><GET path='$in/a'/></SET>"

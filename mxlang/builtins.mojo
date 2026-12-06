@@ -13,7 +13,6 @@ from .checks import (
     check_num,
     check_path,
     check_return,
-    check_send,
     check_set,
     check_split,
     check_substr,
@@ -69,7 +68,6 @@ from .common import (
     S_NEXT,
     S_PRINT,
     S_RETURN,
-    S_SEND,
     S_SEQ,
     S_SPLIT,
     S_TRY,
@@ -111,7 +109,6 @@ from .ops_stmt import (
     do_print,
     do_remove,
     do_return,
-    do_send,
     do_seq,
     do_set,
     do_split,
@@ -127,7 +124,6 @@ struct CheckIds(Copyable, Movable):
     var num: Int
     var path: Int
     var set: Int
-    var send: Int
     var invoke: Int
     var loop: Int
     var ret: Int
@@ -149,7 +145,6 @@ struct CheckIds(Copyable, Movable):
         num: Int,
         path: Int,
         set: Int,
-        send: Int,
         invoke: Int,
         loop: Int,
         ret: Int,
@@ -169,7 +164,6 @@ struct CheckIds(Copyable, Movable):
         self.num = num
         self.path = path
         self.set = set
-        self.send = send
         self.invoke = invoke
         self.loop = loop
         self.ret = ret
@@ -192,7 +186,6 @@ def register_checks(mut reg: Registry) -> CheckIds:
         reg.register_check(check_num),
         reg.register_check(check_path),
         reg.register_check(check_set),
-        reg.register_check(check_send),
         reg.register_check(check_invoke_static),
         reg.register_check(check_loop),
         reg.register_check(check_return),
@@ -255,7 +248,6 @@ def register_stmts(mut reg: Registry, checks: CheckIds):
         "HALT", "id", "", signal_handler[SIG_HALT], checks.none
     )
     _ = reg.register_stmt("CALL", "in rule into id", "ARG*", do_call, checks.call)
-    _ = reg.register_stmt("SEND", "to type corr id", "E", do_send, checks.send)
     _ = reg.register_stmt(
         "INVOKE_STATIC", "name into id from", "E?", do_invoke_static, checks.invoke
     )

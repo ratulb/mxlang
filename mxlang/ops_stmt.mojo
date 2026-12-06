@@ -256,18 +256,6 @@ def do_call(mut ctx: MachineCtx, node: XMLform) raises -> Control:
     return s^
 
 
-def do_send(mut ctx: MachineCtx, node: XMLform) raises -> Control:
-    var request = XMLform("message")
-    _ = request.setAttribute("to", x_attr(node, "to", ""))
-    _ = request.setAttribute("type", x_attr(node, "type", ""))
-    if node.hasAttribute("corr"):
-        _ = request.setAttribute("corr", x_attr(node, "corr", ""))
-    var payload = request.addElement("payload")
-    _ = payload.setText(ctx.eval(x_child(node, 0)).canonical())
-    ctx.yield_effect(request, "")
-    return Control(SIG_NEXT)
-
-
 def xml_unescape(text: String) raises -> String:
     var out = text
     out = out.replace("&lt;", "<")

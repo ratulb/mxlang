@@ -1710,3 +1710,22 @@ target path.
 resumes manually. `NativeCtx` root remains `.`.
 
 **Proof.** `pixi run test` **644 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — legacy `SEND` removed
+
+**Changed.** `mxlang` only.
+
+- Removed the legacy `SEND` statement, `S_SEND`, `do_send`, `check_send`, and
+  its `CheckIds` slot. `SEND` belongs to the `mxactors` provider; `mxlang`
+  keeps only the generic effect parking and delivery scopes.
+- Dropped the `SEND` cases from `test_core` and `test_conformance` (15 checks).
+  The target effect path is covered by `test_target_invoke`.
+
+**Honest status.** `mxrun` still has a `message` effect branch for hosts that
+resolve message effects, but `mxlang` no longer produces one. `REPLY`/`EMIT`
+were never in `mxlang`.
+
+**Proof.** `pixi run test` **629 passed, 0 failed + import guard green**;
+`pixi run mxrun examples/hello.xml` still runs.
