@@ -11,7 +11,7 @@ from std.sys import argv
 
 from mxtree import XMLform
 from mxlang import CAP_ALL, NativeCtx, replace_root_contents, x_tag
-from tools.mxrun import run_case
+from mxlang.runner import InvokeHandler, baseline_native_table, run_case
 
 
 def read_text(path: String) raises -> String:
@@ -93,13 +93,16 @@ def main() raises:
             var input_xml = read_text(base + "input.xml")
             var rules_xml = read_rules(base + "rules.xml")
             var expected_xml = read_text(base + "expected.xml")
+            var handler = InvokeHandler(
+                baseline_native_table(), CAP_ALL, NativeCtx(base)
+            )
             var envelope = run_case(
                 program_xml,
                 input_xml,
                 rules_xml,
                 CAP_ALL,
                 False,
-                NativeCtx(base),
+                handler,
             )
             var got = response_parts(envelope[0])
             var want = expected_parts(expected_xml)

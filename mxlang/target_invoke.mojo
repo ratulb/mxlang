@@ -26,7 +26,7 @@ def target_invoke_static_validate(mut ctx: TagCtx, node: XMLform) raises:
     if not has_from and not has_expr:
         raise Error("static: INVOKE_STATIC needs an expression or from")
     var natives = ctx.invokable()
-    var id = -1
+    var id: Int
     try:
         id = natives.bind(name)
     except:

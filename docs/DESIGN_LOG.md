@@ -1939,3 +1939,24 @@ mapping. `mxlang/docs/DESIGN.md` does not yet have a dedicated section.
 
 **Proof.** `pixi run test` **526 passed, 0 failed + import guard green**;
 `pixi run test-tasks` **27 passed, 0 failed**.
+
+## Reusable pure runner (`mxlang.runner`)
+
+`tools/mxrun.mojo` no longer owns the run loop. New `mxlang/runner.mojo`:
+
+- `EffectHandler` trait: `table()` + `handle(mut machine)`.
+- `InvokeHandler`: baseline `<invoke>` resolution against a native table,
+  capability gate, and `NativeCtx`.
+- `baseline_native_table()`: Xml/Json/Fs/Echo.
+- Shared envelope builders (`success_envelope`, `fault_envelope`,
+  `failure_envelope`) and `trace_current`.
+- `run_case(...)` parses program/data/rules, freezes the registry, drives the
+  machine, and calls the host handler for parked effects.
+
+`tools/mxrun.mojo` is now flag parsing + `InvokeHandler`; `tools/task_runner.mojo`
+uses the same runner. The `mxcore` CLI stays separate until the kernel cutover;
+the shared CLI contract is recorded in `mxcore/docs/VISION.md` §2.1.8 (target,
+to be reviewed).
+
+**Proof.** `pixi run test` **526 passed, 0 failed**; `pixi run test-tasks`
+**27 passed, 0 failed**; no compiler warnings.
