@@ -289,15 +289,11 @@ def target_for_unwind(
 
 
 def _foreach_write_var(
-    mut ctx: TagCtx, node: XMLform, index: Int
+    mut ctx: TagCtx, node: XMLform, index: Int, snapshot: XMLform
 ) raises -> Bool:
-    var path = x_attr(node, "path", "")
-    var source = ctx.read(path)
-    if not source:
-        raise Error("path: undefined path '" + path + "'")
-    if index < 0 or index >= len(source.value()):
+    if index < 0 or index >= len(snapshot):
         return False
-    ctx.write(x_attr(node, "var", ""), source.value().child(index))
+    ctx.write(x_attr(node, "var", ""), snapshot.child(index))
     return True
 
 
@@ -313,7 +309,8 @@ def target_foreach_exec(
         return Directive(DIRECTIVE_DONE)
     act.s0 = 0
     act.s1 = count - 1
-    _ = _foreach_write_var(ctx, node, 0)
+    act.s2 = ctx.push_blob(source.value())
+    _ = _foreach_write_var(ctx, node, 0, ctx.blob(act.s2))
     return Directive(DIRECTIVE_STAY)
 
 
@@ -322,8 +319,10 @@ def target_foreach_resume(
 ) raises -> Directive:
     act.s0 += 1
     if act.s0 > act.s1:
+        ctx.drop_blob(act.s2)
         return Directive(DIRECTIVE_DONE)
-    if not _foreach_write_var(ctx, node, act.s0):
+    if not _foreach_write_var(ctx, node, act.s0, ctx.blob(act.s2)):
+        ctx.drop_blob(act.s2)
         return Directive(DIRECTIVE_DONE)
     var body = _child_by_tag(node, "BODY")
     if not body:
@@ -952,17 +951,31 @@ struct Machine(Movable):
     def call_result(self) raises -> Value:
         return self.ctx.call_result()
 
+    def _op_at(self, unit_idx: Int, node_id: Int) raises -> Int:
+        var unit = self.units[unit_idx].copy()
+        if node_id < 0 or node_id >= len(unit.binding):
+            raise Error("state: bad node id " + String(node_id))
+        var op = unit.binding[node_id]
+        if op < 0:
+            raise Error(
+                "static: unknown tag <"
+                + x_tag(unit.tree.nodeById(node_id))
+                + ">"
+            )
+        if op >= len(self.frozen.op_table):
+            raise Error("state: bad op id " + String(op))
+        return op
+
     def _spec_at(self, unit_idx: Int, node_id: Int) raises -> OpSpec:
-        var op = bind(self.units[unit_idx], node_id)
-        if op < 0 or op >= len(self.frozen.op_table):
-            raise Error("mxlang::loop bad op id " + String(op))
+        var op = self._op_at(unit_idx, node_id)
         return self.frozen.op_table[op].copy()
 
     def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
+        var op = self._op_at(unit_idx, node_id)
         var unit = self.units[unit_idx].copy()
-        var act = Activation(bind(unit, node_id), node_id, scope=self.ctx.scope, unit=unit_idx)
+        var act = Activation(op, node_id, scope=self.ctx.scope, unit=unit_idx)
         var node = unit.tree.nodeById(node_id)
-        var spec = self._spec_at(unit_idx, node_id)
+        var spec = self.frozen.op_table[op].copy()
         self.directive_unit = unit_idx
         self.ctx.set_unit(unit^)
         var d = spec.exec(self.ctx, act, node)

@@ -1772,3 +1772,31 @@ runtime; the `test_core` coverage was not ported wholesale.
 `pixi run mxrun examples/hello.xml --data examples/hello_data.xml` and
 `pixi run mxrun examples/gcd.xml --data examples/gcd_data.xml --rules
 examples/gcd_rules.xml` both succeed.
+
+---
+
+## 2026-12-05 — port the portable legacy core tests
+
+**Changed.** `mxlang` only.
+
+- New `tests/test_language.mojo` (157 checks, `pixi run test-language`): the
+  portable subset of the retired `test_core` on `Program`/`Machine` —
+  values/arithmetic, floats and float round-trip, comparison/logic, paths,
+  control flow, calls, machine faults/budget, fault codes, pure
+  `INVOKE_STATIC`, attribute reads, `CHAR`, data text, `COUNT`/`COPY`/`APPEND`/
+  `REMOVE`/`SPLIT`/`JOIN`, string ops, and `TRY`/`CATCH`/`FINALLY`.
+- Porting exposed three target fixes:
+  - unknown tags now fault `static: unknown tag <X>` (was a generic `fault`);
+  - `EQ` uses exact int/float comparison (`numbers_equal`), not float
+    conversion;
+  - `FOREACH` iterates a snapshot via generic provider blob scratch on
+    `TagCtx` (`push_blob`/`blob`/`drop_blob`), matching the legacy oracle.
+
+**Honest status.** Not ported (no target equivalent or intentionally
+removed): frames/`Frame` signatures, `Machine.edit`, FSM `move`, custom
+legacy operators, wide-effect parts and named result grafting, native sandbox,
+JSON natives, rules-document data isolation, `CALL in=`/`ARG tree`, `$in`/
+`$out`/`$msg` scopes, output/scan limits, and most static grammar validation.
+Those are the remaining parity gaps.
+
+**Proof.** `pixi run test` **508 passed, 0 failed + import guard green**.

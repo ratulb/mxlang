@@ -63,6 +63,7 @@ struct TagCtx(Movable):
     var call_unit: Int
     var symbols: List[Symbol]
     var scopes: ScopeTable
+    var blobs: List[XMLform]
     var output: List[String]
 
     def __init__(
@@ -102,6 +103,7 @@ struct TagCtx(Movable):
         self.call_unit = -1
         self.symbols = List[Symbol]()
         self.scopes = ScopeTable()
+        self.blobs = List[XMLform]()
         self.output = List[String]()
 
     def set_natives(mut self, table: InvokableTable, allowed_caps: Int):
@@ -124,6 +126,19 @@ struct TagCtx(Movable):
 
     def set_unit(mut self, var unit: Unit):
         self.unit = Optional[Unit](unit^)
+
+    def push_blob(mut self, tree: XMLform) raises -> Int:
+        self.blobs.append(tree.clone())
+        return len(self.blobs) - 1
+
+    def blob(self, index: Int) raises -> XMLform:
+        if index < 0 or index >= len(self.blobs):
+            raise Error("mxlang::TagCtx bad blob index " + String(index))
+        return self.blobs[index].copy()
+
+    def drop_blob(mut self, index: Int) raises:
+        if index >= 0 and index < len(self.blobs):
+            self.blobs[index] = XMLform("dropped")
 
     def open_scope(mut self) -> Int:
         return self.scopes.open(self.scope)

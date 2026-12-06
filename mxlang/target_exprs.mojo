@@ -56,6 +56,7 @@ from .numbers import (
     compare_numbers_ordered,
     number_as_float,
     number_from_value,
+    numbers_equal,
     parse_int,
     parse_number,
 )
@@ -168,7 +169,7 @@ def _value_equal(a: Value, b: Value) raises -> Bool:
         or b.kind == KIND_INT
         or b.kind == KIND_FLOAT
     ):
-        return compare_numbers_ordered(number_from_value(a), number_from_value(b)) == 0
+        return numbers_equal(number_from_value(a), number_from_value(b))
     if a.kind == KIND_BOOL and b.kind == KIND_BOOL:
         return a.flag == b.flag
     return a.canonical() == b.canonical()
