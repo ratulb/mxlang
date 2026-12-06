@@ -6,6 +6,21 @@ platforms = ['linux-64']
 preview = ["pixi-build"]
 version = "0.1.0"
 
+# Makes this repo consumable as a pixi source dependency.
+[package]
+name = "mxlang"
+version = "0.1.0"
+
+[package.build]
+backend = { name = "pixi-build-mojo", version = "*" }
+
+[package.build-dependencies]
+mojo-compiler = ">=1.2.0"
+mxtree = { git = "https://github.com/ratulb/mxtree", rev = "82b6b955808ac6855bc842dcbbf53011202a97f7" }
+
+[package.run-dependencies]
+mxtree = { git = "https://github.com/ratulb/mxtree", rev = "82b6b955808ac6855bc842dcbbf53011202a97f7" }
+
 [tasks]
 test-conformance = "mojo run -I . tests/test_conformance.mojo"
 test-capability = "mojo run -I . tests/test_capability.mojo"
