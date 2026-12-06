@@ -2017,3 +2017,10 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   host wiring, tests, task corpus, docs, and expression-specific rules, with a
   quick checklist.
 - Updated the contents; no code changed.
+
+## Nutshell guide: leaf-rule example
+
+- Expanded §8's leaf rule with a runnable XML snippet (`SET`, pure
+  `Json.parse`, effectful `Echo`), the activation table, the stack before and
+  after the effect, and why only the yielding leaf needs a temporary card.
+- No code changed.

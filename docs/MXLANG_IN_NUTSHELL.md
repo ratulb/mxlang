@@ -279,6 +279,44 @@ The kernel applies the slip. Tags don't rewrite `Machine`.
 
 A leaf that can finish immediately runs **inline**. No activation is pushed for a simple leaf. A temporary activation exists only when the leaf **yields an effect**, because something must remember who to resume.
 
+```xml
+<workflow name="leaf" version="1">
+  <task name="start">
+    <!-- 1. simple statement leaf: finishes immediately -->
+    <SET path="n"><NUM>1</NUM></SET>
+
+    <!-- 2. pure native leaf: also finishes immediately -->
+    <INVOKE_STATIC name="Json.parse" into="j"><TEXT>{"a":1}</TEXT></INVOKE_STATIC>
+
+    <!-- 3. effectful leaf: must pause, so it needs a card -->
+    <INVOKE_STATIC name="Echo" into="e"><TEXT>&lt;hi/&gt;</TEXT></INVOKE_STATIC>
+  </task>
+</workflow>
+```
+
+| Leaf | Handler result | Activation pushed? |
+|---|---|---|
+| `SET` | `exec` -> `DONE` | **No.** Nothing to resume. |
+| `Json.parse` | `exec` -> `DONE` (pure native) | **No.** Runs inline. |
+| `Echo` | `exec` emits `<invoke>`, returns `YIELD` | **Yes, temporarily.** The host must resume it later. |
+
+Stack, top on the right:
+
+```text
+start:                    [workflow]
+after SET:                [workflow, task(cursor=1)]
+after Json.parse:         [workflow, task(cursor=2)]
+after Echo yields:        [workflow, task(cursor=3), invoke(s0=1)]   <- parked
+after host resumes:       [workflow, task(cursor=3)]                 <- invoke popped
+```
+
+Why the difference:
+
+- An **inline leaf** completes inside `_start(...)`. The kernel gets `DONE`, then calls `_resume_top()` on the parent, whose cursor has already advanced. There is no state worth keeping.
+- A **yielding leaf** returns `YIELD` and the machine parks in `STATUS_EFFECT`. The host answers later, possibly after other work. The temporary activation is the bookmark: it holds the node id, unit, scope, and `s0=1`, so `resume` knows which result to write where and what to do next.
+
+Expressions follow the same idea: `<NUM>1</NUM>` and `<TEXT>hi</TEXT>` are evaluated through `ctx.eval(...)`; they never get an activation at all. A block tag like `task` or `BODY` does get one, but for a different reason: it stays open while its children run.
+
 ---
 
 ## 9. Activation: a tiny stack card
