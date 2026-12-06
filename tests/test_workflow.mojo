@@ -96,12 +96,24 @@ def main() raises:
     t.eq("next target ran", val(m3.data(), "route"), "done")
 
     var m4 = run(
-        "<workflow><task name='first'><SET path='which'><TEXT>first</TEXT>"
+        "<workflow><task name='start'><SET path='which'><TEXT>start</TEXT>"
         "</SET></task><task name='second'><SET path='which'><TEXT>second</TEXT>"
         "</SET></task></workflow>"
     )
     m4.run()
-    t.eq("default entry is first task", val(m4.data(), "which"), "first")
+    t.eq("default entry is the start task", val(m4.data(), "which"), "start")
+
+    var m4b = run(
+        "<workflow><task name='first'><SET path='which'><TEXT>first</TEXT>"
+        "</SET></task><task name='second'><SET path='which'><TEXT>second</TEXT>"
+        "</SET></task></workflow>"
+    )
+    m4b.run()
+    t.eq(
+        "multiple tasks without entry fault",
+        m4b.fault_code(),
+        "static",
+    )
 
     var m5 = run(
         "<workflow entry='second'><task name='first'><SET path='which'>"

@@ -2036,3 +2036,11 @@ checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.
   keeps its structured parts.
 - Proof: `tests/test_language.mojo` 161 passed; full suite and the 27-case task
   corpus green.
+
+## Task-graph entry policy
+
+- Implemented the sealed policy: `entry=` wins; otherwise a task named
+  `start`; otherwise the single task; otherwise a static fault (previously the
+  first task silently won). Block workflows (no tasks) are unchanged.
+- Proof: `tests/test_workflow.mojo` covers start-task default and the
+  multiple-task fault; full suite and task corpus green.

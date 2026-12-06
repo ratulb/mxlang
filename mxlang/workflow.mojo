@@ -69,6 +69,7 @@ def workflow_enter(
     var entry = x_attr(node, "entry", "")
     var target = -1
     var first = -1
+    var start_task = -1
     var names = List[String]()
     for i in range(x_count(node)):
         var child = x_child(node, i)
@@ -83,6 +84,8 @@ def workflow_enter(
         names.append(name)
         if first < 0:
             first = child.nodeId()
+        if name == String("start"):
+            start_task = child.nodeId()
         ctx.bind_scope(scope, TASK_PREFIX + name, Value.from_int(child.nodeId()))
         if name == entry:
             target = child.nodeId()
@@ -91,7 +94,12 @@ def workflow_enter(
         act.cursor = 0
         return _workflow_block_step(ctx, act, node)
     if entry.byte_length() == 0:
-        target = first
+        if start_task >= 0:
+            target = start_task
+        elif len(names) == 1:
+            target = first
+        else:
+            raise Error("static: multiple tasks need entry")
     elif target < 0:
         raise Error("static: entry task '" + entry + "' does not exist")
     return Directive(DIRECTIVE_PUSH, target)
