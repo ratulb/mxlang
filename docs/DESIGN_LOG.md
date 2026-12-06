@@ -1960,3 +1960,27 @@ to be reviewed).
 
 **Proof.** `pixi run test` **526 passed, 0 failed**; `pixi run test-tasks`
 **27 passed, 0 failed**; no compiler warnings.
+
+## Capability vocabulary gets one home
+
+`mxlang/capability.mojo` is now the only module that defines the standard
+capability names and bits (`pure`, `read`, `write`, `exec`, `net`, `ipc`,
+`all`). `invokables.mojo` no longer owns `CAP_*` or `caps_allows`.
+
+- `CapabilitySet` gained `has`, `mask`, `allows`, `names`, and
+  `mask_from_text` (parses `all`, `none`, comma lists, rejects unknown names).
+- `standard_capabilities()` is the standard table; `parse_capability_mask()` is
+  the CLI parser, and `tools/mxrun.mojo` now uses it instead of an if/else
+  chain.
+- Extensions register names through `CapabilitySet.add` (for example
+  `db-read`); they do not define their own numeric constants.
+- New `tests/test_capability.mojo` (20 checks) covers bits, parsing, unknown
+  names, subset checks, and extension registration.
+
+The assembly target is recorded in `mxcore/docs/VISION.md` §2.1.9: `mxlang`
+owns the vocabulary, the assembly host owns and injects one policy, and every
+effect producer/consumer obeys the same subset predicate. `mxcore` keeps its
+parallel `CAP_*` until the kernel cutover.
+
+**Proof.** `pixi run test` **526 passed, 0 failed** plus the 20 capability
+checks; `pixi run test-tasks` **27 passed, 0 failed**; no compiler warnings.

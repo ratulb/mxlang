@@ -1,15 +1,6 @@
 from mxtree import XMLform
 from .native_ctx import NativeCtx
 
-comptime CAP_PURE = 1
-comptime CAP_READ = 2
-comptime CAP_WRITE = 4
-comptime CAP_EXEC = 8
-comptime CAP_NET = 16
-comptime CAP_IPC = 32
-comptime CAP_ALL = CAP_PURE | CAP_READ | CAP_WRITE | CAP_EXEC | CAP_NET | CAP_IPC
-
-
 trait Invokable:
     comptime NAME: StaticString
     comptime CAPS: Int
@@ -36,10 +27,6 @@ comptime BindFn = def(String) raises thin -> Int
 comptime InvokeFn = def(Int, XMLform, XMLform, NativeCtx) raises thin -> None
 comptime CapsFn = def(Int) raises thin -> Int
 comptime EffectFn = def(Int) raises thin -> Bool
-
-
-def caps_allows(required: Int, allowed: Int) -> Bool:
-    return (required & allowed) == required
 
 
 struct InvokablePack[

@@ -20,7 +20,8 @@ from .common import (
 )
 from .effect_result import EffectResult
 from .fault import native_fault_code
-from .invokables import InvokableTable, caps_allows, invokable_table
+from .capability import caps_allows
+from .invokables import InvokableTable, invokable_table
 from .activation_loop import Machine
 from .native_ctx import NativeCtx
 from .natives import (

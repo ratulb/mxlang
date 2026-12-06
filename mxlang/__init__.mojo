@@ -97,7 +97,20 @@ from .callable import Callable
 from .bind import bind
 from .link_unit import link_unit
 from .link_check import link_check
-from .capability import Capability, CapabilitySet
+from .capability import (
+    CAP_ALL,
+    CAP_EXEC,
+    CAP_IPC,
+    CAP_NET,
+    CAP_PURE,
+    CAP_READ,
+    CAP_WRITE,
+    Capability,
+    CapabilitySet,
+    caps_allows,
+    parse_capability_mask,
+    standard_capabilities,
+)
 from .program import Program
 from .activation import Activation
 from .activation_loop import (
@@ -198,16 +211,8 @@ from .effect_result import (
     effect_result_from_out,
 )
 from .invokables import (
-    CAP_ALL,
-    CAP_EXEC,
-    CAP_IPC,
-    CAP_NET,
-    CAP_PURE,
-    CAP_READ,
-    CAP_WRITE,
     Invokable,
     InvokableTable,
-    caps_allows,
     invokable_table,
 )
 from mxtree import parse_json, stringify_json

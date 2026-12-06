@@ -2,12 +2,8 @@ from std.os import getenv
 
 from mxtree import XMLform, valid_text, parse_json, stringify_json
 from .common import x_tag
-from .invokables import (
-    CAP_PURE,
-    CAP_READ,
-    CAP_WRITE,
-    Invokable,
-)
+from .capability import CAP_PURE, CAP_READ, CAP_WRITE
+from .invokables import Invokable
 from .native_ctx import NativeCtx
 from .paths import replace_root_contents
 

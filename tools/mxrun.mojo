@@ -10,16 +10,7 @@ no actor, service, or database host here.
 """
 from std.sys import argv
 
-from mxlang import (
-    CAP_ALL,
-    CAP_EXEC,
-    CAP_IPC,
-    CAP_NET,
-    CAP_PURE,
-    CAP_READ,
-    CAP_WRITE,
-    NativeCtx,
-)
+from mxlang import NativeCtx, parse_capability_mask
 from mxlang.runner import (
     InvokeHandler,
     baseline_native_table,
@@ -36,28 +27,7 @@ def usage() -> String:
 
 
 def allow_caps(spec: String) raises -> Int:
-    if spec == "all":
-        return CAP_ALL
-    var caps = 0
-    for part in spec.split(","):
-        var name = String(part).strip()
-        if name == "pure":
-            caps = caps | CAP_PURE
-        elif name == "read":
-            caps = caps | CAP_READ
-        elif name == "write":
-            caps = caps | CAP_WRITE
-        elif name == "exec":
-            caps = caps | CAP_EXEC
-        elif name == "net":
-            caps = caps | CAP_NET
-        elif name == "ipc":
-            caps = caps | CAP_IPC
-        elif name == "none":
-            continue
-        elif name.byte_length() > 0:
-            raise Error(String("unknown capability '") + name + "'")
-    return caps
+    return parse_capability_mask(spec)
 
 
 def read_text(path: String) raises -> String:

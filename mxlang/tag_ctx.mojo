@@ -7,7 +7,8 @@ from mxtree import XMLform
 from .bind import bind
 from .effect import Effect
 from .effect_result import EffectResult
-from .invokables import CAP_ALL, InvokableTable
+from .capability import CAP_ALL
+from .invokables import InvokableTable
 from .numbers import Value
 from .scope import ScopeTable
 from .unit import Symbol, Unit

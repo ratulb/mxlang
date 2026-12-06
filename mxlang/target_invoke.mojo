@@ -8,7 +8,7 @@ from mxtree import XMLform
 from .activation import Activation
 from .common import data_limits, x_attr, x_child, x_count
 from .directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
-from .invokables import caps_allows
+from .capability import caps_allows
 from .native_ctx import NativeCtx
 from .tag_ctx import TagCtx
 

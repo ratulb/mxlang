@@ -8,6 +8,7 @@ version = "0.1.0"
 
 [tasks]
 test-conformance = "mojo run -I . tests/test_conformance.mojo"
+test-capability = "mojo run -I . tests/test_capability.mojo"
 test-language = "mojo run -I . tests/test_language.mojo"
 test-op-spec-registry = "mojo run -I . tests/test_op_spec_registry.mojo"
 test-callable = "mojo run -I . tests/test_callable.mojo"
@@ -25,7 +26,7 @@ test-xml-tags = "mojo run -I . tests/test_xml_tags.mojo"
 check-no-forbidden-imports = "python3 tools/check_imports.py"
 test-tasks = "mojo run -I . tools/task_runner.mojo"
 tasks-update = "mojo run -I . tools/task_runner.mojo --update"
-test = { depends-on = ["test-conformance", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-xml-tags", "check-no-forbidden-imports"] }
+test = { depends-on = ["test-conformance", "test-capability", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-xml-tags", "check-no-forbidden-imports"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
 
