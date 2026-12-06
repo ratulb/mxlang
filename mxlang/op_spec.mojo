@@ -6,7 +6,6 @@ from .activation import Activation
 from .directive import DIRECTIVE_DONE, DIRECTIVE_PASS, Directive
 from .numbers import Value
 from .tag_ctx import TagCtx
-from .unit import Symbol, Unit
 
 
 comptime ValidateFn = def(mut TagCtx, XMLform) raises thin -> None
@@ -15,7 +14,6 @@ comptime ExecFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Direct
 comptime EnterFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Directive
 comptime ResumeFn = def(mut TagCtx, mut Activation, XMLform) raises thin -> Directive
 comptime UnwindFn = def(mut TagCtx, mut Activation, XMLform, Int) raises thin -> Directive
-comptime SymbolsFn = def(Unit, Int) raises thin -> List[Symbol]
 
 
 def noop_validate(mut ctx: TagCtx, node: XMLform) raises:
@@ -50,12 +48,6 @@ def noop_resume(mut ctx: TagCtx, mut activation: Activation, node: XMLform) rais
     return Directive(DIRECTIVE_DONE)
 
 
-def noop_symbols(unit: Unit, unit_idx: Int) raises -> List[Symbol]:
-    _ = unit
-    _ = unit_idx
-    return List[Symbol]()
-
-
 def noop_unwind(
     mut ctx: TagCtx, mut activation: Activation, node: XMLform, kind: Int
 ) raises -> Directive:
@@ -76,7 +68,6 @@ struct OpSpec(Copyable, Movable):
     var enter: EnterFn
     var resume: ResumeFn
     var unwind: UnwindFn
-    var symbols: SymbolsFn
 
     def __init__(
         out self,
@@ -89,7 +80,6 @@ struct OpSpec(Copyable, Movable):
         enter: EnterFn = noop_enter,
         resume: ResumeFn = noop_resume,
         unwind: UnwindFn = noop_unwind,
-        symbols: SymbolsFn = noop_symbols,
     ):
         self.tag = tag.copy()
         self.attrs = attrs.copy()
@@ -100,4 +90,3 @@ struct OpSpec(Copyable, Movable):
         self.enter = enter
         self.resume = resume
         self.unwind = unwind
-        self.symbols = symbols

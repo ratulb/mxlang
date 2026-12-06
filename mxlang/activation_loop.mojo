@@ -25,6 +25,7 @@ from mxtree import XMLform
 
 from .activation import Activation
 from .bind import bind
+from .callable import CALL_ENTRY_SLOT
 from .common import (
     KIND_BOOL,
     KIND_FLOAT,
@@ -558,6 +559,7 @@ def target_call_exec(
     var unit = ctx.symbols[found].unit
     var entry = ctx.symbols[found].node
     var call_scope = ctx.open_scope()
+    ctx.bind_scope(call_scope, CALL_ENTRY_SLOT, Value.from_int(entry))
     for i in range(x_count(node)):
         var child = x_child(node, i)
         if x_tag(child) != "ARG":

@@ -119,6 +119,9 @@ def task_exec(
 def task_enter(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
+    var parent = node.parent()
+    if not parent or x_tag(parent.value()) != "workflow":
+        raise Error("static: task must be a direct child of workflow")
     return seq_enter(ctx, act, node)
 
 
@@ -142,6 +145,9 @@ def next_exec(
     var target = ctx.lookup_scope(TASK_PREFIX + to)
     if not target:
         raise Error("path: unknown task '" + to + "'")
+    var pending = ctx.lookup_scope(NEXT_SLOT)
+    if pending and pending.value().as_int() >= 0:
+        raise Error("state: multiple NEXT")
     ctx.bind_scope(scope, NEXT_SLOT, Value.from_int(target.value().as_int()))
     return Directive(DIRECTIVE_RAISE, UNWIND_NEXT)
 

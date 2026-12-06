@@ -1,6 +1,9 @@
 # `mxlang::Callable`: named callable. `mxlang::Symbol` = resolved name.
 from .unit import Symbol
 
+
+comptime CALL_ENTRY_SLOT = "__call_entry__"
+
 struct Callable(Copyable, Movable):
     var name: String
     var kind: String

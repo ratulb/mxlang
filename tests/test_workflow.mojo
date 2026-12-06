@@ -176,6 +176,26 @@ def main() raises:
     t.eq("nested workflow inner jump", val(m11.data(), "inner2"), "2")
     t.eq("nested workflow joins back", val(m11.data(), "after"), "yes")
 
+    var m12 = run(
+        "<workflow entry='start'><task name='start'>"
+        "<task name='nested'><SET path='x'><TEXT>1</TEXT></SET></task>"
+        "</task></workflow>"
+    )
+    m12.run()
+    t.check("nested task faults", m12.status == STATUS_FAULTED)
+    t.check("nested task code", m12.fault_code() == "static")
+
+    var m13 = run(
+        "<workflow entry='start'><task name='start'><TRY>"
+        "<BODY><next to='a'/></BODY>"
+        "<FINALLY><next to='b'/></FINALLY></TRY></task>"
+        "<task name='a'/><task name='b'/></workflow>"
+    )
+    m13.run()
+    t.check("multiple next faults", m13.status == STATUS_FAULTED)
+    t.check("multiple next code", m13.fault_code() == "state")
+
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_workflow failed")

@@ -26,6 +26,7 @@ from .fault import Fault, status_allows
 from .invokables import CAP_ALL, InvokableTable
 from .numbers import Value
 from .op_spec import OpSpec
+from .unit import Symbol, Unit
 from .paths import (
     get_path,
     graft_path,
@@ -41,6 +42,7 @@ comptime StmtHandler = def(mut MachineCtx, XMLform) raises thin -> Control
 comptime ExprHandler = def(mut MachineCtx, XMLform) raises thin -> Value
 comptime Hook = def(mut MachineCtx, XMLform) raises thin -> None
 comptime CheckFn = def(mut CheckCtx, XMLform) raises thin -> None
+comptime SymbolSourceFn = def(Unit, Int) raises thin -> List[Symbol]
 
 
 def noop_stmt(mut ctx: MachineCtx, node: XMLform) raises -> Control:
@@ -228,6 +230,7 @@ struct FrozenRegistry(Copyable, Movable):
     var native_fingerprint: String
     var allowed_caps: Int
     var effect_table: List[String]
+    var symbol_sources: List[SymbolSourceFn]
 
     def __init__(
         out self,
@@ -237,6 +240,7 @@ struct FrozenRegistry(Copyable, Movable):
         native_fingerprint: String,
         allowed_caps: Int,
         effect_table: List[String],
+        symbol_sources: List[SymbolSourceFn],
     ):
         self.op_table = op_table.copy()
         self.native_table = native_table.copy()
@@ -244,6 +248,7 @@ struct FrozenRegistry(Copyable, Movable):
         self.native_fingerprint = native_fingerprint.copy()
         self.allowed_caps = allowed_caps
         self.effect_table = effect_table.copy()
+        self.symbol_sources = symbol_sources.copy()
 
     def op_id(self, tag: String) -> Int:
         var lo = 0
@@ -311,6 +316,7 @@ struct Registry(Copyable, Movable):
     var invokable: InvokableTable
     var allowed_caps: Int
     var effect_names: List[String]
+    var symbol_sources: List[SymbolSourceFn]
 
     def __init__(out self):
         self.target_specs = List[OpSpec]()
@@ -324,6 +330,7 @@ struct Registry(Copyable, Movable):
         self.invokable = InvokableTable()
         self.allowed_caps = CAP_ALL
         self.effect_names = List[String]()
+        self.symbol_sources = List[SymbolSourceFn]()
 
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
         self.target_specs = List[OpSpec]()
@@ -337,6 +344,7 @@ struct Registry(Copyable, Movable):
         self.invokable = invokable.copy()
         self.allowed_caps = allowed_caps
         self.effect_names = List[String]()
+        self.symbol_sources = List[SymbolSourceFn]()
 
     def register_check(mut self, check: CheckFn) -> Int:
         var id = len(self.checks)
@@ -420,6 +428,9 @@ struct Registry(Copyable, Movable):
     def register_op(mut self, spec: OpSpec):
         self.target_specs.append(spec.copy())
 
+    def register_symbol_source(mut self, source: SymbolSourceFn):
+        self.symbol_sources.append(source)
+
     def freeze(self) raises -> FrozenRegistry:
         var op_table = self.target_specs.copy()
         _sort_ops(op_table)
@@ -433,6 +444,7 @@ struct Registry(Copyable, Movable):
             fnv1a(String(self.allowed_caps)),
             self.allowed_caps,
             self.effect_names.copy(),
+            self.symbol_sources.copy(),
         )
 
     def spec(self, tag: String) raises -> Optional[LegacyOpSpec]:

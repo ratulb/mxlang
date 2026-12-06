@@ -890,3 +890,64 @@ Machine(Program) -> run
 
 Parsing/validation/binding can fail statically. Runtime side effects are `Effect`s. A DB tag in request doesn’t access DB unless provider + effect sink + caps; `mxlang` itself doesn’t. `mxlang` not actors. No `mxwork`.
 
+---
+
+## 23. Workflow and XRule syntax decisions
+
+These are the target-provider decisions (implemented by `mxlang::Workflow` and
+`mxlang::XRule`). Exact spellings may still evolve; behavior is normative for
+the target path.
+
+### 23.1 `task`
+
+- The only graph declaration is `<task name="...">`. The name is arbitrary and
+  carries no type: a decision is a task with an `IF` and `next` edges.
+- `<task>` is a **top-level child of `<workflow>` only**. A task inside a task
+  is a `static` fault. A task body is statements/expressions, never another
+  task. Use `CALL` for nesting.
+
+### 23.2 Workflow shapes
+
+Two shapes, never mixed:
+
+- **Block workflow** (no tasks): executable children are statements, as in
+  `<workflow name="hello"> <SET .../> </workflow>`.
+- **Task graph** (any task): executable top-level children are tasks only;
+  entry selects a task.
+
+Executable statements and tasks in the same workflow are a static error.
+Declarations (`<xrule>`) may appear in either shape.
+
+### 23.3 Entry
+
+- `entry="name"` selects the start task.
+- If omitted: a task named `start` if present; otherwise the only task if there
+  is exactly one; otherwise a `static` fault.
+- Default entry is never "document order" for multi-task workflows.
+
+### 23.4 `next`
+
+- `<next to="name"/>` is an **immediate goto**: the rest of the task body does
+  not run; loops are exited.
+- A task with no `next` ends the workflow. `HALT`/`RETURN` also end it.
+- `CALL` is the only construct that joins back; `next` never returns.
+- Cycles are allowed and bounded by fuel.
+- **Multiple executed `next`s are restricted.** A second `next` while one is
+  pending (for example a `next` in `FINALLY` after the body jumped) faults
+  `state: multiple NEXT`. In normal flow the first `next` jumps immediately, so
+  this only matters for unwind-time overrides.
+
+### 23.5 `xrule`
+
+- There is no `<xrules>` wrapper. `<xrule name=... params=...>` may appear
+  anywhere in a unit, including inside a task body, mixed with statements and
+  expressions.
+- `<xrule>` is a declaration: when encountered on an execution path it is a
+  no-op. Its body runs only when entered by `CALL`.
+- Symbols are global to `Program`; a collector scans the whole unit tree, so an
+  xrule declared inside a task is callable from other units.
+- `params` are validated when the xrule is entered: every named parameter must
+  be bound by a `CALL` `<ARG name=...>`; otherwise `static: xrule ... missing
+  ARG ...`.
+- Duplicate xrule names are a `link_check` duplicate-symbol error.
+

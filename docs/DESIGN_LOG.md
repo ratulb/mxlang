@@ -1591,3 +1591,32 @@ mixing statements with tasks, inline `<xrules>`, and multiple `next`s are not
 settled. `next` is immediate (the old engine deferred it).
 
 **Proof.** `pixi run test` **653 passed, 0 failed + import guard green**.
+
+---
+
+## 2026-12-05 — Workflow/XRule syntax decisions
+
+**Changed.** `mxlang` only.
+
+- `<task>` sealed as the only graph declaration, top-level under `<workflow>`
+  only; nested task is a `static` fault.
+- Two workflow shapes: block (statements) or task graph (tasks); executable
+  statements and tasks cannot mix.
+- `entry` default: task named `start`, else the only task, else error.
+- `next` is immediate; no `next` ends; cycles allowed; a second executed
+  `next` faults `state: multiple NEXT`.
+- Dropped `<xrules>`. `<xrule>` may appear anywhere (including task bodies);
+  inline declarations are no-ops and their bodies run only via `CALL`.
+- Replaced the `OpSpec.symbols` hook with provider-registered
+  `Registry.register_symbol_source`; `TargetProgram` runs every source over
+  every unit. `XRule` registers its whole-tree collector.
+- `CALL` binds `__call_entry__` in the call scope so `xrule` can distinguish a
+  call from an inline declaration.
+- `docs/DESIGN.md` §23 records the decisions and behavior.
+
+**Honest status.** Syntax is provisional per VISION §13; legacy graph remains.
+`xrule` params have no defaults or arity check beyond "bound"; duplicate
+declaration names are caught by `link_check`.
+
+**Proof.** `pixi run test` **663 passed, 0 failed + import guard green**
+(`test_workflow` 25, `test_xrule` 14).

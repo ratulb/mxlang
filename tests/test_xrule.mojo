@@ -1,4 +1,4 @@
-# `mxlang::XRule`: xrules library units, symbols, params, and workflow calls.
+# `mxlang::XRule`: inline xrule declarations, symbols, params, and calls.
 from mxtree import XMLform
 
 from mxlang import (
@@ -50,36 +50,32 @@ def machine(var sources: List[XMLform], data_xml: String = "<data/>") raises -> 
 
 
 def main() raises:
-    print("mxlang XRule library + params")
+    print("mxlang XRule inline declarations + params")
     var t = Tally()
 
     var s1 = List[XMLform]()
     s1.append(
         XMLform.parse(
-            "<SEQ name='main'><CALL rule='double' into='r'>"
-            "<ARG name='n'><NUM>3</NUM></ARG></CALL></SEQ>"
-        )
-    )
-    s1.append(
-        XMLform.parse(
-            "<xrules><xrule name='double' params='n'>"
+            "<workflow name='main' entry='start'>"
+            "<task name='start'><CALL rule='double' into='r'>"
+            "<ARG name='n'><NUM>3</NUM></ARG></CALL></task>"
+            "<xrule name='double' params='n'>"
             "<RETURN><MUL><GET path='n'/><NUM>2</NUM></MUL></RETURN>"
-            "</xrule></xrules>"
+            "</xrule></workflow>"
         )
     )
     var m1 = machine(s1^)
     m1.run()
-    t.check("xrule call DONE", m1.status == STATUS_DONE)
-    t.eq("xrule result", val(m1.data(), "r"), "6")
+    t.check("inline xrule DONE", m1.status == STATUS_DONE)
+    t.eq("inline xrule result", val(m1.data(), "r"), "6")
 
     var s2 = List[XMLform]()
     s2.append(
-        XMLform.parse("<SEQ name='main'><CALL rule='needs'/></SEQ>")
-    )
-    s2.append(
         XMLform.parse(
-            "<xrules><xrule name='needs' params='a'>"
-            "<RETURN><GET path='a'/></RETURN></xrule></xrules>"
+            "<workflow name='main' entry='start'>"
+            "<task name='start'><CALL rule='needs'/></task>"
+            "<xrule name='needs' params='a'><RETURN><GET path='a'/></RETURN>"
+            "</xrule></workflow>"
         )
     )
     var m2 = machine(s2^)
@@ -93,12 +89,8 @@ def main() raises:
             "<workflow entry='start'><task name='start'>"
             "<CALL rule='jump'/><SET path='skipped'><TEXT>no</TEXT></SET>"
             "</task><task name='done'><SET path='route'><TEXT>done</TEXT>"
-            "</SET></task></workflow>"
-        )
-    )
-    s3.append(
-        XMLform.parse(
-            "<xrules><xrule name='jump'><next to='done'/></xrule></xrules>"
+            "</SET></task>"
+            "<xrule name='jump'><next to='done'/></xrule></workflow>"
         )
     )
     var m3 = machine(s3^)
@@ -111,7 +103,7 @@ def main() raises:
     s4.append(XMLform.parse("<SEQ name='main'/>"))
     s4.append(
         XMLform.parse(
-            "<xrules><xrule name='dup'/><xrule name='dup'/></xrules>"
+            "<SEQ name='lib'><xrule name='dup'/><xrule name='dup'/></SEQ>"
         )
     )
     var dup_rejected = False
@@ -120,6 +112,50 @@ def main() raises:
     except e:
         dup_rejected = String(e).find("duplicate") >= 0
     t.check("duplicate xrule rejected", dup_rejected)
+
+    var s5 = List[XMLform]()
+    s5.append(
+        XMLform.parse(
+            "<workflow name='main' entry='start'><task name='start'>"
+            "<xrule name='mark'><SET path='inline'><TEXT>ran</TEXT></SET>"
+            "</xrule></task></workflow>"
+        )
+    )
+    var m5 = machine(s5^)
+    m5.run()
+    t.check("inline declaration DONE", m5.status == STATUS_DONE)
+    t.eq("inline declaration is no-op", val(m5.data(), "inline"), "<missing>")
+
+    var s6 = List[XMLform]()
+    s6.append(
+        XMLform.parse(
+            "<workflow name='main' entry='start'><task name='start'>"
+            "<CALL rule='mark'/></task>"
+            "<xrule name='mark'><SET path='called'><TEXT>yes</TEXT></SET>"
+            "</xrule></workflow>"
+        )
+    )
+    var m6 = machine(s6^)
+    m6.run()
+    t.check("called xrule DONE", m6.status == STATUS_DONE)
+    t.eq("called xrule runs body", val(m6.data(), "called"), "yes")
+
+    var s7 = List[XMLform]()
+    s7.append(
+        XMLform.parse(
+            "<SEQ name='main'><CALL rule='lib' into='r'/></SEQ>"
+        )
+    )
+    s7.append(
+        XMLform.parse(
+            "<SEQ name='library'><xrule name='lib'><RETURN><TEXT>from-lib"
+            "</TEXT></RETURN></xrule></SEQ>"
+        )
+    )
+    var m7 = machine(s7^)
+    m7.run()
+    t.check("cross-unit xrule DONE", m7.status == STATUS_DONE)
+    t.eq("cross-unit xrule result", val(m7.data(), "r"), "from-lib")
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

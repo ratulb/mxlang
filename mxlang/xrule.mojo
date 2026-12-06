@@ -1,11 +1,14 @@
-# `mxlang::XRule`: the xrules provider tag set (target kernel).
+# `mxlang::XRule`: the xrule provider tag set (target kernel).
 #
-# `<xrules>` is a library unit; each `<xrule name=... params=...>` is a callable
-# symbol resolved by `CALL`. `XRule` owns its own tags, parameter validation, and
-# symbol collection; the kernel knows none of it.
+# `<xrule name=... params=...>` is a callable declaration and may appear
+# anywhere in a unit, mixed with statements and expressions. There is no
+# `<xrules>` wrapper. `XRule` owns parameter validation and symbol collection;
+# the kernel knows none of it. A declaration encountered on an execution path is
+# a no-op; the same node runs its body only when `CALL` enters it.
 from mxtree import XMLform
 
 from .activation import Activation
+from .callable import CALL_ENTRY_SLOT
 from .common import x_attr, x_child, x_count, x_tag
 from .directive import DIRECTIVE_DONE, Directive
 from .op_spec import OpSpec
@@ -15,18 +18,12 @@ from .tag_ctx import TagCtx
 from .unit import Symbol, Unit
 
 
-def xrules_exec(
-    mut ctx: TagCtx, mut act: Activation, node: XMLform
-) raises -> Directive:
-    _ = ctx
-    _ = act
-    _ = node
-    return Directive(DIRECTIVE_DONE)
-
-
 def xrule_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
+    var marker = ctx.lookup_scope(CALL_ENTRY_SLOT)
+    if not marker or marker.value().as_int() != act.node:
+        return Directive(DIRECTIVE_DONE)
     return seq_exec(ctx, act, node)
 
 
@@ -53,25 +50,35 @@ def xrule_resume(
     return seq_resume(ctx, act, node)
 
 
+def _collect(node: XMLform, unit_idx: Int, mut out: List[Symbol]) raises:
+    var pending = List[XMLform]()
+    pending.append(node.copy())
+    while len(pending) > 0:
+        var current = pending.pop()
+        if x_tag(current) == "xrule":
+            var name = x_attr(current, "name", "")
+            if name.byte_length() == 0:
+                raise Error("static: xrule needs a name")
+            out.append(Symbol(name, "xrule", unit_idx, current.nodeId()))
+        var children = List[XMLform]()
+        for child in current.children():
+            children.append(child.copy())
+        var i = len(children) - 1
+        while i >= 0:
+            pending.append(children[i].copy())
+            i -= 1
+
+
 def xrule_symbols(unit: Unit, unit_idx: Int) raises -> List[Symbol]:
     var out = List[Symbol]()
-    for i in range(x_count(unit.tree)):
-        var child = x_child(unit.tree, i)
-        if x_tag(child) != "xrule":
-            continue
-        var name = x_attr(child, "name", "")
-        if name.byte_length() == 0:
-            raise Error("static: xrule needs a name")
-        out.append(Symbol(name, "xrule", unit_idx, child.nodeId()))
+    _collect(unit.tree, unit_idx, out)
     return out^
 
 
 struct XRule:
     @staticmethod
     def register(mut reg: Registry):
-        reg.register_op(
-            OpSpec("xrules", "", "xrule*", exec=xrules_exec, symbols=xrule_symbols)
-        )
+        reg.register_symbol_source(xrule_symbols)
         reg.register_op(
             OpSpec(
                 "xrule",
