@@ -46,6 +46,13 @@ struct TargetProgram(Movable):
                 var symbol = Callable(name, unit.kind, i, unit.tree.nodeId())
                 unit.add_symbol(symbol.symbol())
                 self.symbols.append(symbol.copy())
+            if unit.kind_op >= 0:
+                var extra = self.frozen.op_table[unit.kind_op].symbols(
+                    unit.copy(), i
+                )
+                for j in range(len(extra)):
+                    unit.add_symbol(extra[j].copy())
+                    self.symbols.append(Callable(extra[j]))
             self.units.append(unit^)
         self.entry_unit = 0
         self.entry_node = self.units[0].tree.nodeId()

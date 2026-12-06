@@ -1558,3 +1558,36 @@ there is no actor, service, database, or network host. A future proof: register
 a fake `GET_DOCUMENT` extension that yields `<db>`, run it inside a
 workflow/xrule unit with a fake resolver, and assert the document mounts and
 the workflow continues.
+
+---
+
+## 2026-12-05 — Workflow/XRule provider revamp (target)
+
+**Changed.** `mxlang` only.
+
+- New `mxlang::Workflow` (`mxlang/workflow.mojo`): a workflow is a flat set of
+  named `<task>` blocks plus `entry`; `<next to=.../>` is a goto. There is no
+  `start`/`node`/`decision`/`end` taxonomy. A task with no `next` ends the
+  workflow; `CALL` is the only construct that joins back. Jumps are immediate.
+- Runtime state is workflow-owned scope bindings (`task:<name>` -> node id,
+  `__workflow__` marker, `__next__` slot). `next` raises provider-owned
+  `UNWIND_NEXT`; the workflow driver catches it. The kernel has no graph
+  concept.
+- New `mxlang::XRule` (`mxlang/xrule.mojo`): `xrules` library root and `xrule`
+  callables. `XRule` owns `params` validation and symbol collection.
+- `OpSpec.symbols` hook added (default empty): a unit root's op can contribute
+  callables at load time; `TargetProgram` merges them before `link_check`.
+- `mxlang::seq` shares sequence-container handlers.
+- `target_registry()` is now the pure core; `target_authoring_registry()`
+  returns the authoring `Registry`; `embedding_registry()` composes core +
+  `Workflow` + `XRule`.
+- New suites: `tests/test_workflow.mojo` (21 checks), `tests/test_xrule.mojo`
+  (8 checks), wired into `pixi run test`.
+
+**Honest status.** This is the target replacement for the legacy graph model;
+the legacy `start`/`node`/`decision`/`end` engine and `tests/test_graph.mojo`
+remain until removed. Exact syntax is provisional (see VISION §13): tag names,
+mixing statements with tasks, inline `<xrules>`, and multiple `next`s are not
+settled. `next` is immediate (the old engine deferred it).
+
+**Proof.** `pixi run test` **653 passed, 0 failed + import guard green**.

@@ -21,8 +21,10 @@ test-link-unit = "mojo run -I . tests/test_link_unit.mojo"
 test-activation-loop = "mojo run -I . tests/test_activation_loop.mojo"
 test-target-program = "mojo run -I . tests/test_target_program.mojo"
 test-scope = "mojo run -I . tests/test_scope.mojo"
+test-workflow = "mojo run -I . tests/test_workflow.mojo"
+test-xrule = "mojo run -I . tests/test_xrule.mojo"
 check-no-forbidden-imports = "python3 tools/check_imports.py"
-test = { depends-on = ["test-core", "test-graph", "test-conformance", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-program-symbols", "test-machine-directive", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-target-program", "test-scope", "check-no-forbidden-imports"] }
+test = { depends-on = ["test-core", "test-graph", "test-conformance", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-program-symbols", "test-machine-directive", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-target-program", "test-scope", "test-workflow", "test-xrule", "check-no-forbidden-imports"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
 

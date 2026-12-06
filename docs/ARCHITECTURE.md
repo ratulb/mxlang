@@ -301,6 +301,13 @@ Hard duplicate error. No runtime plugin discovery. No `Dialect`. No `TagSpec`.
 implementation; `mxpersist` contracts; `mxcore` assembly. `mxdb-mongo`
 deferred. No `mxwork`. No cycles; nothing depends on `mxcore`.
 
+**Workflow and XRule are providers.** `Workflow` registers
+`workflow`/`task`/`next` and owns the task table, entry, and jump unwind;
+`XRule` registers `xrules`/`xrule` and owns parameter checks and symbol
+collection. `target_registry()` stays the pure core; `embedding_registry()`
+composes core + `Workflow` + `XRule`. No node taxonomy
+(`start`/`node`/`decision`/`end`) is required.
+
 ---
 
 ## 9. Term map: pre-rewrite → v0.5

@@ -143,6 +143,10 @@ from .native_ctx import NativeCtx
 from .native import Native, native_table
 from .effect_sink import EffectSink
 from .scope import ScopeTable
+from .seq import seq_enter, seq_exec, seq_resume
+from .standard import embedding_registry
+from .workflow import UNWIND_NEXT, Workflow
+from .xrule import XRule
 from .unit import Symbol, Unit
 from .callable import Callable
 from .bind import bind
@@ -191,6 +195,7 @@ from .activation_loop import (
     target_print_exec,
     target_read_path,
     target_remove_exec,
+    target_authoring_registry,
     target_registry,
     target_seq_exec,
     target_seq_resume,

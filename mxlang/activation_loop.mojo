@@ -64,6 +64,7 @@ from .numbers import (
 from .op_spec import OpSpec
 from .paths import get_path, path_attr, replace_path_contents, set_path
 from .registry import FrozenRegistry, Registry
+from .seq import seq_exec, seq_resume
 from .tag_ctx import EvalChildFn, TagCtx
 from .target_exprs import (
     target_add_eval,
@@ -420,21 +421,13 @@ def target_return_exec(
 def target_seq_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
-    _ = ctx
-    _ = act
-    _ = node
-    return Directive(DIRECTIVE_STAY)
+    return seq_exec(ctx, act, node)
 
 
 def target_seq_resume(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
-    _ = ctx
-    if act.cursor < x_count(node):
-        var child = x_child(node, act.cursor)
-        act.cursor += 1
-        return Directive(DIRECTIVE_PUSH, child.nodeId())
-    return Directive(DIRECTIVE_DONE)
+    return seq_resume(ctx, act, node)
 
 
 def target_set_exec(
@@ -623,7 +616,7 @@ def target_halt_exec(
     return Directive(DIRECTIVE_HALT)
 
 
-def target_registry() raises -> FrozenRegistry:
+def target_authoring_registry() raises -> Registry:
     var reg = Registry()
     reg.register_op(
         OpSpec(
@@ -799,7 +792,7 @@ def target_registry() raises -> FrozenRegistry:
             resume=target_seq_resume,
         )
     )
-    return reg.freeze()
+    return reg^
 
 
 # ---- fault codes -----------------------------------------------------------
@@ -1112,3 +1105,8 @@ struct ActivationMachine(Movable):
         self.status = STATUS_RUNNING
         self.pending = Directive(DIRECTIVE_STAY)
         self.run()
+
+
+def target_registry() raises -> FrozenRegistry:
+    var reg = target_authoring_registry()
+    return reg.freeze()

@@ -1,0 +1,17 @@
+# `mxlang::standard`: embedder-facing composition of the standard tag sets.
+#
+# `target_registry()` is the pure kernel core (statements + expressions).
+# `embedding_registry()` adds the declaration providers an embedder opts into:
+# `Workflow` (`workflow`/`task`/`next`) and `XRule` (`xrules`/`xrule`). Each
+# provider registers its own tags, validation, and symbols.
+from .activation_loop import target_authoring_registry
+from .registry import FrozenRegistry
+from .workflow import Workflow
+from .xrule import XRule
+
+
+def embedding_registry() raises -> FrozenRegistry:
+    var reg = target_authoring_registry()
+    Workflow.register(reg)
+    XRule.register(reg)
+    return reg.freeze()
