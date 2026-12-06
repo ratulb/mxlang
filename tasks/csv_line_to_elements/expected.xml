@@ -1,0 +1,3 @@
+<expected status="SUCCESS">
+  <result><name>Ada</name><age>42</age><role>admin</role></result>
+</expected>

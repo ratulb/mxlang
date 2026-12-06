@@ -130,15 +130,16 @@ def main() raises:
     s6.append(
         XMLform.parse(
             "<workflow name='main' entry='start'><task name='start'>"
-            "<CALL rule='mark'/></task>"
-            "<xrule name='mark'><SET path='called'><TEXT>yes</TEXT></SET>"
-            "</xrule></workflow>"
+            "<CALL rule='mark' into='called'/></task>"
+            "<xrule name='mark'><SET path='local'><TEXT>yes</TEXT></SET>"
+            "<RETURN><TEXT>done</TEXT></RETURN></xrule></workflow>"
         )
     )
     var m6 = machine(s6^)
     m6.run()
     t.check("called xrule DONE", m6.status == STATUS_DONE)
-    t.eq("called xrule runs body", val(m6.data(), "called"), "yes")
+    t.eq("called xrule returns", val(m6.data(), "called"), "done")
+    t.eq("xrule scratch is isolated", val(m6.data(), "local"), "<missing>")
 
     var s7 = List[XMLform]()
     s7.append(

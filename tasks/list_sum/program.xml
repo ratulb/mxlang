@@ -1,0 +1,1 @@
+<workflow name='sum' version='1'><SET path='total'><NUM>0</NUM></SET><FOREACH var='n' path='items'><BODY><SET path='total'><ADD><GET path='total'/><GET path='n'/></ADD></SET></BODY></FOREACH><RETURN><GET path='total'/></RETURN></workflow>

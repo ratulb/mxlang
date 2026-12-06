@@ -10,7 +10,7 @@ from mxtree import XMLform
 from .activation import Activation
 from .callable import CALL_ENTRY_SLOT
 from .common import x_attr, x_child, x_count, x_tag
-from .directive import DIRECTIVE_DONE, Directive
+from .directive import DIRECTIVE_DONE, DIRECTIVE_PASS, Directive
 from .op_spec import OpSpec
 from .registry import Registry
 from .seq import seq_enter, seq_exec, seq_resume
@@ -27,6 +27,13 @@ def xrule_exec(
     return seq_exec(ctx, act, node)
 
 
+def _xrule_restore(mut ctx: TagCtx, mut act: Activation) raises:
+    if act.s1 >= 0:
+        ctx.data = ctx.blob(act.s1)
+        ctx.drop_blob(act.s1)
+        act.s1 = -1
+
+
 def xrule_enter(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -41,13 +48,28 @@ def xrule_enter(
                 raise Error(
                     "static: xrule '" + name + "' missing ARG '" + param + "'"
                 )
+    var saved = ctx.data.copy()
+    act.s1 = ctx.push_blob(saved)
+    ctx.data = XMLform("data")
     return seq_enter(ctx, act, node)
 
 
 def xrule_resume(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
-    return seq_resume(ctx, act, node)
+    var d = seq_resume(ctx, act, node)
+    if d.code == DIRECTIVE_DONE:
+        _xrule_restore(ctx, act)
+    return d^
+
+
+def xrule_unwind(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform, kind: Int
+) raises -> Directive:
+    _ = node
+    _ = kind
+    _xrule_restore(ctx, act)
+    return Directive(DIRECTIVE_PASS)
 
 
 def _collect(node: XMLform, unit_idx: Int, mut out: List[Symbol]) raises:
@@ -87,5 +109,6 @@ struct XRule:
                 exec=xrule_exec,
                 enter=xrule_enter,
                 resume=xrule_resume,
+                unwind=xrule_unwind,
             )
         )

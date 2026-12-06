@@ -1,0 +1,1 @@
+<workflow name='tree_flatten' version='1'><CALL rule='walk' in='tree' into='flat'/><RETURN><GET path='flat'/></RETURN></workflow>

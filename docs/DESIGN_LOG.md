@@ -1826,3 +1826,33 @@ they are marked, not rewritten. VISION status claims for `mxlang` are updated
 but `mxlang` is still not cross-verified against `mxcore`.
 
 **Proof.** Documentation only; last suite run 508 passed.
+
+---
+
+## 2026-12-05 — task corpus moved to `mxlang/tasks` and ported
+
+**Changed.** `mxlang` (and `mxcore` references).
+
+- Moved `mxcore/tests/tasks` (27 cases) to `mxlang/tasks`, and
+  `tests/task_runner.mojo` to `tools/task_runner.mojo`; `mxlang` gets
+  `test-tasks`/`tasks-update` pixi tasks. `mxcore` drops those tasks and the
+  corpus; docs point at `mxlang/tasks`.
+- The runner builds `Program`/`Machine` directly (via `tools.mxrun.run_case`)
+  with the standard embedding registry and host natives.
+- Corpus updates: `traffic_light` rewritten from the removed graph form to a
+  `Workflow` task graph (`task`/`next`), same expected result. Task READMEs now
+  point at `tasks/` and `tools/task_runner.mojo`.
+- Two target fixes exposed by the corpus:
+  - a text write replaces the target's contents (it previously left stale
+    element children);
+  - `XRule` owns an isolated call scratch document, saved/restored through
+    provider blob scratch on enter/resume/unwind (recursive rule locals no
+    longer clobber each other).
+
+**Honest status.** `RETURN from=` and `$in` (`CALL in=`) were added to the
+target to run the corpus. `traffic_light` was the only program rewritten; no
+`expected.xml` was regenerated. `mxcore` docs still mention the corpus in a few
+historical contexts.
+
+**Proof.** `pixi run test-tasks` **27 passed, 0 failed**;
+`pixi run test` **509 passed, 0 failed + import guard green**.

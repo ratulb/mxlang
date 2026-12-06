@@ -1,0 +1,1 @@
+<workflow name='avg' version='1'><SET path='total'><NUM>0</NUM></SET><FOREACH var='n' path='items'><BODY><SET path='total'><ADD><GET path='total'/><GET path='n'/></ADD></SET></BODY></FOREACH><SET path='n'><COUNT path='items'/></SET><SET path='avg'><QUOT><TO_FLOAT><GET path='total'/></TO_FLOAT><GET path='n'/></QUOT></SET><RETURN><GET path='avg'/></RETURN></workflow>

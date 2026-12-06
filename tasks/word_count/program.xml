@@ -1,0 +1,1 @@
+<workflow name='words' version='1'><SPLIT sep=' ' into='word'><TEXT>one two three four five</TEXT></SPLIT><SET path='count'><COUNT path='word'/></SET><RETURN><GET path='count'/></RETURN></workflow>

@@ -1,0 +1,1 @@
+<workflow name='max' version='1'><SET path='max'><NUM>0</NUM></SET><FOREACH var='n' path='items'><BODY><IF><GT><GET path='n'/><GET path='max'/></GT><THEN><SET path='max'><GET path='n'/></SET></THEN></IF></BODY></FOREACH><RETURN><GET path='max'/></RETURN></workflow>

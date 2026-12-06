@@ -1,0 +1,3 @@
+<expected status="SUCCESS">
+  <result><person><name>Ada</name></person><person><name>Grace</name></person></result>
+</expected>

@@ -1,0 +1,6 @@
+<workflow name='traffic' entry='start'>
+  <task name='start'><SET path='status'><TEXT>green</TEXT></SET><next to='green'/></task>
+  <task name='green'><SET path='status'><TEXT>yellow</TEXT></SET><next to='yellow'/></task>
+  <task name='yellow'><SET path='status'><TEXT>red</TEXT></SET><next to='red'/></task>
+  <task name='red'><RETURN><GET path='status'/></RETURN></task>
+</workflow>

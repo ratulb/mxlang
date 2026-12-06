@@ -122,12 +122,24 @@ from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT, UNWIND_RETURN
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
 
 def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
+    if path == "$in":
+        return Optional[XMLform](ctx.input.copy())
+    if path == "$msg":
+        return Optional[XMLform](ctx.message.copy())
+    if path.startswith("$in/"):
+        return get_path(ctx.input, String(path[byte=4:path.byte_length()]))
+    if path.startswith("$msg/"):
+        return get_path(ctx.message, String(path[byte=5:path.byte_length()]))
     return get_path(ctx.data, path)
 
 
 def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
+    if path == "$in" or path.startswith("$in/") or path == "$msg" or path.startswith("$msg/"):
+        raise Error("static: root is read-only")
     if x_count(tree) == 0 and len(tree.attributeNames()) == 0:
-        set_path(ctx.data, path, x_text(tree))
+        var box = XMLform("v")
+        _ = box.setText(x_text(tree))
+        replace_path_contents(ctx.data, path, box)
     else:
         replace_path_contents(ctx.data, path, tree)
 
@@ -418,6 +430,13 @@ def target_return_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
     _ = act
+    var from_path = x_attr(node, "from", "")
+    if from_path.byte_length() > 0:
+        var found = ctx.read(from_path)
+        if not found:
+            raise Error("path: undefined path '" + from_path + "'")
+        ctx.set_return_tree(found.value())
+        return Directive(DIRECTIVE_RAISE, UNWIND_RETURN)
     var value = Value()
     if x_count(node) > 0:
         value = ctx.eval(x_child(node, 0))
@@ -581,6 +600,15 @@ def target_call_exec(
             raise Error("static: CALL ARG missing 'name'")
         ctx.bind_scope(call_scope, arg_name, ctx.eval(x_child(child, 0)))
     act.s0 = 1
+    act.s2 = -1
+    var in_path = x_attr(node, "in", "")
+    if in_path.byte_length() > 0:
+        var found_input = ctx.read(in_path)
+        if not found_input:
+            raise Error("path: undefined path '" + in_path + "'")
+        var saved_input = ctx.input.copy()
+        act.s2 = ctx.push_blob(saved_input)
+        ctx.input = found_input.value().clone()
     act.scope = call_scope
     ctx.scope = call_scope
     ctx.call_unit = unit
@@ -593,9 +621,16 @@ def target_call_resume(
     _ = node
     if act.s0 == 1:
         act.s0 = 0
+        var into = x_attr(node, "into", "")
+        if ctx.has_return_tree:
+            var tree = ctx.returned_tree()
+            if into.byte_length() > 0:
+                ctx.write(into, tree)
+            else:
+                ctx.set_call_tree(tree)
+            ctx.has_return_tree = False
         if ctx.has_return:
             var value = ctx.returned_value()
-            var into = x_attr(node, "into", "")
             if into.byte_length() > 0:
                 var box = XMLform("v")
                 _ = box.setText(value.canonical())
@@ -603,6 +638,10 @@ def target_call_resume(
             else:
                 ctx.set_call_value(value)
             ctx.has_return = False
+    if act.s2 >= 0:
+        ctx.input = ctx.blob(act.s2)
+        ctx.drop_blob(act.s2)
+        act.s2 = -1
     if act.scope > 0:
         ctx.close_scope(act.scope)
         act.scope = 0
@@ -615,6 +654,10 @@ def target_call_unwind(
     _ = node
     if kind == UNWIND_RETURN:
         return Directive(DIRECTIVE_STAY)
+    if act.s2 >= 0:
+        ctx.input = ctx.blob(act.s2)
+        ctx.drop_blob(act.s2)
+        act.s2 = -1
     if act.scope > 0:
         ctx.close_scope(act.scope)
         act.scope = 0
@@ -667,7 +710,7 @@ def target_authoring_registry() raises -> Registry:
     reg.register_op(
         OpSpec(
             "CALL",
-            "rule",
+            "rule in into",
             "",
             exec=target_call_exec,
             resume=target_call_resume,
@@ -943,13 +986,22 @@ struct Machine(Movable):
         return self.ctx.output_text()
 
     def has_result(self) -> Bool:
-        return self.ctx.has_return
+        return self.ctx.has_return or self.ctx.has_return_tree
+
+    def has_result_tree(self) -> Bool:
+        return self.ctx.has_return_tree
 
     def result(self) raises -> Value:
         return self.ctx.returned_value()
 
+    def result_tree(self) raises -> XMLform:
+        return self.ctx.returned_tree()
+
     def call_result(self) raises -> Value:
         return self.ctx.call_result()
+
+    def call_result_tree(self) raises -> XMLform:
+        return self.ctx.call_tree_value()
 
     def _op_at(self, unit_idx: Int, node_id: Int) raises -> Int:
         var unit = self.units[unit_idx].copy()

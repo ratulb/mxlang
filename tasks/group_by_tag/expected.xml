@@ -1,0 +1,3 @@
+<expected status="SUCCESS">
+  <result><group><name>a</name><record><type>a</type><value>1</value></record><record><type>a</type><value>3</value></record></group><group><name>b</name><record><type>b</type><value>2</value></record><record><type>b</type><value>4</value></record></group></result>
+</expected>

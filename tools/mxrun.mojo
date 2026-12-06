@@ -26,16 +26,15 @@ from mxlang import (
     STATUS_SUSPENDED,
     Echo,
     EffectResult,
-    EnvGet,
     FsExists,
     FsRead,
     FsWrite,
     InvokableTable,
     JsonParse,
+    JsonStringify,
     Machine,
     NativeCtx,
     Program,
-    RandInt,
     Value,
     XmlParse,
     XmlSerialize,
@@ -46,6 +45,7 @@ from mxlang import (
     native_fault_code,
     parse_data_xml,
     parse_int,
+    replace_root_contents,
     x_attr,
     x_tag,
     x_text,
@@ -93,13 +93,12 @@ def native_table() -> InvokableTable:
     return invokable_table[
         XmlParse,
         XmlSerialize,
+        JsonParse,
+        JsonStringify,
         FsRead,
         FsWrite,
         FsExists,
-        EnvGet,
-        RandInt,
         Echo,
-        JsonParse,
     ]()
 
 
@@ -121,7 +120,9 @@ def success_envelope(machine: Machine) raises -> String:
     _ = meta.setAttribute("steps", String(machine.steps))
     var payload = response.addElement("payload")
     var result = payload.addElement("result")
-    if machine.has_result():
+    if machine.has_result_tree():
+        replace_root_contents(result, machine.result_tree())
+    elif machine.has_result():
         _ = result.setText(machine.result().canonical())
     if machine.output_text().byte_length() > 0:
         var output = payload.addElement("output")

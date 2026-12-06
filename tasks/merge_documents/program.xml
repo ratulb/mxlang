@@ -1,0 +1,1 @@
+<workflow name='merge' version='1'><COPY from='left/person' to='merged'/><COPY from='right/person' to='merged'/><RETURN from='merged'/></workflow>

@@ -55,6 +55,10 @@ struct TagCtx(Movable):
     var fault_subcode: String
     var has_return: Bool
     var return_value: Value
+    var has_return_tree: Bool
+    var return_tree: Optional[XMLform]
+    var has_call_tree: Bool
+    var call_tree: Optional[XMLform]
     var has_call_value: Bool
     var call_value: Value
     var natives: Optional[InvokableTable]
@@ -95,6 +99,10 @@ struct TagCtx(Movable):
         self.fault_subcode = String("")
         self.has_return = False
         self.return_value = Value()
+        self.has_return_tree = False
+        self.return_tree = Optional[XMLform]()
+        self.has_call_tree = False
+        self.call_tree = Optional[XMLform]()
         self.has_call_value = False
         self.call_value = Value()
         self.natives = Optional[InvokableTable]()
@@ -216,6 +224,24 @@ struct TagCtx(Movable):
     def set_return(mut self, value: Value):
         self.has_return = True
         self.return_value = value.copy()
+
+    def set_return_tree(mut self, tree: XMLform) raises:
+        self.has_return_tree = True
+        self.return_tree = Optional[XMLform](tree.clone())
+
+    def returned_tree(self) raises -> XMLform:
+        if not self.has_return_tree:
+            raise Error("mxlang::TagCtx no return tree")
+        return self.return_tree.value().clone()
+
+    def set_call_tree(mut self, tree: XMLform) raises:
+        self.has_call_tree = True
+        self.call_tree = Optional[XMLform](tree.clone())
+
+    def call_tree_value(self) raises -> XMLform:
+        if not self.has_call_tree:
+            raise Error("mxlang::TagCtx no call tree")
+        return self.call_tree.value().clone()
 
     def returned_value(self) raises -> Value:
         if not self.has_return:

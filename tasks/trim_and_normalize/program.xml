@@ -1,0 +1,1 @@
+<workflow name='normalize' version='1'><SET path='clean'><UPPER><TRIM><GET path='raw'/></TRIM></UPPER></SET><RETURN><GET path='clean'/></RETURN></workflow>

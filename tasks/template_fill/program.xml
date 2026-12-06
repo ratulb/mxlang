@@ -1,0 +1,1 @@
+<workflow name='template' version='1'><SET path='message'><REPLACE><GET path='template'/><TEXT>{name}</TEXT><GET path='name'/></REPLACE></SET><RETURN><GET path='message'/></RETURN></workflow>
