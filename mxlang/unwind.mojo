@@ -13,7 +13,7 @@ struct UnwindState(Movable):
     var fault: Fault
     var value: Value
 
-    def __init__(out self, kind: Int, fault: Fault, value: Value = Value()):
+    def __init__(out self, kind: Int, var fault: Fault, value: Value = Value()):
         self.kind = kind
         self.fault = fault^
         self.value = value.copy()
@@ -25,7 +25,7 @@ struct UnwindStack(Movable):
     def __init__(out self):
         self.states = List[UnwindState]()
 
-    def push(mut self, state: UnwindState):
+    def push(mut self, var state: UnwindState):
         self.states.append(state^)
 
     def pop(mut self) raises -> UnwindState:
