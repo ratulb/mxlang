@@ -1729,3 +1729,46 @@ were never in `mxlang`.
 
 **Proof.** `pixi run test` **629 passed, 0 failed + import guard green**;
 `pixi run mxrun examples/hello.xml` still runs.
+
+---
+
+## 2026-12-05 — legacy engine removed; `Program`/`Machine` cut over
+
+**Changed.** `mxlang` only.
+
+- Deleted the legacy engine modules: `machine.mojo`, `program.mojo`,
+  `frames.mojo`, `grammar.mojo`, `builtins.mojo`, `binding.mojo`, `checks.mojo`,
+  `ops_stmt.mojo`, `ops_expr.mojo`, `edit.mojo`.
+- Renamed the target types to the canonical names: `TargetProgram` →
+  `Program` (`mxlang/program.mojo`), `ActivationMachine` → `Machine`
+  (`mxlang/activation_loop.mojo`), `KernelEffect` → `Effect`.
+- `mxlang/registry.mojo` reduced to the target `Registry`/`FrozenRegistry`,
+  symbol sources, effect names, op fingerprint. Legacy `Control`, wide
+  `Effect`, `MachineCtx`, `CheckCtx`, `LegacyOpSpec`, and check/handler types
+  are gone. `mxlang/common.mojo` legacy constants (`SIG_*`, `FR_*`, `POS_*`,
+  `DOC_*`, `S_*`, `MachineLimits`) are gone.
+- `mxlang/__init__.mojo` exports the target surface only.
+- `tools/mxrun.mojo` rewritten on `Program`/`Machine`: resolves `invoke`
+  effects through the native table, supports `--data`, `--rules` (extra
+  units), `--trace`, `--allow`, `--root`.
+- `Workflow` supports both shapes: task graph and block workflow (statements
+  directly under `workflow`), so the linear examples run.
+- New target validators (`SET`, `GET`, `NUM`) run at load via
+  `validate_unit`; `Machine.resume_fault` added for host-side effect failures.
+- Entry-unit root is not registered as a callable symbol; the entry is invoked
+  by the machine, so a workflow named `gcd` can `CALL` the `gcd` xrule (the
+  VISION example now runs).
+- Tests removed: `test_core`, `test_machine_directive`, `test_program_symbols`
+  (legacy APIs). `test_target_program` renamed `test_program`.
+  `test_conformance` was rewritten on the target kernel (18 checks).
+
+**Honest status.** This removes the legacy engine, not every legacy concept.
+`mxrun` no longer has `--entry`; `EffectResult` named parts are not applied on
+target resume; capability names→bits is still design-only (`CAP_*` integers
+remain in the native provider layer); `Workflow` and `XRule` checks are mostly
+runtime; the `test_core` coverage was not ported wholesale.
+
+**Proof.** `pixi run test` **351 passed, 0 failed + import guard green**.
+`pixi run mxrun examples/hello.xml --data examples/hello_data.xml` and
+`pixi run mxrun examples/gcd.xml --data examples/gcd_data.xml --rules
+examples/gcd_rules.xml` both succeed.

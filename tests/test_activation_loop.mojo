@@ -1,4 +1,4 @@
-# `mxlang::ActivationMachine`: v1 target activation-loop proof.
+# `mxlang::Machine`: v1 target activation-loop proof.
 from mxtree import XMLform
 
 from mxlang import (
@@ -12,13 +12,13 @@ from mxlang import (
     STATUS_SUSPENDED,
     UNWIND_FAULT,
     Activation,
-    ActivationMachine,
+    Machine,
     Directive,
     EffectResult,
     OpSpec,
     Registry,
     TagCtx,
-    TargetProgram,
+    Program,
     Value,
     get_path,
     target_registry,
@@ -98,11 +98,11 @@ def handle_fault_unwind(
 
 
 def main() raises:
-    print("mxlang ActivationMachine v1 target activation loop")
+    print("mxlang Machine v1 target activation loop")
     var t = Tally()
 
     # 1. Root SEQ of leaves: exec/enter for SEQ, inline exec for SET leaves.
-    var m1 = ActivationMachine(
+    var m1 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"x\"><TEXT>hello</TEXT></SET>"
@@ -119,7 +119,7 @@ def main() raises:
     t.check("second SET wrote int", path_text(d1, "y") == "41")
 
     # 2. Nested SEQ: resume keeps each activation's cursor.
-    var m2 = ActivationMachine(
+    var m2 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"a\"><NUM>1</NUM></SET>"
@@ -138,7 +138,7 @@ def main() raises:
     t.check("nested c", path_text(d2, "c") == "3")
 
     # 3. HALT stops the run before the following statement.
-    var m3 = ActivationMachine(
+    var m3 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"a\"><NUM>1</NUM></SET>"
@@ -156,7 +156,7 @@ def main() raises:
     t.check("halt skipped later SET", path_text(d3, "b") == "")
 
     # 4. Root leaf: no activation pushed; inline DONE.
-    var m4 = ActivationMachine(
+    var m4 = Machine(
         XMLform.parse("<SET path=\"only\"><TEXT>z</TEXT></SET>"),
         XMLform("data"),
         target_registry(),
@@ -167,7 +167,7 @@ def main() raises:
     t.check("root leaf wrote", path_text(d4, "only") == "z")
 
     # 5. Empty SEQ: enter returns DONE.
-    var m5 = ActivationMachine(
+    var m5 = Machine(
         XMLform.parse("<SEQ/>"),
         XMLform("data"),
         target_registry(),
@@ -189,7 +189,7 @@ def main() raises:
         )
     )
     reg_handled.register_op(OpSpec("RAISE_FAULT", "", "", exec=raise_fault_exec))
-    var m6 = ActivationMachine(
+    var m6 = Machine(
         XMLform.parse("<SEQ><RAISE_FAULT/></SEQ>"),
         XMLform("data"),
         reg_handled.freeze(),
@@ -210,7 +210,7 @@ def main() raises:
         )
     )
     reg_open.register_op(OpSpec("RAISE_FAULT", "", "", exec=raise_fault_exec))
-    var m7 = ActivationMachine(
+    var m7 = Machine(
         XMLform.parse("<SEQ><RAISE_FAULT/></SEQ>"),
         XMLform("data"),
         reg_open.freeze(),
@@ -220,7 +220,7 @@ def main() raises:
     t.check("uncaught unwind code", m7.fault_code() == "unwind")
 
     # 8. Fuel exhaustion suspends.
-    var m8 = ActivationMachine(
+    var m8 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"a\"><NUM>1</NUM></SET>"
@@ -263,7 +263,7 @@ def main() raises:
     t.check("dense effect id", frozen_effect.effect_id("ask") == 0)
     t.check("unknown effect id", frozen_effect.effect_id("nope") == -1)
 
-    var m9 = ActivationMachine(
+    var m9 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<ASK to=\"a\" q=\"one\"/>"
@@ -295,7 +295,7 @@ def main() raises:
     t.check("effect run DONE", m9.status == STATUS_DONE)
     t.check("second effect resumed", path_text(m9.data(), "b") == "B")
 
-    var m10 = ActivationMachine(
+    var m10 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"e\"><EQ><NUM>2</NUM><NUM>2.0</NUM></EQ></SET>"
@@ -315,7 +315,7 @@ def main() raises:
     t.check("eq text false", path_text(m10.data(), "f") == "false")
     t.check("eq nested bool true", path_text(m10.data(), "g") == "true")
 
-    var m11 = ActivationMachine(
+    var m11 = Machine(
         XMLform.parse("<SET path=\"x\"><NOPE/></SET>"),
         XMLform("data"),
         target_registry(),
@@ -325,7 +325,7 @@ def main() raises:
     t.check("unknown eval tag code", m11.fault_code() == "fault")
 
 
-    var m12 = ActivationMachine(
+    var m12 = Machine(
         XMLform.parse(
             "<IF>"
             "<EQ><NUM>1</NUM><NUM>1</NUM></EQ>"
@@ -341,7 +341,7 @@ def main() raises:
     t.check("if true wrote t", path_text(m12.data(), "t") == "yes")
     t.check("if true skipped ELSE", path_text(m12.data(), "e") == "")
 
-    var m13 = ActivationMachine(
+    var m13 = Machine(
         XMLform.parse(
             "<IF>"
             "<EQ><TEXT>a</TEXT><TEXT>b</TEXT></EQ>"
@@ -357,7 +357,7 @@ def main() raises:
     t.check("if false wrote e", path_text(m13.data(), "e") == "no")
     t.check("if false skipped THEN", path_text(m13.data(), "t") == "")
 
-    var m14 = ActivationMachine(
+    var m14 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<IF><EQ><NUM>0</NUM><NUM>1</NUM></EQ>"
@@ -375,7 +375,7 @@ def main() raises:
     t.check("if without ELSE ran after", path_text(m14.data(), "after") == "ok")
 
 
-    var m15 = ActivationMachine(
+    var m15 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"name\"><GET path=\"user/name\"/></SET>"
@@ -402,7 +402,7 @@ def main() raises:
     t.check("exists false", path_text(m15.data(), "no") == "false")
     t.check("count children", path_text(m15.data(), "cnt") == "2")
 
-    var m16 = ActivationMachine(
+    var m16 = Machine(
         XMLform.parse("<SET path=\"z\"><GET path=\"nope\"/></SET>"),
         XMLform("data"),
         target_registry(),
@@ -412,7 +412,7 @@ def main() raises:
     t.check("get missing message", m16.fault.message.find("undefined path") >= 0)
 
 
-    var m17 = ActivationMachine(
+    var m17 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"sum\"><ADD><NUM>2</NUM><NUM>3</NUM></ADD></SET>"
@@ -451,7 +451,7 @@ def main() raises:
     t.check("not", path_text(m17.data(), "not") == "true")
     t.check("concat", path_text(m17.data(), "cat") == "a1b")
 
-    var m18 = ActivationMachine(
+    var m18 = Machine(
         XMLform.parse("<SET path=\"x\"><DIV><NUM>1</NUM><NUM>0</NUM></DIV></SET>"),
         XMLform("data"),
         target_registry(),
@@ -461,7 +461,7 @@ def main() raises:
     t.check("div by zero message", m18.fault.message.find("division by zero") >= 0)
 
 
-    var m19 = ActivationMachine(
+    var m19 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"n\"><NUM>0</NUM></SET>"
@@ -477,7 +477,7 @@ def main() raises:
     t.check("while runs", m19.status == STATUS_DONE)
     t.check("while count", path_text(m19.data(), "n") == "3")
 
-    var m20 = ActivationMachine(
+    var m20 = Machine(
         XMLform.parse(
             "<SEQ><SET path=\"n\"><NUM>5</NUM></SET>"
             "<WHILE><LT><GET path=\"n\"/><NUM>3</NUM></LT><BODY>"
@@ -491,7 +491,7 @@ def main() raises:
     t.check("while false zero runs", m20.status == STATUS_DONE)
     t.check("while false body skipped", path_text(m20.data(), "n") == "5")
 
-    var m21 = ActivationMachine(
+    var m21 = Machine(
         XMLform.parse(
             "<WHILE><EQ><NUM>1</NUM><NUM>1</NUM></EQ><BODY/></WHILE>"
         ),
@@ -504,7 +504,7 @@ def main() raises:
     t.check("while budget code", m21.fault_code() == "budget")
 
 
-    var m22 = ActivationMachine(
+    var m22 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"n\"><NUM>0</NUM></SET>"
@@ -523,7 +523,7 @@ def main() raises:
     t.check("break stops loop", path_text(m22.data(), "n") == "2")
     t.check("break continues after loop", path_text(m22.data(), "after") == "ok")
 
-    var m23 = ActivationMachine(
+    var m23 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"n\"><NUM>0</NUM></SET>"
@@ -543,7 +543,7 @@ def main() raises:
     t.check("continue count", path_text(m23.data(), "n") == "3")
     t.check("continue skipped body", path_text(m23.data(), "sum") == "20")
 
-    var m24 = ActivationMachine(
+    var m24 = Machine(
         XMLform.parse("<SEQ><BREAK/></SEQ>"),
         XMLform("data"),
         target_registry(),
@@ -553,7 +553,7 @@ def main() raises:
     t.check("bare break code", m24.fault_code() == "unwind")
 
 
-    var m25 = ActivationMachine(
+    var m25 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"sum\"><NUM>0</NUM></SET>"
@@ -569,7 +569,7 @@ def main() raises:
     t.check("for runs", m25.status == STATUS_DONE)
     t.check("for sums range", path_text(m25.data(), "sum") == "6")
 
-    var m26 = ActivationMachine(
+    var m26 = Machine(
         XMLform.parse(
             "<FOR var=\"i\"><FROM><NUM>3</NUM></FROM><TO><NUM>1</NUM></TO>"
             "<BODY><SET path=\"ran\"><TEXT>yes</TEXT></SET></BODY></FOR>"
@@ -581,7 +581,7 @@ def main() raises:
     t.check("for empty range DONE", m26.status == STATUS_DONE)
     t.check("for empty range skips body", path_text(m26.data(), "ran") == "")
 
-    var m27 = ActivationMachine(
+    var m27 = Machine(
         XMLform.parse(
             "<SEQ><SET path=\"n\"><NUM>0</NUM></SET>"
             "<FOR var=\"i\"><FROM><NUM>1</NUM></FROM><TO><NUM>5</NUM></TO><BODY>"
@@ -596,7 +596,7 @@ def main() raises:
     t.check("for break DONE", m27.status == STATUS_DONE)
     t.check("for break stops", path_text(m27.data(), "n") == "2")
 
-    var m28 = ActivationMachine(
+    var m28 = Machine(
         XMLform.parse(
             "<FOREACH path=\"items\" var=\"it\"><BODY>"
             "<SET path=\"log\"><CONCAT><GET path=\"log\"/><GET path=\"it/name\"/></CONCAT></SET>"
@@ -612,7 +612,7 @@ def main() raises:
     t.check("foreach runs", m28.status == STATUS_DONE)
     t.check("foreach binds element", path_text(m28.data(), "log") == "ab")
 
-    var m29 = ActivationMachine(
+    var m29 = Machine(
         XMLform.parse(
             "<SEQ><SET path=\"log\"><TEXT></TEXT></SET>"
             "<FOREACH path=\"items\" var=\"it\"><BODY>"
@@ -631,7 +631,7 @@ def main() raises:
     t.check("foreach continue skips", path_text(m29.data(), "log") == "13")
 
 
-    var m30 = ActivationMachine(
+    var m30 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"len\"><LEN><TEXT>h\u00e9llo</TEXT></LEN></SET>"
@@ -677,7 +677,7 @@ def main() raises:
     t.check("join", path_text(m30.data(), "join") == "a,b")
 
 
-    var m31 = ActivationMachine(
+    var m31 = Machine(
         XMLform.parse("<FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL>"),
         XMLform("data"),
         target_registry(),
@@ -687,7 +687,7 @@ def main() raises:
     t.check("fail code parsed", m31.fault_code() == "user")
     t.check("fail message", m31.fault.message == "boom")
 
-    var m32 = ActivationMachine(
+    var m32 = Machine(
         XMLform.parse("<SEQ><SET path=\"a\"><TEXT>x</TEXT></SET>"
                       "<FAIL><TEXT>denied</TEXT><TEXT>nope</TEXT></FAIL></SEQ>"),
         XMLform("data"),
@@ -698,7 +698,7 @@ def main() raises:
     t.check("fail keeps earlier writes", path_text(m32.data(), "a") == "x")
     t.check("fail code denied", m32.fault_code() == "denied")
 
-    var m33 = ActivationMachine(
+    var m33 = Machine(
         XMLform.parse("<SET path=\"z\"><GET path=\"nope\"/></SET>"),
         XMLform("data"),
         target_registry(),
@@ -706,7 +706,7 @@ def main() raises:
     m33.run()
     t.check("get fault code path", m33.fault_code() == "path")
 
-    var m34 = ActivationMachine(
+    var m34 = Machine(
         XMLform.parse("<SET path=\"z\"><DIV><NUM>1</NUM><NUM>0</NUM></DIV></SET>"),
         XMLform("data"),
         target_registry(),
@@ -715,7 +715,7 @@ def main() raises:
     t.check("div fault code arith", m34.fault_code() == "arith")
 
 
-    var m35 = ActivationMachine(
+    var m35 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<SET path=\"log\"><TEXT></TEXT></SET>"
@@ -739,7 +739,7 @@ def main() raises:
     t.check("try log order", path_text(m35.data(), "log") == "bodycatchfinally")
     t.check("try continues after", path_text(m35.data(), "after") == "ok")
 
-    var m36 = ActivationMachine(
+    var m36 = Machine(
         XMLform.parse(
             "<SEQ><SET path=\"log\"><TEXT></TEXT></SET>"
             "<TRY><BODY><FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL></BODY>"
@@ -755,7 +755,7 @@ def main() raises:
     t.check("unmatched catch code", m36.fault_code() == "user")
     t.check("unmatched catch ran finally", path_text(m36.data(), "log") == "fin")
 
-    var m37 = ActivationMachine(
+    var m37 = Machine(
         XMLform.parse(
             "<TRY><BODY><FAIL><TEXT>any</TEXT><TEXT>x</TEXT></FAIL></BODY>"
             "<CATCH code=\"*\"><SET path=\"caught\"><TEXT>yes</TEXT></SET></CATCH></TRY>"
@@ -767,7 +767,7 @@ def main() raises:
     t.check("catch-all DONE", m37.status == STATUS_DONE)
     t.check("catch-all caught", path_text(m37.data(), "caught") == "yes")
 
-    var m38 = ActivationMachine(
+    var m38 = Machine(
         XMLform.parse(
             "<TRY><BODY><SET path=\"x\"><TEXT>v</TEXT></SET></BODY>"
             "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
@@ -780,7 +780,7 @@ def main() raises:
     t.check("try success body", path_text(m38.data(), "x") == "v")
     t.check("try success finally", path_text(m38.data(), "fin") == "yes")
 
-    var m39 = ActivationMachine(
+    var m39 = Machine(
         XMLform.parse(
             "<TRY><BODY><FAIL><TEXT>a</TEXT><TEXT>x</TEXT></FAIL></BODY>"
             "<CATCH code=\"a\"><FAIL><TEXT>b</TEXT><TEXT>y</TEXT></FAIL></CATCH>"
@@ -795,7 +795,7 @@ def main() raises:
     t.check("fault in catch finally", path_text(m39.data(), "fin") == "yes")
 
 
-    var m40 = ActivationMachine(
+    var m40 = Machine(
         XMLform.parse(
             "<SEQ><SET path=\"before\"><TEXT>1</TEXT></SET>"
             "<RETURN><NUM>42</NUM></RETURN>"
@@ -810,7 +810,7 @@ def main() raises:
     t.check("return stops seq", path_text(m40.data(), "before") == "1")
     t.check("return skips after", path_text(m40.data(), "after") == "")
 
-    var m41 = ActivationMachine(
+    var m41 = Machine(
         XMLform.parse(
             "<TRY><BODY><RETURN><TEXT>early</TEXT></RETURN></BODY>"
             "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
@@ -823,7 +823,7 @@ def main() raises:
     t.check("return through finally value", m41.result().canonical() == "early")
     t.check("return through finally ran", path_text(m41.data(), "fin") == "yes")
 
-    var m42 = ActivationMachine(
+    var m42 = Machine(
         XMLform.parse("<RETURN/>"), XMLform("data"), target_registry()
     )
     m42.run()
@@ -831,7 +831,7 @@ def main() raises:
     t.check("bare return empty", m42.result().canonical() == "")
 
 
-    var m43 = ActivationMachine(
+    var m43 = Machine(
         XMLform.parse(
             "<SEQ><COPY from=\"src\" to=\"dst\" as=\"copied\"/>"
             "<SET path=\"got\"><GET path=\"dst/copied/item\"/></SET></SEQ>"
@@ -843,7 +843,7 @@ def main() raises:
     t.check("copy DONE", m43.status == STATUS_DONE)
     t.check("copy renamed child", path_text(m43.data(), "got") == "a")
 
-    var m44 = ActivationMachine(
+    var m44 = Machine(
         XMLform.parse(
             "<SEQ>"
             "<APPEND path=\"list\" tag=\"entry\"><TEXT>hi</TEXT></APPEND>"
@@ -857,7 +857,7 @@ def main() raises:
     t.check("append DONE", m44.status == STATUS_DONE)
     t.check("append count", path_text(m44.data(), "n") == "2")
 
-    var m45 = ActivationMachine(
+    var m45 = Machine(
         XMLform.parse(
             "<SEQ><REMOVE path=\"src\"/>"
             "<SET path=\"gone\"><EXISTS path=\"src\"/></SET></SEQ>"
@@ -869,7 +869,7 @@ def main() raises:
     t.check("remove DONE", m45.status == STATUS_DONE)
     t.check("remove gone", path_text(m45.data(), "gone") == "false")
 
-    var m46 = ActivationMachine(
+    var m46 = Machine(
         XMLform.parse(
             "<SEQ><SPLIT into=\"parts\" sep=\",\" tag=\"p\">"
             "<TEXT>a,b,c</TEXT></SPLIT>"
@@ -882,7 +882,7 @@ def main() raises:
     t.check("split DONE", m46.status == STATUS_DONE)
     t.check("split count", path_text(m46.data(), "n") == "3")
 
-    var m47 = ActivationMachine(
+    var m47 = Machine(
         XMLform.parse(
             "<SEQ><PRINT><TEXT>hello</TEXT></PRINT>"
             "<PRINT><TEXT>world</TEXT></PRINT></SEQ>"
@@ -908,8 +908,8 @@ def main() raises:
             "<RETURN><TEXT>r</TEXT></RETURN></SEQ>"
         )
     )
-    var call_program = TargetProgram(call_sources^, target_registry())
-    var m48 = ActivationMachine(call_program^, XMLform("data"))
+    var call_program = Program(call_sources^, target_registry())
+    var m48 = Machine(call_program^, XMLform("data"))
     m48.run()
     t.check("call DONE", m48.status == STATUS_DONE)
     t.check("call ran callee", path_text(m48.data(), "x") == "v")
@@ -927,8 +927,8 @@ def main() raises:
     plain_sources.append(
         XMLform.parse("<SEQ name=\"plain\"><SET path=\"p\"><TEXT>1</TEXT></SET></SEQ>")
     )
-    var plain_program = TargetProgram(plain_sources^, target_registry())
-    var m49 = ActivationMachine(plain_program^, XMLform("data"))
+    var plain_program = Program(plain_sources^, target_registry())
+    var m49 = Machine(plain_program^, XMLform("data"))
     m49.run()
     t.check("call plain DONE", m49.status == STATUS_DONE)
     t.check("call plain ran", path_text(m49.data(), "p") == "1")
@@ -943,8 +943,8 @@ def main() raises:
             "<FINALLY><SET path=\"callee_fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY></SEQ>"
         )
     )
-    var fin_program = TargetProgram(fin_sources^, target_registry())
-    var m50 = ActivationMachine(fin_program^, XMLform("data"))
+    var fin_program = Program(fin_sources^, target_registry())
+    var m50 = Machine(fin_program^, XMLform("data"))
     m50.run()
     t.check("call fin DONE", m50.status == STATUS_DONE)
     t.check("call fin ran finally", path_text(m50.data(), "callee_fin") == "yes")
@@ -966,8 +966,8 @@ def main() raises:
             "<GET path=\"b\"/></ADD></RETURN></SEQ>"
         )
     )
-    var arg_program = TargetProgram(arg_sources^, target_registry())
-    var m51 = ActivationMachine(arg_program^, XMLform("data"))
+    var arg_program = Program(arg_sources^, target_registry())
+    var m51 = Machine(arg_program^, XMLform("data"))
     m51.run()
     t.check("call args DONE", m51.status == STATUS_DONE)
     t.check("call args into", path_text(m51.data(), "answer") == "5")
@@ -983,8 +983,8 @@ def main() raises:
     shadow_sources.append(
         XMLform.parse("<SEQ name=\"param\"><RETURN><GET path=\"a\"/></RETURN></SEQ>")
     )
-    var shadow_program = TargetProgram(shadow_sources^, target_registry())
-    var m52 = ActivationMachine(shadow_program^, XMLform.parse("<data><a>100</a></data>"))
+    var shadow_program = Program(shadow_sources^, target_registry())
+    var m52 = Machine(shadow_program^, XMLform.parse("<data><a>100</a></data>"))
     m52.run()
     t.check("scope shadows data", path_text(m52.data(), "got") == "2")
 
@@ -1006,8 +1006,8 @@ def main() raises:
             "</RETURN></ELSE></IF></SEQ>"
         )
     )
-    var rec_program = TargetProgram(rec_sources^, target_registry())
-    var m53 = ActivationMachine(rec_program^, XMLform("data"))
+    var rec_program = Program(rec_sources^, target_registry())
+    var m53 = Machine(rec_program^, XMLform("data"))
     m53.run()
     t.check("recursive call DONE", m53.status == STATUS_DONE)
     t.check("recursive call result", path_text(m53.data(), "answer") == "6")
@@ -1032,8 +1032,8 @@ def main() raises:
             "</CALL><RETURN><GET path=\"r\"/></RETURN></ELSE></IF></SEQ>"
         )
     )
-    var gcd_program = TargetProgram(gcd_sources^, target_registry())
-    var m54 = ActivationMachine(
+    var gcd_program = Program(gcd_sources^, target_registry())
+    var m54 = Machine(
         gcd_program^, XMLform.parse("<data><a>48</a><b>18</b></data>")
     )
     m54.run()
@@ -1041,7 +1041,7 @@ def main() raises:
     t.check("gcd result", path_text(m54.data(), "answer") == "6")
 
 
-    var m55 = ActivationMachine(
+    var m55 = Machine(
         XMLform.parse("<SEQ><SET path=\"c\"><CHAR code=\"65\"/></SET></SEQ>"),
         XMLform("data"),
         target_registry(),
@@ -1050,7 +1050,7 @@ def main() raises:
     t.check("char DONE", m55.status == STATUS_DONE)
     t.check("char value", path_text(m55.data(), "c") == "A")
 
-    var m56 = ActivationMachine(
+    var m56 = Machine(
         XMLform.parse("<SET path=\"x\"><CHAR code=\"0\"/></SET>"),
         XMLform("data"),
         target_registry(),

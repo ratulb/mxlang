@@ -1,83 +1,74 @@
-from std.memory import ArcPointer
-
-from .builtins import builtin_registry
-from .common import DOC_PROGRAM, DOC_RULES
-from .grammar import validate_all
-from .binding import Binding, make_binding, make_rule_defs
-from .callable import Callable
-from .link_check import link_check
-from .op_spec import OpSpec
-from .invokables import InvokableTable
-from .op_spec import OpSpec
-from .registry import FrozenRegistry, Registry
-from .unit import Unit
+# `mxlang::Program` v1: target `Program.units` + symbols + entry loader.
+#
+# Transitional name: the legacy `mxlang::Program` (Doc/rules/nodes/binding) still
+# drives the legacy `Machine`. This loader is the target shape: a list of
+# `Unit`s, each linked against one frozen target op/effect table, plus
+# `Unit.symbols` collected into `Program.symbols` and a selected entry
+# `(unit, node)`. When the legacy engine is retired this becomes `Program`.
 from mxtree import XMLform
 
+from .bind import bind
+from .callable import Callable
+from .common import x_attr
+from .link_check import link_check
+from .invokables import InvokableTable
+from .link_unit import link_unit
+from .op_spec import OpSpec
+from .registry import FrozenRegistry
+from .unit import Unit
+from .validate_unit import validate_unit
 
-struct Doc(Movable):
-    var tree: XMLform
-    var label: Int
-    var registry: Registry
 
-    def __init__(out self, tree: XMLform, label: Int, registry: Registry):
-        self.tree = tree.copy()
-        self.label = label
-        self.registry = registry.copy()
+def _append_unique(mut symbols: List[Callable], symbol: Callable):
+    for i in range(len(symbols)):
+        var existing = symbols[i].copy()
+        if (
+            existing.name == symbol.name
+            and existing.unit == symbol.unit
+            and existing.node == symbol.node
+        ):
+            return
+    symbols.append(symbol.copy())
 
 
 struct Program(Movable):
-    var program: Unit
-    var rules: Optional[Unit]
-    var rule_defs: Dict[String, XMLform]
-    var binding: Binding
-    var registry: ArcPointer[Registry]
-    var frozen: FrozenRegistry
+    var units: List[Unit]
     var symbols: List[Callable]
+    var entry_unit: Int
+    var entry_node: Int
+    var frozen: FrozenRegistry
 
     def __init__(
         out self,
-        program: XMLform,
-        rules: Optional[XMLform] = None,
+        var sources: List[XMLform],
+        frozen: FrozenRegistry,
     ) raises:
-        var registry = builtin_registry()
-        self.registry = ArcPointer(registry^)
-        self.program = Unit(program.copy(), DOC_PROGRAM)
-        self.rules = Optional[Unit]()
-        var rules_tree = Optional[XMLform]()
-        if rules:
-            self.rules = Unit(rules.value().copy(), DOC_RULES)
-            rules_tree = Optional[XMLform](self.rules.value().tree.copy())
-        validate_all(self.program.tree, rules_tree, self.registry[].copy())
-        self.binding = make_binding(
-            self.program.tree, DOC_PROGRAM, self.registry[].copy()
-        )
-        self.rule_defs = make_rule_defs(rules_tree)
+        if len(sources) == 0:
+            raise Error("mxlang::Program requires at least one unit")
+        self.frozen = frozen.copy()
+        self.units = List[Unit]()
         self.symbols = List[Callable]()
-        self.frozen = self.registry[].freeze()
+        self.entry_unit = 0
+        self.entry_node = -1
+        for i in range(len(sources)):
+            var unit = Unit(sources[i].copy(), i)
+            _ = link_unit(unit, self.frozen)
+            validate_unit(unit, self.frozen)
+            unit.kind_op = self.frozen.op_id(unit.kind)
+            var name = x_attr(unit.tree, "name", "")
+            if i != 0 and name.byte_length() > 0:
+                var symbol = Callable(name, unit.kind, i, unit.tree.nodeId())
+                unit.add_symbol(symbol.symbol())
+                _append_unique(self.symbols, symbol)
+            for j in range(len(self.frozen.symbol_sources)):
+                var extra = self.frozen.symbol_sources[j](unit.copy(), i)
+                for k in range(len(extra)):
+                    unit.add_symbol(extra[k].copy())
+                    _append_unique(self.symbols, Callable(extra[k]))
+            self.units.append(unit^)
+        self.entry_unit = 0
+        self.entry_node = self.units[0].tree.nodeId()
         link_check(self.symbols)
-
-    def __init__(
-        out self,
-        program: XMLform,
-        rules: Optional[XMLform],
-        var registry: Registry,
-    ) raises:
-        self.registry = ArcPointer(registry^)
-        self.program = Unit(program.copy(), DOC_PROGRAM)
-        self.rules = Optional[Unit]()
-        var rules_tree = Optional[XMLform]()
-        if rules:
-            self.rules = Unit(rules.value().copy(), DOC_RULES)
-            rules_tree = Optional[XMLform](self.rules.value().tree.copy())
-        validate_all(self.program.tree, rules_tree, self.registry[].copy())
-        self.binding = make_binding(
-            self.program.tree, DOC_PROGRAM, self.registry[].copy()
-        )
-        self.rule_defs = make_rule_defs(rules_tree)
-        self.symbols = List[Callable]()
-        self.frozen = self.registry[].freeze()
-        link_check(self.symbols)
-
 
     def op_table(self) -> List[OpSpec]:
         return self.frozen.op_table.copy()
@@ -91,9 +82,19 @@ struct Program(Movable):
     def native_fingerprint(self) -> String:
         return self.frozen.native_fingerprint.copy()
 
-    def add_symbol(mut self, symbol: Callable) raises:
+    def entry(self) -> Tuple[Int, Int]:
+        return (self.entry_unit, self.entry_node)
+
+    def set_entry(mut self, unit: Int, node: Int) raises:
+        if unit < 0 or unit >= len(self.units):
+            raise Error("mxlang::Program bad entry unit " + String(unit))
+        _ = bind(self.units[unit], node)
+        self.entry_unit = unit
+        self.entry_node = node
+
+    def add_symbol(mut self, callable: Callable) raises:
         var candidate = self.symbols.copy()
-        candidate.append(symbol.copy())
+        candidate.append(callable.copy())
         link_check(candidate)
         self.symbols = candidate.copy()
 

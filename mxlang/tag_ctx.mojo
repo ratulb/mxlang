@@ -5,7 +5,7 @@
 from mxtree import XMLform
 
 from .bind import bind
-from .effect import KernelEffect
+from .effect import Effect
 from .effect_result import EffectResult
 from .invokables import CAP_ALL, InvokableTable
 from .numbers import Value
@@ -47,7 +47,7 @@ struct TagCtx(Movable):
     var read_path: ReadPathFn
     var write_path: WritePathFn
     var effect_seq: Int
-    var pending_effect: Optional[KernelEffect]
+    var pending_effect: Optional[Effect]
     var effect_result: Optional[EffectResult]
     var unit: Optional[Unit]
     var eval_ops: List[EvalChildFn]
@@ -86,7 +86,7 @@ struct TagCtx(Movable):
         self.read_path = read_path
         self.write_path = write_path
         self.effect_seq = effect_seq
-        self.pending_effect = Optional[KernelEffect]()
+        self.pending_effect = Optional[Effect]()
         self.effect_result = Optional[EffectResult]()
         self.unit = Optional[Unit]()
         self.eval_ops = List[EvalChildFn]()
@@ -181,15 +181,15 @@ struct TagCtx(Movable):
         self.write_path(self, path, tree)
 
     def emit(mut self, kind: Int, payload: XMLform):
-        var effect = KernelEffect(kind, payload, self.effect_seq)
+        var effect = Effect(kind, payload, self.effect_seq)
         self.effect_seq += 1
-        self.pending_effect = Optional[KernelEffect](effect^)
+        self.pending_effect = Optional[Effect](effect^)
 
-    def take_effect(mut self) raises -> KernelEffect:
+    def take_effect(mut self) raises -> Effect:
         if not self.pending_effect:
             raise Error("mxlang::TagCtx no pending effect")
         var effect = self.pending_effect.value().copy()
-        self.pending_effect = Optional[KernelEffect]()
+        self.pending_effect = Optional[Effect]()
         return effect^
 
     def emit(mut self, text: String):

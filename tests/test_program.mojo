@@ -1,11 +1,11 @@
-# `mxlang::TargetProgram`: target `Program.units` + symbols + entry loader.
+# `mxlang::Program`: target `Program.units` + symbols + entry loader.
 from mxtree import XMLform
 
 from mxlang import (
     OpSpec,
     Registry,
     TagCtx,
-    TargetProgram,
+    Program,
     bind,
     target_registry,
     x_child,
@@ -29,12 +29,12 @@ struct Tally:
             print("  FAIL  " + name)
 
 
-def units_of(var sources: List[XMLform]) raises -> TargetProgram:
-    return TargetProgram(sources^, target_registry())
+def units_of(var sources: List[XMLform]) raises -> Program:
+    return Program(sources^, target_registry())
 
 
 def main() raises:
-    print("mxlang TargetProgram units + symbols + entry")
+    print("mxlang Program units + symbols + entry")
     var t = Tally()
 
     var sources = List[XMLform]()
@@ -55,12 +55,12 @@ def main() raises:
     )
     t.check("unknown tag kind_op stays -1", program.units[0].kind_op >= 0)
 
-    t.check("unit symbols collected", len(program.units[0].symbols) == 1)
-    t.check("unit symbol name", program.units[0].symbols[0].name == "greet")
-    t.check("unit symbol kind", program.units[0].symbols[0].kind == "SEQ")
-    t.check("program symbols merged", len(program.symbols) == 2)
-    t.check("program symbol global", program.symbols[0].name == "greet")
-    t.check("program symbol second", program.symbols[1].name == "other")
+    t.check("entry root is not a symbol", len(program.units[0].symbols) == 0)
+    t.check("unit symbols collected", len(program.units[1].symbols) == 1)
+    t.check("unit symbol name", program.units[1].symbols[0].name == "other")
+    t.check("unit symbol kind", program.units[1].symbols[0].kind == "SEQ")
+    t.check("program symbols merged", len(program.symbols) == 1)
+    t.check("program symbol global", program.symbols[0].name == "other")
 
     var set_node = x_child(program.units[0].tree, 0)
     t.check("unit binding by dense op", bind(program.units[0], set_node.nodeId()) >= 0)
@@ -81,6 +81,7 @@ def main() raises:
     t.check("bad entry unit rejected", rejected)
 
     var dup_sources = List[XMLform]()
+    dup_sources.append(XMLform.parse("<SEQ/>"))
     dup_sources.append(XMLform.parse("<SEQ name=\"dup\"/>"))
     dup_sources.append(XMLform.parse("<SEQ name=\"dup\"/>"))
     var dup_rejected = False
@@ -120,7 +121,7 @@ def main() raises:
     bad_sources.append(XMLform.parse("<BAD/>"))
     var validate_rejected = False
     try:
-        _ = TargetProgram(bad_sources^, bad_reg.freeze())
+        _ = Program(bad_sources^, bad_reg.freeze())
     except e:
         validate_rejected = String(e).find("bad node") >= 0
     t.check("tag validate runs at load", validate_rejected)
@@ -130,7 +131,7 @@ def main() raises:
     bad_num_sources.append(XMLform.parse("<SET path=\"x\"><NUM>abc</NUM></SET>"))
     var bad_num_rejected = False
     try:
-        _ = TargetProgram(bad_num_sources^, target_registry())
+        _ = Program(bad_num_sources^, target_registry())
     except e:
         bad_num_rejected = String(e).find("invalid NUM") >= 0
     t.check("standard NUM validate runs", bad_num_rejected)
@@ -139,7 +140,7 @@ def main() raises:
     bad_set_sources.append(XMLform.parse("<SET><NUM>1</NUM></SET>"))
     var bad_set_rejected = False
     try:
-        _ = TargetProgram(bad_set_sources^, target_registry())
+        _ = Program(bad_set_sources^, target_registry())
     except e:
         bad_set_rejected = String(e).find("SET missing") >= 0
     t.check("standard SET validate runs", bad_set_rejected)
@@ -147,4 +148,4 @@ def main() raises:
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
-        raise Error("test_target_program failed")
+        raise Error("test_program failed")

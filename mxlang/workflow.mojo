@@ -43,6 +43,20 @@ def workflow_exec(
     return Directive(DIRECTIVE_STAY)
 
 
+def _workflow_block_step(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    while act.cursor < x_count(node):
+        var child = x_child(node, act.cursor)
+        act.cursor += 1
+        return Directive(DIRECTIVE_PUSH, child.nodeId())
+    if act.s0 > 0:
+        ctx.close_scope(act.s0)
+        act.s0 = 0
+        act.scope = 0
+    return Directive(DIRECTIVE_DONE)
+
+
 def workflow_enter(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -73,7 +87,9 @@ def workflow_enter(
         if name == entry:
             target = child.nodeId()
     if len(names) == 0:
-        raise Error("static: workflow has no tasks")
+        act.s1 = 1
+        act.cursor = 0
+        return _workflow_block_step(ctx, act, node)
     if entry.byte_length() == 0:
         target = first
     elif target < 0:
@@ -84,7 +100,8 @@ def workflow_enter(
 def workflow_resume(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
-    _ = node
+    if act.s1 == 1:
+        return _workflow_block_step(ctx, act, node)
     if act.s0 > 0:
         ctx.close_scope(act.s0)
         act.s0 = 0

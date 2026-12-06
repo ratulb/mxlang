@@ -4,8 +4,8 @@ from mxtree import XMLform
 from mxlang import (
     STATUS_DONE,
     STATUS_FAULTED,
-    ActivationMachine,
-    TargetProgram,
+    Machine,
+    Program,
     embedding_registry,
     get_path,
     x_text,
@@ -47,8 +47,8 @@ def val(data: XMLform, path: String) raises -> String:
 def run(
     src: String,
     data_xml: String = "<data/>",
-) raises -> ActivationMachine:
-    return ActivationMachine(
+) raises -> Machine:
+    return Machine(
         XMLform.parse(src),
         XMLform.parse(data_xml),
         embedding_registry(),
@@ -168,8 +168,8 @@ def main() raises:
             "</workflow>"
         )
     )
-    var nested_program = TargetProgram(nested^, embedding_registry())
-    var m11 = ActivationMachine(nested_program^, XMLform("data"))
+    var nested_program = Program(nested^, embedding_registry())
+    var m11 = Machine(nested_program^, XMLform("data"))
     m11.run()
     t.check("nested workflow DONE", m11.status == STATUS_DONE)
     t.eq("nested workflow inner", val(m11.data(), "inner"), "1")
@@ -194,6 +194,26 @@ def main() raises:
     m13.run()
     t.check("multiple next faults", m13.status == STATUS_FAULTED)
     t.check("multiple next code", m13.fault_code() == "state")
+
+
+    var m14 = run(
+        "<workflow name='block'><SET path='x'><NUM>1</NUM></SET>"
+        "<PRINT><GET path='x'/></PRINT></workflow>"
+    )
+    m14.run()
+    t.check("block workflow DONE", m14.status == STATUS_DONE)
+    t.eq("block workflow set", val(m14.data(), "x"), "1")
+    t.eq("block workflow print", m14.output_text(), "1")
+
+    var m15 = run(
+        "<workflow name='block'><SET path='x'><NUM>1</NUM></SET>"
+        "<RETURN><TEXT>early</TEXT></RETURN>"
+        "<SET path='y'><NUM>2</NUM></SET></workflow>"
+    )
+    m15.run()
+    t.check("block return DONE", m15.status == STATUS_DONE)
+    t.eq("block return value", m15.result().canonical(), "early")
+    t.eq("block return stops", val(m15.data(), "y"), "<missing>")
 
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

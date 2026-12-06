@@ -1,4 +1,4 @@
-# `mxlang::ActivationMachine`: v1 target activation loop (scaffolding).
+# `mxlang::Machine`: v1 target activation loop (scaffolding).
 #
 # This is the first slice of the VISION §2.1 target kernel, placed beside the
 # legacy `mxlang::Machine`. It runs a `Unit` through the tag direction:
@@ -51,7 +51,7 @@ from .directive import (
     DIRECTIVE_YIELD,
     Directive,
 )
-from .effect import KernelEffect
+from .effect import Effect
 from .effect_result import EffectResult
 from .fault import Fault
 from .link_unit import link_unit
@@ -114,7 +114,7 @@ from .target_exprs import (
     target_sub_eval,
     target_text_eval,
 )
-from .target_program import TargetProgram
+from .program import Program
 from .unit import Symbol, Unit
 from .unwind import UNWIND_BREAK, UNWIND_CONTINUE, UNWIND_FAULT, UNWIND_RETURN
 
@@ -839,7 +839,7 @@ def split_fault_code(message: String) -> Tuple[String, String]:
 
 # ---- kernel ----------------------------------------------------------------
 
-struct ActivationMachine(Movable):
+struct Machine(Movable):
     var units: List[Unit]
     var symbols: List[Symbol]
     var frozen: FrozenRegistry
@@ -852,7 +852,7 @@ struct ActivationMachine(Movable):
     var steps: Int
     var max_steps: Int
     var pending: Directive
-    var pending_effect: Optional[KernelEffect]
+    var pending_effect: Optional[Effect]
     var fault: Fault
     var started: Bool
 
@@ -865,7 +865,7 @@ struct ActivationMachine(Movable):
     ) raises:
         var sources = List[XMLform]()
         sources.append(tree^)
-        var program = TargetProgram(sources^, frozen)
+        var program = Program(sources^, frozen)
         self.units = program.units.copy()
         self.symbols = List[Symbol]()
         for i in range(len(program.symbols)):
@@ -893,13 +893,13 @@ struct ActivationMachine(Movable):
         self.steps = 0
         self.max_steps = max_steps
         self.pending = Directive(DIRECTIVE_DONE)
-        self.pending_effect = Optional[KernelEffect]()
+        self.pending_effect = Optional[Effect]()
         self.fault = Fault()
         self.started = False
 
     def __init__(
         out self,
-        var program: TargetProgram,
+        var program: Program,
         var data: XMLform,
         max_steps: Int = 100000,
     ) raises:
@@ -930,7 +930,7 @@ struct ActivationMachine(Movable):
         self.steps = 0
         self.max_steps = max_steps
         self.pending = Directive(DIRECTIVE_DONE)
-        self.pending_effect = Optional[KernelEffect]()
+        self.pending_effect = Optional[Effect]()
         self.fault = Fault()
         self.started = False
 
@@ -1107,7 +1107,7 @@ struct ActivationMachine(Movable):
                         return
                 elif d.code == DIRECTIVE_YIELD:
                     try:
-                        self.pending_effect = Optional[KernelEffect](self.ctx.take_effect())
+                        self.pending_effect = Optional[Effect](self.ctx.take_effect())
                     except e:
                         self._fail("state", String(e))
                         return
@@ -1127,11 +1127,20 @@ struct ActivationMachine(Movable):
                     return
                 continue
 
+    def resume_fault(mut self, code: String, message: String) raises:
+        if self.status != STATUS_EFFECT:
+            raise Error("state: resume_fault without a pending effect")
+        self.pending_effect = Optional[Effect]()
+        self.status = STATUS_RUNNING
+        self._set_error(code + ": " + message)
+        self.pending = self._unwind(UNWIND_FAULT)
+        self.run()
+
     def resume_effect(mut self, result: EffectResult) raises:
         if self.status != STATUS_EFFECT:
             raise Error("state: resume_effect without a pending effect")
         self.ctx.set_result(result)
-        self.pending_effect = Optional[KernelEffect]()
+        self.pending_effect = Optional[Effect]()
         self.status = STATUS_RUNNING
         self.pending = Directive(DIRECTIVE_STAY)
         self.run()

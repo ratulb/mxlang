@@ -4,8 +4,8 @@ from mxtree import XMLform
 from mxlang import (
     STATUS_DONE,
     STATUS_FAULTED,
-    ActivationMachine,
-    TargetProgram,
+    Machine,
+    Program,
     embedding_registry,
     get_path,
     x_text,
@@ -44,9 +44,9 @@ def val(data: XMLform, path: String) raises -> String:
     return x_text(found.value())
 
 
-def machine(var sources: List[XMLform], data_xml: String = "<data/>") raises -> ActivationMachine:
-    var program = TargetProgram(sources^, embedding_registry())
-    return ActivationMachine(program^, XMLform.parse(data_xml))
+def machine(var sources: List[XMLform], data_xml: String = "<data/>") raises -> Machine:
+    var program = Program(sources^, embedding_registry())
+    return Machine(program^, XMLform.parse(data_xml))
 
 
 def main() raises:
@@ -108,7 +108,7 @@ def main() raises:
     )
     var dup_rejected = False
     try:
-        _ = TargetProgram(s4^, embedding_registry())
+        _ = Program(s4^, embedding_registry())
     except e:
         dup_rejected = String(e).find("duplicate") >= 0
     t.check("duplicate xrule rejected", dup_rejected)

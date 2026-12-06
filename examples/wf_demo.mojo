@@ -3,7 +3,7 @@
     pixi run mojo run -I . examples/wf_demo.mojo
 """
 from mxtree import XMLform
-from mxlang import Machine
+from mxlang import Machine, embedding_registry
 
 
 def main() raises:
@@ -18,7 +18,7 @@ def main() raises:
         "</workflow>"
     )
     var data = XMLform.parse("<data/>")
-    var machine = Machine(program, data)
+    var machine = Machine(program, data, embedding_registry())
     machine.run()
     print(machine.output_text())
     print(data.toString())

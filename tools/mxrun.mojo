@@ -1,12 +1,12 @@
-"""Run one workflow program through the pure interpreter.
+"""Run one workflow program through the target kernel.
 
 Usage:
     mxrun program.xml [--data d.xml] [--rules r.xml] [--trace]
-                      [--allow pure,read,write,exec,net,none,all] [--root DIR]
+                      [--allow pure,read,write,exec,net,all] [--root DIR]
 
 Prints one <RESPONSE> XML envelope on stdout. Trace lines go to stderr.
 Effects are resolved in-process through the built-in invokable table; there is
-no actor, service, database, or network host here.
+no actor, service, or database host here.
 """
 from std.sys import argv, stderr
 
@@ -19,8 +19,6 @@ from mxlang import (
     CAP_PURE,
     CAP_READ,
     CAP_WRITE,
-    DOC_PROGRAM,
-    DOC_RULES,
     STATUS_DONE,
     STATUS_EFFECT,
     STATUS_FAULTED,
@@ -34,31 +32,30 @@ from mxlang import (
     FsWrite,
     InvokableTable,
     JsonParse,
-    JsonStringify,
     Machine,
-    MachineLimits,
     NativeCtx,
+    Program,
     RandInt,
     Value,
     XmlParse,
     XmlSerialize,
-    builtin_registry,
     caps_allows,
     data_limits,
-    effect_result_from_out,
+    embedding_authoring_registry,
     invokable_table,
     native_fault_code,
     parse_data_xml,
-    replace_root_contents,
+    parse_int,
     x_attr,
     x_tag,
+    x_text,
 )
 
 
 def usage() -> String:
     return String(
         "usage: mxrun program.xml [--data d.xml] [--rules r.xml] [--trace] "
-        + "[--allow pure,read,write,exec,net,none,all] [--root DIR]"
+        + "[--allow pure,read,write,exec,net,all] [--root DIR]"
     )
 
 
@@ -103,7 +100,6 @@ def native_table() -> InvokableTable:
         RandInt,
         Echo,
         JsonParse,
-        JsonStringify,
     ]()
 
 
@@ -117,83 +113,45 @@ def failure_envelope(code: String, message: String) raises -> String:
     return response.toString(pretty=True)
 
 
-def result_element(machine: Machine) raises -> XMLform:
-    var result = XMLform("result")
-    replace_root_contents(result, machine.result.copy())
-    return result^
-
-
 def success_envelope(machine: Machine) raises -> String:
     var response = XMLform("RESPONSE")
     _ = response.setAttribute("status", "SUCCESS")
     _ = response.setAttribute("corr", "")
     var meta = response.addElement("meta")
     _ = meta.setAttribute("steps", String(machine.steps))
-    _ = meta.setAttribute("expr", String(machine.expr_steps))
     var payload = response.addElement("payload")
-    _ = payload.appendChild(result_element(machine))
+    var result = payload.addElement("result")
+    if machine.has_result():
+        _ = result.setText(machine.result().canonical())
+    if machine.output_text().byte_length() > 0:
+        var output = payload.addElement("output")
+        _ = output.setText(machine.output_text())
     return response.toString(pretty=True)
 
 
 def fault_envelope(machine: Machine) raises -> String:
-    var line = 0
-    var col = 0
-    var tag = String("")
-    if machine.fault.node:
-        var node = machine.fault.node.value()
-        var pos = node.position()
-        if pos:
-            line = pos.value()[0]
-            col = pos.value()[1]
-        tag = x_tag(node)
     var response = XMLform("RESPONSE")
     _ = response.setAttribute("status", "FAILURE")
     _ = response.setAttribute("corr", "")
     var error = response.addElement("error")
     _ = error.setAttribute("code", machine.fault.code)
     _ = error.setAttribute("message", machine.fault.message)
-    _ = error.setAttribute("line", String(line))
-    _ = error.setAttribute("col", String(col))
-    _ = error.setAttribute("tag", tag)
+    _ = error.setAttribute("subcode", machine.fault.subcode)
     return response.toString(pretty=True)
 
 
 def trace_current(machine: Machine) raises:
-    if len(machine.stack) == 0:
-        print(String("step ") + String(machine.steps) + "  <none>", file=stderr)
-        return
-    var frame = machine.stack[len(machine.stack) - 1].copy()
-    if frame.cursor < 0:
-        print(String("step ") + String(machine.steps) + "  <none>", file=stderr)
-        return
-    var node: XMLform
-    if frame.doc == DOC_PROGRAM:
-        node = machine.program_ref[].program.tree.nodeById(frame.cursor)
-    elif frame.doc == DOC_RULES and machine.program_ref[].rules:
-        node = machine.program_ref[].rules.value().tree.nodeById(frame.cursor)
-    else:
-        print(String("step ") + String(machine.steps) + "  <none>", file=stderr)
-        return
-    var line = 0
-    var col = 0
-    var pos = node.position()
-    if pos:
-        line = pos.value()[0]
-        col = pos.value()[1]
-    var id = x_attr(node, "id", "")
-    var node_text = String("<") + x_tag(node)
-    if id.byte_length() > 0:
-        node_text = node_text + " id=" + id
-    node_text = node_text + ">"
+    var top = String("<none>")
+    if len(machine.stack) > 0:
+        var act = machine.stack[len(machine.stack) - 1].copy()
+        top = String(act.unit) + ":" + String(act.node)
     print(
         String("step ")
         + String(machine.steps)
         + "  "
-        + String(line)
-        + ":"
-        + String(col)
+        + String(machine.status)
         + "  "
-        + node_text,
+        + top,
         file=stderr,
     )
 
@@ -202,17 +160,16 @@ def resolve_effect(
     mut machine: Machine,
     table: InvokableTable,
     caps: Int,
-    ctx: NativeCtx,
+    native_ctx: NativeCtx,
 ) raises:
-    var request = machine.pending_effect.value().request.copy()
+    var effect = machine.pending_effect.value().copy()
+    var request = effect.payload
     var tag = x_tag(request)
-    if tag == "message":
-        machine.resume(EffectResult.from_value(Value.from_text("fixture")))
-        return
     if tag != "invoke":
-        machine.resume_fault("state", "unsupported effect request")
+        machine.resume_fault("state", "unsupported effect request <" + tag + ">")
         return
-    var tool = atol(x_attr(request, "id", "-1"))
+    var tool = parse_int(x_attr(request, "id", "-1"))
+    var name = x_attr(request, "name", "")
     if not caps_allows(table.caps(tool), caps):
         machine.resume_fault("denied", "invoke capability not allowed")
         return
@@ -224,20 +181,22 @@ def resolve_effect(
             try:
                 input = XMLform.parse(child.text().copy(), data_limits())
             except:
-                machine.resume_fault(
-                    "type", "invoke input is not a single XML document"
-                )
+                machine.resume_fault("type", "invoke input is not a single XML document")
                 return
     if not found_input:
         machine.resume_fault("type", "invoke input is missing")
         return
     var output = XMLform("out")
     try:
-        table.invoke(tool, input, output, ctx.copy())
-        machine.resume(effect_result_from_out(output))
+        table.invoke(tool, input, output, native_ctx.copy())
     except e:
         var message = String(e)
         machine.resume_fault(native_fault_code(message), message)
+        return
+    if len(output) > 0 or len(output.attributeNames()) > 0:
+        machine.resume_effect(EffectResult.from_tree(output))
+    else:
+        machine.resume_effect(EffectResult.from_value(Value.from_text(x_text(output))))
 
 
 def run_case(
@@ -246,29 +205,28 @@ def run_case(
     rules_xml: String,
     caps: Int,
     trace: Bool,
-    ctx: NativeCtx,
+    native_ctx: NativeCtx,
 ) raises -> Tuple[String, Bool]:
     try:
         var data = parse_data_xml(data_xml)
-        var rules = Optional[XMLform]()
+        var sources = List[XMLform]()
+        sources.append(XMLform.parse(program_xml.copy()))
         if rules_xml.byte_length() > 0:
-            rules = XMLform.parse(rules_xml)
+            sources.append(XMLform.parse(rules_xml.copy()))
         var table = native_table()
-        var registry = builtin_registry(table, caps)
-        var machine = Machine(
-            XMLform.parse(program_xml),
-            data,
-            rules,
-            MachineLimits(),
-            registry^,
-        )
+        var registry = embedding_authoring_registry()
+        registry.invokable = table.copy()
+        registry.allowed_caps = caps
+        var frozen = registry.freeze()
+        var program = Program(sources^, frozen)
+        var machine = Machine(program^, data)
         while machine.status == STATUS_RUNNING or machine.status == STATUS_EFFECT:
             if trace:
                 trace_current(machine)
             if machine.status == STATUS_EFFECT:
-                resolve_effect(machine, table, caps, ctx.copy())
+                resolve_effect(machine, table, caps, native_ctx.copy())
             else:
-                _ = machine.step()
+                machine.run()
         if machine.status == STATUS_DONE:
             return success_envelope(machine), False
         if machine.status == STATUS_FAULTED:
@@ -278,15 +236,7 @@ def run_case(
         if machine.status == STATUS_SUSPENDED:
             code = String("budget")
             message = String("fuel exhausted")
-        elif machine.status == STATUS_EFFECT:
-            message = String("workflow parked on an unresolved effect")
-        var response = XMLform("RESPONSE")
-        _ = response.setAttribute("status", "FAILURE")
-        _ = response.setAttribute("corr", "")
-        var error = response.addElement("error")
-        _ = error.setAttribute("code", code)
-        _ = error.setAttribute("message", message)
-        return response.toString(pretty=True), True
+        return failure_envelope(code, message), True
     except e:
         return failure_envelope("static", String(e)), True
 
@@ -337,8 +287,8 @@ def main() raises:
     if rules_path.byte_length() > 0:
         rules_xml = read_text(rules_path)
     var caps = allow_caps(allow)
-    var ctx = NativeCtx(root)
-    var result = run_case(program_xml, data_xml, rules_xml, caps, trace, ctx.copy())
+    var native_ctx = NativeCtx(root)
+    var result = run_case(program_xml, data_xml, rules_xml, caps, trace, native_ctx)
     print(result[0])
     if result[1]:
         raise Error("mxrun: workflow failed")

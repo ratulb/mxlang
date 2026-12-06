@@ -6,7 +6,7 @@ from mxlang import (
     CAP_PURE,
     STATUS_DONE,
     STATUS_EFFECT,
-    ActivationMachine,
+    Machine,
     Echo,
     EffectResult,
     FsRead,
@@ -51,7 +51,7 @@ def main() raises:
     var reg = target_authoring_registry()
     reg.invokable = invokable_table[XmlParse]()
     reg.allowed_caps = CAP_ALL
-    var m1 = ActivationMachine(
+    var m1 = Machine(
         XMLform.parse(
             "<SEQ><INVOKE_STATIC name='Xml.parse' into='p' from='payload'/>"
             "</SEQ>"
@@ -70,7 +70,7 @@ def main() raises:
     reg_denied.allowed_caps = CAP_PURE
     var denied = False
     try:
-        _ = ActivationMachine(
+        _ = Machine(
             XMLform.parse(
                 "<INVOKE_STATIC name='Fs.read' into='f' from='p'/>"
             ),
@@ -84,7 +84,7 @@ def main() raises:
     var reg_effect = target_authoring_registry()
     reg_effect.invokable = invokable_table[Echo]()
     reg_effect.allowed_caps = CAP_ALL
-    var m3 = ActivationMachine(
+    var m3 = Machine(
         XMLform.parse(
             "<INVOKE_STATIC name='Echo' into='e' from='payload'/>"
         ),
@@ -104,7 +104,7 @@ def main() raises:
     reg_missing.invokable = invokable_table[XmlParse]()
     var missing_into = False
     try:
-        _ = ActivationMachine(
+        _ = Machine(
             XMLform.parse(
                 "<INVOKE_STATIC name='Xml.parse'><TEXT>x</TEXT>"
                 "</INVOKE_STATIC>"

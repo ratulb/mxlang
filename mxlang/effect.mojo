@@ -1,4 +1,4 @@
-# `mxlang::KernelEffect` v1: the target slim effect `{kind, payload, seq}`.
+# `mxlang::Effect` v1: the target slim effect `{kind, payload, seq}`.
 #
 # Transitional name: the legacy wide `mxlang::Effect` still lives in
 # `registry.mojo` with `request/into/scope/generation/effect_id/effect_seq`.
@@ -8,7 +8,7 @@
 from mxtree import XMLform
 
 
-struct KernelEffect(Copyable, Movable):
+struct Effect(Copyable, Movable):
     var kind: Int
     var payload: XMLform
     var seq: Int

@@ -1,7 +1,7 @@
 # Architecture — `mxlang` kernel, tags, providers (synced)
 
-**Status:** non-normative companion. **Target contracts are landing beside the
-legacy engine; this page describes the target, not all of it is wired.** The
+**Status:** non-normative companion. **The target kernel is now the engine;
+not every VISION item is implemented yet.** The
 single source of truth is **`mxcore/docs/VISION.md`** (v0.5.4). This page
 summarizes the architecture **in sync with VISION**; it introduces no new
 vocabulary and no new contracts. For the lay-person guide,
@@ -185,13 +185,10 @@ Linked image. **`Registry` is not a field.** No `main=`. No `Compiled`. No
 `Task`. No `rule_defs`. No `DOC_RULES`. No `graph_mode`. No privileged `rules`
 second document.
 
-**Transitional name.** Today `mxlang::TargetProgram` is this linked image
-(`units`, `symbols`, `entry_unit`/`entry_node`, `frozen`), while the legacy
-`mxlang::Program` still holds one program `Unit` plus optional rules, graph
-`nodes`, string `entry`, `binding`, `rule_defs`, and an authoring
-`ArcPointer[Registry]`. `ActivationMachine` consumes `TargetProgram`;
-`Machine` consumes `Program`. There is no runtime mode switch; they are two
-entry points.
+**Implementation.** `mxlang::Program` (`mxlang/program.mojo`) is this linked
+image: `units`, `symbols`, `entry_unit`/`entry_node`, `frozen`. `mxlang::Machine`
+(`mxlang/activation_loop.mojo`) consumes it. The legacy `Program`/`Machine`
+engine has been removed.
 
 ### Callable unification
 
@@ -352,15 +349,15 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 
 ## 10. Honest status
 
-- **Two engines today.** Legacy `Program`+`Machine` (5 suites, `mxrun`,
-  examples) and target `TargetProgram`+`ActivationMachine` (9 suites). No mode
-  switch; the cutover is open. `mxlang` has no DB tags and no DB tests; DB is a
-  provider extension (`GET_DOCUMENT` etc. yield `<db>` effects).
-- **`mxlang`** seeded, unverified; current code still has `Doc`,`Frame`,
-  `Signal`,`StepResult`,`Registry.checks`,`check:Int`,wide `Effect`,kernel
-  `CAP_*`,`Machine.edit`,`rule_defs`,`DOC_RULES`,`before/after`. The legacy
-  named-node graph (`start`/`node`/`decision`/`end`, `next`, `graph_mode`,
-  `FR_GRAPH`) is removed.
+- **One engine today.** The target `Program`+`Machine` kernel. The legacy
+  `Program`/`Machine`/`Doc`/`Frame`/`Control` engine, graph mode, `SEND`, and
+  the rules document are removed. `mxlang` has no DB tags and no DB tests; DB
+  is a provider extension (`GET_DOCUMENT` etc. yield `<db>` effects).
+  Still missing from the target: capability names→bits, snapshot round-trip,
+  `EffectResult` named parts on resume, and full `OpSpec.validate` coverage.
+- **`mxlang`** kernel cut over. `CAP_*` integer constants still live in the
+  native provider layer (`invokables.mojo`); capability name→bit mapping is
+  still design-only.
   Not proven standalone. Not M1/M1.5/M2 yet.
 - **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
   importing `mxlang`. `mxcore` evidence, not spec.
