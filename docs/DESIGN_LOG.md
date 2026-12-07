@@ -2122,3 +2122,15 @@ carries capability bits), so there is no cap-name validation at freeze.
 - `tests/test_generation.mojo` (29 checks) covers identity, fingerprint
   fail-closed, boundary rejection, entry swap, data preservation, and old-handle
   lifetime.
+
+## Stage 1: program pinning invariants
+
+- Supersedes the swap bullets above: `swap_program`, `pending_generation`, and
+  the drain path are removed. A `Machine` pins exactly one `CodeHandle` for its
+  lifetime and never mutates `code`/`generation` after construction;
+  `generation` is a diagnostic label only. A parked effect resumes on the
+  issuing program, and the last handle release drops the `CodeView` through
+  `ArcPointer`. Op/native/effect fingerprint or content-hash mismatch fails
+  closed at install. `tests/test_generation.mojo` (34 checks) covers pin
+  identity across run/park/resume, a handle outliving its machine, per-machine
+  program isolation, and every fail-closed path.
