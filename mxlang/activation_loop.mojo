@@ -161,7 +161,6 @@ def _install_program(var program: Program) raises -> CodeHandle:
 struct Machine(Movable):
     var code: CodeHandle
     var generation: Int
-    var pending_generation: Int
     var ctx: TagCtx
     var stack: List[Activation]
     var unwinds: UnwindStack
@@ -173,7 +172,6 @@ struct Machine(Movable):
     var pending_effect: Optional[Effect]
     var fault: Fault
     var started: Bool
-    var running: Bool
 
     def __init__(
         out self,
@@ -195,7 +193,6 @@ struct Machine(Movable):
         var generation = program.generation
         self.code = _install_program(program^)
         self.generation = generation
-        self.pending_generation = -1
         self.directive_unit = self.code.ptr[].entry_unit
         self.ctx = TagCtx(
             data^,
@@ -213,7 +210,6 @@ struct Machine(Movable):
         self.pending_effect = Optional[Effect]()
         self.fault = Fault()
         self.started = False
-        self.running = False
         self._apply_code()
 
     def _apply_code(mut self):
@@ -233,32 +229,6 @@ struct Machine(Movable):
 
     def entry(self) -> Tuple[Int, Int]:
         return self.code.entry()
-
-    def _require_swap_boundary(self) raises:
-        if self.running:
-            raise Error("state: swap_program inside run")
-        if self.pending_effect:
-            raise Error("state: swap_program with a pending effect")
-        if len(self.stack) != 0:
-            raise Error("state: swap_program with active activations")
-        if self.unwinds.len() != 0:
-            raise Error("state: swap_program with active unwinds")
-        if self.pending.code == DIRECTIVE_PUSH:
-            raise Error("state: swap_program while a PUSH is pending")
-
-    def swap_program(mut self, var program: Program) raises:
-        self._require_swap_boundary()
-        # Install the program's generation label, but never reuse the current
-        # one: a parked effect must always be able to detect a swap.
-        var next_generation = program.generation
-        if next_generation == self.generation:
-            next_generation = self.generation + 1
-        var code = _install_program(program^)
-        self.code = code^
-        self.generation = next_generation
-        self.pending_generation = -1
-        self.directive_unit = self.code.ptr[].entry_unit
-        self._apply_code()
 
     def data(self) raises -> XMLform:
         return self.ctx.data.copy()
@@ -407,13 +377,7 @@ struct Machine(Movable):
     def run(mut self) raises:
         if self.status != STATUS_RUNNING:
             return
-        self.running = True
-        try:
-            self._run_body()
-        except e:
-            self.running = False
-            raise e
-        self.running = False
+        self._run_body()
 
     def _run_body(mut self) raises:
         var d: Directive
@@ -476,7 +440,6 @@ struct Machine(Movable):
                         self._fail("state", String(e))
                         return
                     self.pending = Directive(DIRECTIVE_STAY)
-                    self.pending_generation = self.generation
                     self.status = STATUS_EFFECT
                     return
                 elif d.code == DIRECTIVE_PASS:
@@ -492,20 +455,9 @@ struct Machine(Movable):
                     return
                 continue
 
-    def _require_pending_generation(self) raises:
-        if self.pending_generation != self.generation:
-            raise Error(
-                "state: pending effect generation "
-                + String(self.pending_generation)
-                + " does not match machine generation "
-                + String(self.generation)
-            )
-
     def resume_fault(mut self, code: String, message: String) raises:
         if self.status != STATUS_EFFECT:
             raise Error("state: resume_fault without a pending effect")
-        self._require_pending_generation()
-        self.pending_generation = -1
         self.pending_effect = Optional[Effect]()
         self.status = STATUS_RUNNING
         self._set_error(code + ": " + message)
@@ -515,8 +467,6 @@ struct Machine(Movable):
     def resume_effect(mut self, result: EffectResult) raises:
         if self.status != STATUS_EFFECT:
             raise Error("state: resume_effect without a pending effect")
-        self._require_pending_generation()
-        self.pending_generation = -1
         self.ctx.set_result(result)
         self.pending_effect = Optional[Effect]()
         self.status = STATUS_RUNNING
