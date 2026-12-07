@@ -100,6 +100,7 @@ def xrule_symbols(unit: Unit, unit_idx: Int) raises -> List[Symbol]:
 struct XRule:
     @staticmethod
     def register(mut reg: Registry):
+        reg.set_provider("xrule", "1")
         reg.register_symbol_source(xrule_symbols)
         reg.register_op(
             OpSpec(

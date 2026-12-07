@@ -11,6 +11,7 @@ from .common import (
     FLOAT_INT_MIN,
     FLOAT_INT_LIMIT,
     parse_data_xml,
+    fnv1a,
     E_NUM,
     E_TEXT,
     E_GET,
@@ -112,6 +113,7 @@ from .capability import (
     standard_capabilities,
 )
 from .program import Program
+from .code_view import CodeHandle, CodeView
 from .activation import Activation
 from .activation_loop import (
     Machine,
@@ -267,8 +269,10 @@ from .op_spec import (
 from .registry import (
     FrozenRegistry,
     Registry,
-    fnv1a,
+    effect_fingerprint,
+    native_fingerprint,
     op_fingerprint,
+    verify_fingerprints,
 )
 from .fault import (
     Fault,

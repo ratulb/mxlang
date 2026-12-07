@@ -5,8 +5,8 @@
 from mxtree import XMLform
 
 from .registry import FrozenRegistry
-from .tag_ctx import TagCtx
-from .unit import Unit
+from .tag_ctx import EvalChildFn, TagCtx
+from .unit import Symbol, Unit
 
 
 def _collect_elements(node: XMLform, mut out: List[XMLform]) raises:
@@ -28,9 +28,14 @@ def validate_unit(unit: Unit, frozen: FrozenRegistry) raises:
     var nodes = List[XMLform]()
     _collect_elements(unit.tree, nodes)
     var ctx = TagCtx(XMLform("data"))
-    ctx.set_unit(unit.copy())
-    ctx.set_natives(frozen.native_table.copy(), frozen.allowed_caps)
-    ctx.set_effects(frozen.effect_table.copy())
+    ctx.set_code(
+        unit.copy(),
+        List[EvalChildFn](),
+        List[Symbol](),
+        frozen.native_table.copy(),
+        frozen.allowed_caps,
+        frozen.effect_table.copy(),
+    )
     for node in nodes:
         var node_id = node.nodeId()
         if node_id < 0 or node_id >= len(unit.binding):

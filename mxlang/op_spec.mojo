@@ -62,6 +62,8 @@ struct OpSpec(Copyable, Movable):
     var tag: String
     var attrs: String
     var grammar: String
+    var provider: String
+    var version: String
     var validate: ValidateFn
     var eval: EvalFn
     var exec: ExecFn
@@ -80,10 +82,14 @@ struct OpSpec(Copyable, Movable):
         enter: EnterFn = noop_enter,
         resume: ResumeFn = noop_resume,
         unwind: UnwindFn = noop_unwind,
+        provider: String = "",
+        version: String = "",
     ):
         self.tag = tag.copy()
         self.attrs = attrs.copy()
         self.grammar = grammar.copy()
+        self.provider = provider.copy()
+        self.version = version.copy()
         self.validate = validate
         self.eval = eval
         self.exec = exec

@@ -2,6 +2,7 @@
 # `FrozenRegistry` (dense op table + native table + effect names + fingerprints).
 from mxtree import XMLform
 from .capability import CAP_ALL
+from .common import fnv1a
 from .invokables import Invokable, InvokableTable, NativeSpec, native_spec
 from .op_spec import OpSpec
 from .unit import Symbol, Unit
@@ -15,6 +16,7 @@ struct FrozenRegistry(Copyable, Movable):
     var native_table: InvokableTable
     var op_fingerprint: String
     var native_fingerprint: String
+    var effect_fingerprint: String
     var allowed_caps: Int
     var effect_table: List[String]
     var symbol_sources: List[SymbolSourceFn]
@@ -25,6 +27,7 @@ struct FrozenRegistry(Copyable, Movable):
         native_table: InvokableTable,
         op_fingerprint: String,
         native_fingerprint: String,
+        effect_fingerprint: String,
         allowed_caps: Int,
         effect_table: List[String],
         symbol_sources: List[SymbolSourceFn],
@@ -33,6 +36,7 @@ struct FrozenRegistry(Copyable, Movable):
         self.native_table = native_table.copy()
         self.op_fingerprint = op_fingerprint.copy()
         self.native_fingerprint = native_fingerprint.copy()
+        self.effect_fingerprint = effect_fingerprint.copy()
         self.allowed_caps = allowed_caps
         self.effect_table = effect_table.copy()
         self.symbol_sources = symbol_sources.copy()
@@ -67,19 +71,51 @@ def _sort_ops(mut specs: List[OpSpec]):
                 specs[j] = tmp.copy()
 
 
-def fnv1a(text: String) -> String:
-    var h: UInt64 = 14695981039346656037
-    for b in text.bytes():
-        h ^= UInt64(b)
-        h *= 1099511628211
-    return String(h)
-
-
 def op_fingerprint(specs: List[OpSpec]) -> String:
     var s = String("")
     for spec in specs:
-        s += spec.tag + "\x1f" + spec.attrs + "\x1f" + spec.grammar + "\x1e"
+        s += (
+            spec.tag
+            + "\x1f"
+            + spec.attrs
+            + "\x1f"
+            + spec.grammar
+            + "\x1f"
+            + spec.provider
+            + "\x1f"
+            + spec.version
+            + "\x1e"
+        )
     return fnv1a(s)
+
+
+def native_fingerprint(entries: List[NativeSpec], allowed_caps: Int) -> String:
+    var s = String("")
+    for entry in entries:
+        var flag = String("0")
+        if entry.is_effect:
+            flag = String("1")
+        s += entry.name + "\x1f" + String(entry.caps) + "\x1f" + flag + "\x1e"
+    s += "\x1f" + String(allowed_caps)
+    return fnv1a(s)
+
+
+def effect_fingerprint(names: List[String]) -> String:
+    var s = String("")
+    for name in names:
+        s += name + "\x1e"
+    return fnv1a(s)
+
+
+def verify_fingerprints(frozen: FrozenRegistry) raises:
+    if frozen.op_fingerprint != op_fingerprint(frozen.op_table):
+        raise Error("static: op fingerprint mismatch")
+    if frozen.native_fingerprint != native_fingerprint(
+        frozen.native_table.entries, frozen.allowed_caps
+    ):
+        raise Error("static: native fingerprint mismatch")
+    if frozen.effect_fingerprint != effect_fingerprint(frozen.effect_table):
+        raise Error("static: effect fingerprint mismatch")
 
 
 struct Registry(Copyable, Movable):
@@ -89,6 +125,8 @@ struct Registry(Copyable, Movable):
     var allowed_caps: Int
     var effect_names: List[String]
     var symbol_sources: List[SymbolSourceFn]
+    var provider: String
+    var provider_version: String
 
     def __init__(out self):
         self.target_specs = List[OpSpec]()
@@ -97,6 +135,8 @@ struct Registry(Copyable, Movable):
         self.allowed_caps = CAP_ALL
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
+        self.provider = String("")
+        self.provider_version = String("")
 
     def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
         self.target_specs = List[OpSpec]()
@@ -105,6 +145,12 @@ struct Registry(Copyable, Movable):
         self.allowed_caps = allowed_caps
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
+        self.provider = String("")
+        self.provider_version = String("")
+
+    def set_provider(mut self, name: String, version: String):
+        self.provider = name.copy()
+        self.provider_version = version.copy()
 
     def register_effect(mut self, tag: String) -> Int:
         for i in range(len(self.effect_names)):
@@ -115,7 +161,12 @@ struct Registry(Copyable, Movable):
         return id
 
     def register_op(mut self, spec: OpSpec):
-        self.target_specs.append(spec.copy())
+        var stamped = spec.copy()
+        if stamped.provider.byte_length() == 0:
+            stamped.provider = self.provider.copy()
+        if stamped.version.byte_length() == 0:
+            stamped.version = self.provider_version.copy()
+        self.target_specs.append(stamped^)
 
     def register_native(mut self, spec: NativeSpec):
         self.native_specs.append(spec.copy())
@@ -140,7 +191,8 @@ struct Registry(Copyable, Movable):
             op_table.copy(),
             native_table,
             op_fingerprint(op_table),
-            fnv1a(String(self.allowed_caps)),
+            native_fingerprint(native_table.entries, self.allowed_caps),
+            effect_fingerprint(self.effect_names),
             self.allowed_caps,
             self.effect_names.copy(),
             self.symbol_sources.copy(),

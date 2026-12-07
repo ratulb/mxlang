@@ -116,12 +116,24 @@ struct TagCtx(Movable):
         self.blobs = List[XMLform]()
         self.output = List[String]()
 
-    def set_natives(mut self, table: InvokableTable, allowed_caps: Int):
-        self.natives = Optional[InvokableTable](table.copy())
+    def set_code(
+        mut self,
+        var unit: Unit,
+        var eval_ops: List[EvalChildFn],
+        symbols: List[Symbol],
+        var natives: InvokableTable,
+        allowed_caps: Int,
+        effect_names: List[String],
+    ):
+        # One atomic install: these fields are one generation's code and must
+        # never be observed half-replaced.
+        self.unit = Optional[Unit](unit^)
+        self.eval_ops = eval_ops^
+        self.symbols = symbols.copy()
+        self.natives = Optional[InvokableTable](natives^)
         self.allowed_caps = allowed_caps
-
-    def set_effects(mut self, names: List[String]):
-        self.effect_names = names.copy()
+        self.effect_names = effect_names.copy()
+        self.call_unit = -1
 
     def effect_kind(self, name: String) raises -> Int:
         for i in range(len(self.effect_names)):
@@ -179,9 +191,6 @@ struct TagCtx(Movable):
     def close_scope(mut self, handle: Int):
         self.scopes.close(handle)
 
-    def set_symbols(mut self, symbols: List[Symbol]):
-        self.symbols = symbols.copy()
-
     def take_call_unit(mut self) -> Int:
         var unit = self.call_unit
         self.call_unit = -1
@@ -195,10 +204,6 @@ struct TagCtx(Movable):
         if not self.has_call_value:
             raise Error("mxlang::TagCtx no call value")
         return self.call_value.copy()
-
-    def set_eval(mut self, var unit: Unit, var ops: List[EvalChildFn]):
-        self.unit = Optional[Unit](unit^)
-        self.eval_ops = ops^
 
     def eval(mut self, node: XMLform) raises -> Value:
         if len(self.eval_ops) > 0:

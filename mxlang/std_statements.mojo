@@ -561,6 +561,7 @@ def target_halt_exec(
 struct StdStatements:
     @staticmethod
     def register(mut reg: Registry):
+        reg.set_provider("std.statements", "1")
         reg.register_op(
             OpSpec(
                 "SEQ",

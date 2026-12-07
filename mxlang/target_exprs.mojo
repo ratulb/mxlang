@@ -439,6 +439,7 @@ def target_trunc_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
 struct StdExpressions:
     @staticmethod
     def register(mut reg: Registry):
+        reg.set_provider("std.expressions", "1")
         reg.register_op(OpSpec("NUM", "", "", validate=target_num_validate, eval=target_num_eval))
         reg.register_op(OpSpec("TEXT", "", "", eval=target_text_eval))
         reg.register_op(OpSpec("CHAR", "code", "", eval=target_char_eval))

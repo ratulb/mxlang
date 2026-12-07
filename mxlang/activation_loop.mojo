@@ -25,6 +25,7 @@
 from mxtree import XMLform
 
 from .activation import Activation
+from .code_view import CodeHandle, CodeView
 from .common import (
     KIND_BOOL,
     KIND_FLOAT,
@@ -54,12 +55,12 @@ from .fault import Fault
 from .numbers import Value
 from .op_spec import OpSpec
 from .paths import get_path, replace_path_contents, set_path
-from .registry import FrozenRegistry, Registry
+from .registry import FrozenRegistry, Registry, verify_fingerprints
 from .std_statements import StdStatements
 from .tag_ctx import EvalChildFn, TagCtx
 from .target_exprs import StdExpressions
 from .program import Program
-from .unit import Symbol, Unit
+from .unit import Symbol
 from .unwind import UNWIND_FAULT, UNWIND_RETURN, UnwindStack, UnwindState
 
 
@@ -133,15 +134,37 @@ def split_fault_parts(message: String) -> Tuple[String, String, String]:
 
 # ---- kernel ----------------------------------------------------------------
 
+def _code_view_from_program(var program: Program) -> CodeView:
+    var symbols = List[Symbol]()
+    for i in range(len(program.symbols)):
+        symbols.append(program.symbols[i].symbol())
+    var eval_ops = List[EvalChildFn]()
+    for i in range(len(program.frozen.op_table)):
+        eval_ops.append(program.frozen.op_table[i].eval)
+    return CodeView(
+        program.units.copy(),
+        symbols^,
+        program.frozen,
+        program.entry_unit,
+        program.entry_node,
+        eval_ops^,
+    )
+
+
+def _install_program(var program: Program) raises -> CodeHandle:
+    verify_fingerprints(program.frozen)
+    if program.content_hash != program._compute_content_hash():
+        raise Error("static: program content hash mismatch")
+    return CodeHandle(_code_view_from_program(program^))
+
+
 struct Machine(Movable):
-    var units: List[Unit]
-    var symbols: List[Symbol]
-    var frozen: FrozenRegistry
+    var code: CodeHandle
+    var generation: Int
+    var pending_generation: Int
     var ctx: TagCtx
     var stack: List[Activation]
     var unwinds: UnwindStack
-    var entry_unit: Int
-    var root: Int
     var directive_unit: Int
     var status: Int
     var steps: Int
@@ -150,6 +173,7 @@ struct Machine(Movable):
     var pending_effect: Optional[Effect]
     var fault: Fault
     var started: Bool
+    var running: Bool
 
     def __init__(
         out self,
@@ -160,38 +184,7 @@ struct Machine(Movable):
     ) raises:
         var sources = List[XMLform]()
         sources.append(tree^)
-        var program = Program(sources^, frozen)
-        self.units = program.units.copy()
-        self.symbols = List[Symbol]()
-        for i in range(len(program.symbols)):
-            self.symbols.append(program.symbols[i].symbol())
-        self.frozen = program.frozen.copy()
-        self.entry_unit = program.entry_unit
-        self.root = program.entry_node
-        self.directive_unit = self.entry_unit
-        self.ctx = TagCtx(
-            data^,
-            read_path=target_read_path,
-            write_path=target_write_path,
-            steps=0,
-            fuel=max_steps,
-        )
-        var eval_ops = List[EvalChildFn]()
-        for i in range(len(self.frozen.op_table)):
-            eval_ops.append(self.frozen.op_table[i].eval)
-        self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
-        self.ctx.set_symbols(self.symbols.copy())
-        self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
-        self.ctx.set_effects(self.frozen.effect_table.copy())
-        self.stack = List[Activation]()
-        self.unwinds = UnwindStack()
-        self.status = STATUS_RUNNING
-        self.steps = 0
-        self.max_steps = max_steps
-        self.pending = Directive(DIRECTIVE_DONE)
-        self.pending_effect = Optional[Effect]()
-        self.fault = Fault()
-        self.started = False
+        self = Machine(Program(sources^, frozen), data^, max_steps)
 
     def __init__(
         out self,
@@ -199,14 +192,11 @@ struct Machine(Movable):
         var data: XMLform,
         max_steps: Int = 100000,
     ) raises:
-        self.units = program.units.copy()
-        self.symbols = List[Symbol]()
-        for i in range(len(program.symbols)):
-            self.symbols.append(program.symbols[i].symbol())
-        self.frozen = program.frozen.copy()
-        self.entry_unit = program.entry_unit
-        self.root = program.entry_node
-        self.directive_unit = self.entry_unit
+        var generation = program.generation
+        self.code = _install_program(program^)
+        self.generation = generation
+        self.pending_generation = -1
+        self.directive_unit = self.code.ptr[].entry_unit
         self.ctx = TagCtx(
             data^,
             read_path=target_read_path,
@@ -214,13 +204,6 @@ struct Machine(Movable):
             steps=0,
             fuel=max_steps,
         )
-        var eval_ops = List[EvalChildFn]()
-        for i in range(len(self.frozen.op_table)):
-            eval_ops.append(self.frozen.op_table[i].eval)
-        self.ctx.set_eval(self.units[self.entry_unit].copy(), eval_ops^)
-        self.ctx.set_symbols(self.symbols.copy())
-        self.ctx.set_natives(self.frozen.native_table.copy(), self.frozen.allowed_caps)
-        self.ctx.set_effects(self.frozen.effect_table.copy())
         self.stack = List[Activation]()
         self.unwinds = UnwindStack()
         self.status = STATUS_RUNNING
@@ -230,6 +213,52 @@ struct Machine(Movable):
         self.pending_effect = Optional[Effect]()
         self.fault = Fault()
         self.started = False
+        self.running = False
+        self._apply_code()
+
+    def _apply_code(mut self):
+        var entry = self.code.ptr[].entry_unit
+        var unit = self.code.ptr[].units[entry].copy()
+        var eval_ops = self.code.ptr[].eval_ops.copy()
+        var symbols = self.code.ptr[].symbols.copy()
+        var natives = self.code.ptr[].frozen.native_table.copy()
+        var allowed_caps = self.code.ptr[].frozen.allowed_caps
+        var effect_names = self.code.ptr[].frozen.effect_table.copy()
+        self.ctx.set_code(
+            unit^, eval_ops^, symbols, natives^, allowed_caps, effect_names
+        )
+
+    def code_handle(self) -> CodeHandle:
+        return self.code.copy()
+
+    def entry(self) -> Tuple[Int, Int]:
+        return self.code.entry()
+
+    def _require_swap_boundary(self) raises:
+        if self.running:
+            raise Error("state: swap_program inside run")
+        if self.pending_effect:
+            raise Error("state: swap_program with a pending effect")
+        if len(self.stack) != 0:
+            raise Error("state: swap_program with active activations")
+        if self.unwinds.len() != 0:
+            raise Error("state: swap_program with active unwinds")
+        if self.pending.code == DIRECTIVE_PUSH:
+            raise Error("state: swap_program while a PUSH is pending")
+
+    def swap_program(mut self, var program: Program) raises:
+        self._require_swap_boundary()
+        # Install the program's generation label, but never reuse the current
+        # one: a parked effect must always be able to detect a swap.
+        var next_generation = program.generation
+        if next_generation == self.generation:
+            next_generation = self.generation + 1
+        var code = _install_program(program^)
+        self.code = code^
+        self.generation = next_generation
+        self.pending_generation = -1
+        self.directive_unit = self.code.ptr[].entry_unit
+        self._apply_code()
 
     def data(self) raises -> XMLform:
         return self.ctx.data.copy()
@@ -259,7 +288,7 @@ struct Machine(Movable):
         return self.ctx.call_tree_value()
 
     def _op_at(self, unit_idx: Int, node_id: Int) raises -> Int:
-        var unit = self.units[unit_idx].copy()
+        var unit = self.code.ptr[].units[unit_idx].copy()
         if node_id < 0 or node_id >= len(unit.binding):
             raise Error("state: bad node id " + String(node_id))
         var op = unit.binding[node_id]
@@ -269,20 +298,20 @@ struct Machine(Movable):
                 + x_tag(unit.tree.nodeById(node_id))
                 + ">"
             )
-        if op >= len(self.frozen.op_table):
+        if op >= len(self.code.ptr[].frozen.op_table):
             raise Error("state: bad op id " + String(op))
         return op
 
     def _spec_at(self, unit_idx: Int, node_id: Int) raises -> OpSpec:
         var op = self._op_at(unit_idx, node_id)
-        return self.frozen.op_table[op].copy()
+        return self.code.ptr[].frozen.op_table[op].copy()
 
     def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
         var op = self._op_at(unit_idx, node_id)
-        var unit = self.units[unit_idx].copy()
+        var unit = self.code.ptr[].units[unit_idx].copy()
         var act = Activation(op, node_id, scope=self.ctx.scope, unit=unit_idx)
         var node = unit.tree.nodeById(node_id)
-        var spec = self.frozen.op_table[op].copy()
+        var spec = self.code.ptr[].frozen.op_table[op].copy()
         self.directive_unit = unit_idx
         self.ctx.set_unit(unit^)
         var d = spec.exec(self.ctx, act, node)
@@ -298,7 +327,7 @@ struct Machine(Movable):
     def _resume_top(mut self) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var unit = self.units[act.unit].copy()
+        var unit = self.code.ptr[].units[act.unit].copy()
         var node = unit.tree.nodeById(act.node)
         var spec = self._spec_at(act.unit, act.node)
         self.directive_unit = act.unit
@@ -312,7 +341,7 @@ struct Machine(Movable):
     def _unwind_top(mut self, kind: Int) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var unit = self.units[act.unit].copy()
+        var unit = self.code.ptr[].units[act.unit].copy()
         var node = unit.tree.nodeById(act.node)
         var spec = self._spec_at(act.unit, act.node)
         self.directive_unit = act.unit
@@ -378,11 +407,20 @@ struct Machine(Movable):
     def run(mut self) raises:
         if self.status != STATUS_RUNNING:
             return
+        self.running = True
+        try:
+            self._run_body()
+        except e:
+            self.running = False
+            raise e
+        self.running = False
+
+    def _run_body(mut self) raises:
         var d: Directive
         if not self.started:
             self.started = True
             try:
-                d = self._start(self.entry_unit, self.root)
+                d = self._start(self.code.ptr[].entry_unit, self.code.ptr[].entry_node)
             except e:
                 self._set_error(String(e))
                 d = self._unwind(UNWIND_FAULT)
@@ -438,6 +476,7 @@ struct Machine(Movable):
                         self._fail("state", String(e))
                         return
                     self.pending = Directive(DIRECTIVE_STAY)
+                    self.pending_generation = self.generation
                     self.status = STATUS_EFFECT
                     return
                 elif d.code == DIRECTIVE_PASS:
@@ -453,9 +492,20 @@ struct Machine(Movable):
                     return
                 continue
 
+    def _require_pending_generation(self) raises:
+        if self.pending_generation != self.generation:
+            raise Error(
+                "state: pending effect generation "
+                + String(self.pending_generation)
+                + " does not match machine generation "
+                + String(self.generation)
+            )
+
     def resume_fault(mut self, code: String, message: String) raises:
         if self.status != STATUS_EFFECT:
             raise Error("state: resume_fault without a pending effect")
+        self._require_pending_generation()
+        self.pending_generation = -1
         self.pending_effect = Optional[Effect]()
         self.status = STATUS_RUNNING
         self._set_error(code + ": " + message)
@@ -465,6 +515,8 @@ struct Machine(Movable):
     def resume_effect(mut self, result: EffectResult) raises:
         if self.status != STATUS_EFFECT:
             raise Error("state: resume_effect without a pending effect")
+        self._require_pending_generation()
+        self.pending_generation = -1
         self.ctx.set_result(result)
         self.pending_effect = Optional[Effect]()
         self.status = STATUS_RUNNING

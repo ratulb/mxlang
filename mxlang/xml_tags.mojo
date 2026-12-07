@@ -136,6 +136,7 @@ def xml_exec(
 struct XmlTags:
     @staticmethod
     def register(mut reg: Registry):
+        reg.set_provider("xml", "1")
         reg.register_op(
             OpSpec("XML", "from into", "OP*", validate=xml_validate, exec=xml_exec)
         )

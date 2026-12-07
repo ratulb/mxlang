@@ -1,7 +1,7 @@
 # `mxlang::Unit`: one parsed source. `mxlang::Document` is data only.
-from mxtree import XMLform
+from mxtree import XMLform, canonical
 
-from .common import x_attr, x_tag
+from .common import fnv1a, x_attr, x_tag
 
 
 struct Symbol(Copyable, Movable):
@@ -20,6 +20,7 @@ struct Symbol(Copyable, Movable):
 struct Unit(Copyable, Movable):
     # `copy()` aliases the arena; `clone()` isolates. Parse once at the boundary.
     var tree: XMLform
+    var content_hash: String
     var kind: String
     var label: Int
     var symbols: List[Symbol]
@@ -28,6 +29,7 @@ struct Unit(Copyable, Movable):
 
     def __init__(out self, var tree: XMLform, label: Int = 0) raises:
         self.kind = x_tag(tree).copy()
+        self.content_hash = fnv1a(canonical(tree))
         self.tree = tree^
         self.label = label
         self.symbols = List[Symbol]()

@@ -180,6 +180,7 @@ def next_exec(
 struct Workflow:
     @staticmethod
     def register(mut reg: Registry):
+        reg.set_provider("workflow", "1")
         reg.register_op(
             OpSpec(
                 "workflow",

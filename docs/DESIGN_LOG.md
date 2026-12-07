@@ -2105,3 +2105,20 @@ Slices:
 
 No 10-native ceiling remains. Cap names are not part of a native entry (it
 carries capability bits), so there is no cap-name validation at freeze.
+
+## Generation-swap foundation
+
+- `Program` carries `generation` and `content_hash`; `Unit` carries a
+  canonical-XML content hash. Installed programs are treated as immutable.
+- `CodeView` bundles generation-scoped code (units, symbols, frozen registry,
+  entry, eval ops); `CodeHandle` is an `ArcPointer` so an old generation stays
+  alive while a host retains it.
+- `Machine` holds `code`, `generation`, and `pending_generation`; both
+  constructors install through `_install_program`, which verifies op, native,
+  and effect fingerprints.
+- `swap_program` only runs at a quiescent boundary: not inside `run()`, empty
+  activation and unwind stacks, no parked effect, no pending `PUSH`.
+- `Effect` stays slim; resume rejects a generation mismatch.
+- `tests/test_generation.mojo` (29 checks) covers identity, fingerprint
+  fail-closed, boundary rejection, entry swap, data preservation, and old-handle
+  lifetime.

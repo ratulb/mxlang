@@ -16,6 +16,14 @@ def parse_data_xml(var source: String) raises -> XMLform:
     return XMLform.parse(source^, data_limits())
 
 
+def fnv1a(text: String) -> String:
+    var h: UInt64 = 14695981039346656037
+    for b in text.bytes():
+        h ^= UInt64(b)
+        h *= 1099511628211
+    return String(h)
+
+
 comptime E_NUM = 0
 comptime E_TEXT = 1
 comptime E_GET = 2
