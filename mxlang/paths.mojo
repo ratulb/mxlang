@@ -307,8 +307,15 @@ def replace_path_contents_steps(
     data: XMLform, steps: List[PathStep], path: String, source: XMLform
 ) raises:
     var target = resolve_write_steps(data, steps, path)
-    _ = target.removeChildren()
     var text = source.text()
+    # A text-only source over a text-only target is an in-place update. Calling
+    # `removeChildren()` first would clear the text and force `setText()` to
+    # allocate a fresh text node on every write, growing the arena without
+    # bound for a long-lived document.
+    if len(source.children()) == 0 and len(target.children()) == 0:
+        _ = target.setText(text)
+        return
+    _ = target.removeChildren()
     for child in source.children():
         _ = target.appendChild(child.clone())
     if text.byte_length() > 0:
