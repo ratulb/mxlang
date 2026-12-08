@@ -507,6 +507,7 @@ def target_call_exec(
             raise Error("static: CALL ARG missing 'name'")
         ctx.bind_scope(call_scope, arg_name, ctx.eval(x_child(child, 0)))
     act.s0 = 1
+    act.s1 = ctx.push_result_swap()
     act.s2 = -1
     var in_path = x_attr(node, "in", "")
     if in_path.byte_length() > 0:
@@ -548,6 +549,10 @@ def target_call_resume(
         ctx.input = ctx.blob(act.s2)
         ctx.drop_blob(act.s2)
         act.s2 = -1
+    if act.s1 >= 0:
+        ctx.out_doc = ctx.blob(act.s1)
+        ctx.drop_blob(act.s1)
+        act.s1 = -1
     if act.scope > 0:
         ctx.close_scope(act.scope)
         act.scope = 0
@@ -564,6 +569,10 @@ def target_call_unwind(
         ctx.input = ctx.blob(act.s2)
         ctx.drop_blob(act.s2)
         act.s2 = -1
+    if act.s1 >= 0:
+        ctx.out_doc = ctx.blob(act.s1)
+        ctx.drop_blob(act.s1)
+        act.s1 = -1
     if act.scope > 0:
         ctx.close_scope(act.scope)
         act.scope = 0

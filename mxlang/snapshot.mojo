@@ -39,7 +39,7 @@ from .unit import Symbol, Unit
 from .unwind import UnwindState
 
 
-comptime SNAPSHOT_VERSION = 1
+comptime SNAPSHOT_VERSION = 2
 
 
 # ---- small node helpers -----------------------------------------------------
@@ -381,6 +381,7 @@ def encode_machine_snapshot(machine: Machine) raises -> XMLform:
     _encode_tree(ctx_node, "data", machine.ctx.data)
     _encode_tree(ctx_node, "input", machine.ctx.input)
     _encode_tree(ctx_node, "message", machine.ctx.message)
+    _encode_tree(ctx_node, "result", machine.ctx.out_doc)
     _encode_scopes(ctx_node, machine.ctx.scopes)
     var blobs = ctx_node.addElement("blobs")
     for i in range(len(machine.ctx.blobs)):
@@ -502,6 +503,7 @@ def decode_machine_snapshot(
     machine.ctx.pending_effect = _decode_opt_effect(ctx_node, "pending_effect")
     machine.ctx.input = _decode_tree(_required_child(ctx_node, "input"))
     machine.ctx.message = _decode_tree(_required_child(ctx_node, "message"))
+    machine.ctx.out_doc = _decode_tree(_required_child(ctx_node, "result"))
     machine.ctx.scopes = _decode_scopes(_required_child(ctx_node, "scopes"))
     machine.ctx.blobs = List[XMLform]()
     var blobs = _required_child(ctx_node, "blobs")

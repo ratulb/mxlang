@@ -55,6 +55,7 @@ struct TagCtx(Movable):
     var data: XMLform
     var input: XMLform
     var message: XMLform
+    var out_doc: XMLform
     var eval_child: EvalChildFn
     var read_path: ReadPathFn
     var write_path: WritePathFn
@@ -104,6 +105,7 @@ struct TagCtx(Movable):
         self.data = data^
         self.input = XMLform("in")
         self.message = XMLform("msg")
+        self.out_doc = XMLform("out")
         self.eval_child = eval_child
         self.read_path = read_path
         self.write_path = write_path
@@ -197,6 +199,11 @@ struct TagCtx(Movable):
     def push_input_swap(mut self) raises -> Int:
         self.blobs.append(self.input.copy())
         self.input = XMLform("in")
+        return len(self.blobs) - 1
+
+    def push_result_swap(mut self) raises -> Int:
+        self.blobs.append(self.out_doc.copy())
+        self.out_doc = XMLform("out")
         return len(self.blobs) - 1
 
     def blob(self, index: Int) raises -> XMLform:

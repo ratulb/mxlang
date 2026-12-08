@@ -51,7 +51,13 @@ from .limits import MachineLimits
 from .effect_result import EffectResult
 from .fault import Fault
 from .numbers import Value
-from .paths import get_path_steps, replace_path_contents_steps
+from .paths import (
+    PathStep,
+    get_path_steps,
+    replace_path_contents_steps,
+    replace_root_contents,
+    split_root,
+)
 from .registry import FrozenRegistry, Registry, verify_fingerprints
 from .std_statements import StdStatements
 from .tag_ctx import EvalChildFn, TagCtx
@@ -64,31 +70,53 @@ from .unwind import UNWIND_FAULT, UNWIND_RETURN, UnwindStack, UnwindState
 # ---- kernel-provided TagCtx callbacks (no hidden state) --------------------
 
 def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
-    if path == "$in":
-        return Optional[XMLform](ctx.input.copy())
-    if path == "$msg":
-        return Optional[XMLform](ctx.message.copy())
-    if path.startswith("$in/"):
+    var parts = split_root(path)
+    var root = parts[0]
+    var rest = parts[1]
+    if root == "$in":
+        if rest.byte_length() == 0:
+            return Optional[XMLform](ctx.input.copy())
         return get_path_steps(
-            ctx.input, ctx.cached_steps(String(path[byte=4:path.byte_length()]))
+            ctx.input, ctx.cached_steps(rest)
         )
-    if path.startswith("$msg/"):
+    if root == "$msg":
+        if rest.byte_length() == 0:
+            return Optional[XMLform](ctx.message.copy())
         return get_path_steps(
-            ctx.message, ctx.cached_steps(String(path[byte=5:path.byte_length()]))
+            ctx.message, ctx.cached_steps(rest)
+        )
+    if root == "$out":
+        if rest.byte_length() == 0:
+            return Optional[XMLform](ctx.out_doc.copy())
+        return get_path_steps(
+            ctx.out_doc, ctx.cached_steps(rest)
         )
     return get_path_steps(ctx.data, ctx.cached_steps(path))
 
 
-def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
-    if path == "$in" or path.startswith("$in/") or path == "$msg" or path.startswith("$msg/"):
-        raise Error("static: root is read-only")
-    var steps = ctx.cached_steps(path)
+def _write_doc(mut doc: XMLform, steps: List[PathStep], path: String, tree: XMLform) raises:
     if x_count(tree) == 0 and len(tree.attributeNames()) == 0:
         var box = XMLform("v")
         _ = box.setText(x_text(tree))
-        replace_path_contents_steps(ctx.data, steps, path, box)
+        replace_path_contents_steps(doc, steps, path, box)
     else:
-        replace_path_contents_steps(ctx.data, steps, path, tree)
+        replace_path_contents_steps(doc, steps, path, tree)
+
+
+def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
+    var parts = split_root(path)
+    var root = parts[0]
+    var rest = parts[1]
+    if root == "$in" or root == "$msg":
+        raise Error("static: root is read-only")
+    if root == "$out":
+        if rest.byte_length() == 0:
+            replace_root_contents(ctx.out_doc, tree)
+            return
+        _write_doc(ctx.out_doc, ctx.cached_steps(rest), rest, tree)
+        return
+    var steps = ctx.cached_steps(path)
+    _write_doc(ctx.data, steps, path, tree)
 
 
 # ---- standard target ops for this slice ------------------------------------
@@ -220,6 +248,11 @@ struct Machine(Movable):
         self.started = False
         self._apply_code()
 
+    def restart(mut self) raises:
+        # Delivery boundary: drop the previous run's scope, result, output, and
+        # fault but keep the machine's data document.
+        self.reset()
+
     def reset(mut self) raises:
         var data = self.ctx.data.copy()
         self.unit_index = -1
@@ -269,6 +302,19 @@ struct Machine(Movable):
 
     def data(self) raises -> XMLform:
         return self.ctx.data.copy()
+
+    def replace_data(mut self, data: XMLform) raises:
+        self.ctx.data = data.clone()
+
+    def result_doc(self) -> XMLform:
+        return self.ctx.out_doc.copy()
+
+    def set_scope(mut self, input: XMLform, message: XMLform) raises:
+        # The host scope of one delivery: `$in` and `$msg` are replaced and the
+        # effect sequence restarts. Call at a delivery boundary, not mid-run.
+        self.ctx.input = input.clone()
+        self.ctx.message = message.clone()
+        self.ctx.effect_seq = 0
 
     def fault_code(self) -> String:
         return self.fault.code.copy()
@@ -382,6 +428,7 @@ struct Machine(Movable):
             self.unwinds.refresh(kind, self.fault)
         var state = self.unwinds.pop()
         if state.kind == UNWIND_RETURN:
+            self._mirror_return()
             self.status = STATUS_DONE
             return Directive(DIRECTIVE_DONE)
         if state.kind != UNWIND_FAULT or state.fault.code.byte_length() == 0:
@@ -390,6 +437,14 @@ struct Machine(Movable):
             self.fault.step = self.steps
         self.status = STATUS_FAULTED
         return Directive(DIRECTIVE_DONE)
+
+    def _mirror_return(mut self) raises:
+        # A top-level RETURN commits into the writable `$out` result document,
+        # matching the bundled engine; a CALL consumes its own RETURN first.
+        if self.ctx.has_return_tree:
+            replace_root_contents(self.ctx.out_doc, self.ctx.returned_tree())
+        elif self.ctx.has_return:
+            _ = self.ctx.out_doc.setText(self.ctx.returned_value().canonical())
 
     def _set_error(mut self, message: String):
         var parts = split_fault_parts(message)

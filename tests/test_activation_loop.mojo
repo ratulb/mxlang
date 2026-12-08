@@ -1155,6 +1155,52 @@ def main() raises:
         break
     t.check("eval surface", m60.eval_int(eval_node) == 5)
 
+    # `$out`: writable result document; CALL gets its own and restores it.
+    var out_sources = List[XMLform]()
+    out_sources.append(
+        XMLform.parse(
+            "<SEQ><SET path=\"$out/before\"><TEXT>b</TEXT></SET>"
+            "<CALL rule=\"w\"/>"
+            "<SET path=\"$out/after\"><TEXT>a</TEXT></SET></SEQ>"
+        )
+    )
+    out_sources.append(
+        XMLform.parse(
+            "<SEQ name=\"w\"><SET path=\"$out/inside\"><TEXT>i</TEXT></SET></SEQ>"
+        )
+    )
+    var m61 = Machine(
+        Program(out_sources^, target_registry()), XMLform("data")
+    )
+    m61.run()
+    var out_doc = m61.result_doc()
+    t.check("$out DONE", m61.status == STATUS_DONE)
+    t.check("$out before kept", path_text(out_doc, "before") == "b")
+    t.check("$out call isolated", path_text(out_doc, "inside") == "")
+    t.check("$out after kept", path_text(out_doc, "after") == "a")
+
+    var m62 = Machine(
+        XMLform.parse("<RETURN><TEXT>7</TEXT></RETURN>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    m62.run()
+    t.check("return mirrors into $out", x_text(m62.result_doc()) == "7")
+
+    var m63 = Machine(
+        XMLform.parse(
+            "<SEQ><SET path=\"x\"><TEXT>1</TEXT></SET>"
+            "<SET path=\"$out/y\"><TEXT>2</TEXT></SET></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m63.run()
+    m63.set_scope(XMLform.parse("<in><a>2</a></in>"), XMLform("msg"))
+    m63.restart()
+    t.check("restart clears $out", path_text(m63.result_doc(), "y") == "")
+    t.check("restart keeps data", path_text(m63.data(), "x") == "1")
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")

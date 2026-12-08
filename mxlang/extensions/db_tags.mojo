@@ -139,7 +139,7 @@ def _write_target(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     if target.startswith("$this/"):
         var rest = String(target[byte=6:target.byte_length()])
         target = rest
-    if target.startswith("$in") or target.startswith("$msg") or target.startswith("$out"):
+    if target.startswith("$in") or target.startswith("$msg"):
         raise Error("static: root is read-only: '" + path + "'")
     ctx.write(target, tree)
 
