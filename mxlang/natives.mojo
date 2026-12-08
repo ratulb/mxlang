@@ -2,7 +2,6 @@ from std.os import getenv
 
 from mxtree import XMLform, valid_text, parse_json, stringify_json
 from .common import x_tag
-from .capability import CAP_PURE, CAP_READ, CAP_WRITE
 from .invokables import Invokable
 from .native_ctx import NativeCtx
 from .paths import replace_root_contents
@@ -39,7 +38,7 @@ def native_tree(output: XMLform, tree: XMLform) raises:
 
 struct XmlParse(Invokable):
     comptime NAME: StaticString = "Xml.parse"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -51,7 +50,7 @@ struct XmlParse(Invokable):
 
 struct XmlSerialize(Invokable):
     comptime NAME: StaticString = "Xml.serialize"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -63,7 +62,7 @@ struct XmlSerialize(Invokable):
 
 struct FsRead(Invokable):
     comptime NAME: StaticString = "Fs.read"
-    comptime CAPS: Int = CAP_READ
+    comptime CAPS: StaticString = "read"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -81,7 +80,7 @@ struct FsRead(Invokable):
 
 struct FsWrite(Invokable):
     comptime NAME: StaticString = "Fs.write"
-    comptime CAPS: Int = CAP_WRITE
+    comptime CAPS: StaticString = "write"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -95,7 +94,7 @@ struct FsWrite(Invokable):
 
 struct FsExists(Invokable):
     comptime NAME: StaticString = "Fs.exists"
-    comptime CAPS: Int = CAP_READ
+    comptime CAPS: StaticString = "read"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -108,7 +107,7 @@ struct FsExists(Invokable):
 
 struct EnvGet(Invokable):
     comptime NAME: StaticString = "Env.get"
-    comptime CAPS: Int = CAP_READ
+    comptime CAPS: StaticString = "read"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -121,7 +120,7 @@ struct EnvGet(Invokable):
 
 struct RandInt(Invokable):
     comptime NAME: StaticString = "Rand.int"
-    comptime CAPS: Int = CAP_READ
+    comptime CAPS: StaticString = "read"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -139,7 +138,7 @@ struct RandInt(Invokable):
 
 struct JsonParse(Invokable):
     comptime NAME: StaticString = "Json.parse"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -150,7 +149,7 @@ struct JsonParse(Invokable):
 
 struct JsonStringify(Invokable):
     comptime NAME: StaticString = "Json.stringify"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -161,7 +160,7 @@ struct JsonStringify(Invokable):
 
 struct Echo(Invokable):
     comptime NAME: StaticString = "Echo"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod

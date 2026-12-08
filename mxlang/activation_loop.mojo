@@ -25,6 +25,7 @@
 from mxtree import XMLform
 
 from .activation import Activation
+from .capability import standard_capabilities
 from .code_view import CodeHandle, CodeView
 from .common import (
     STATUS_DONE,
@@ -124,6 +125,7 @@ def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
 
 def target_authoring_registry() raises -> Registry:
     var reg = Registry()
+    reg.register_capabilities(standard_capabilities())
     _ = reg.register_effect("invoke")
     StdStatements.register(reg)
     StdExpressions.register(reg)
@@ -282,7 +284,7 @@ struct Machine(Movable):
         var eval_ops = self.code.ptr[].eval_ops.copy()
         var symbols = self.code.ptr[].symbols.copy()
         var natives = self.code.ptr[].frozen.native_table.copy()
-        var allowed_caps = self.code.ptr[].frozen.allowed_caps
+        var allowed_caps = self.code.ptr[].frozen.allowed_caps.copy()
         var effect_names = self.code.ptr[].frozen.effect_table.copy()
         self.ctx.set_code(
             unit^, eval_ops^, symbols, natives^, allowed_caps, effect_names

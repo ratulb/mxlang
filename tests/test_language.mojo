@@ -10,9 +10,6 @@ from std.math import isfinite
 
 from mxtree import XMLform
 from mxlang import (
-    CAP_ALL,
-    CAP_PURE,
-    CAP_WRITE,
     KIND_FLOAT,
     STATUS_DONE,
     STATUS_EFFECT,
@@ -25,7 +22,10 @@ from mxlang import (
     NativeCtx,
     Program,
     Value,
+    CapabilitySet,
+    all_capabilities,
     canonical_float,
+    capability_policy,
     embedding_authoring_registry,
     get_path,
     native_spec,
@@ -65,7 +65,7 @@ struct Tally(Movable):
 
 struct Echo(Invokable):
     comptime NAME: StaticString = "Echo"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -76,7 +76,7 @@ struct Echo(Invokable):
 
 struct Writer(Invokable):
     comptime NAME: StaticString = "Writer"
-    comptime CAPS: Int = CAP_WRITE
+    comptime CAPS: StaticString = "write"
     comptime IS_EFFECT: Bool = True
 
     @staticmethod
@@ -118,11 +118,11 @@ def invoke_machine(
     body: String,
     data_xml: String = "<data/>",
     table: InvokableTable = InvokableTable(),
-    allowed_caps: Int = CAP_ALL,
+    allowed_caps: CapabilitySet = all_capabilities(),
 ) raises -> Machine:
     var registry = embedding_authoring_registry()
     registry.invokable = table.copy()
-    registry.allowed_caps = allowed_caps
+    registry.allowed_caps = allowed_caps.copy()
     return Machine(
         XMLform.parse(wf(body)),
         XMLform.parse(data_xml),
@@ -622,7 +622,7 @@ def test_invoke_static(mut t: Tally) raises:
 
     var denied = False
     try:
-        _ = invoke_machine(body, "<data/>", InvokableTable(native_spec[Writer]()), CAP_PURE)
+        _ = invoke_machine(body, "<data/>", InvokableTable(native_spec[Writer]()), capability_policy("pure"))
     except e:
         denied = "static" in String(e)
     t.check("undeclared capability fails static", denied)

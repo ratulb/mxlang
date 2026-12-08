@@ -2,9 +2,6 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
-    CAP_PURE,
-    CAP_READ,
     Echo,
     EnvGet,
     FsExists,
@@ -19,8 +16,17 @@ from mxlang import (
     Registry,
     XmlParse,
     XmlSerialize,
+    all_capabilities,
     native_spec,
+    standard_capabilities,
 )
+
+
+def _has(names: List[String], name: String) -> Bool:
+    for n in names:
+        if n == name:
+            return True
+    return False
 
 
 struct Tally:
@@ -42,7 +48,7 @@ struct Tally:
 
 struct Ping(Invokable):
     comptime NAME: StaticString = "Ping"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -82,7 +88,7 @@ def main() raises:
     var single = InvokableTable(native_spec[Echo]())
     t.check("single entry dense id", len(single) == 1 and single.bind("Echo") == 0)
     t.check("entry name", single.name(0) == "Echo")
-    t.check("entry caps", single.caps(0) == CAP_PURE)
+    t.check("entry caps", _has(single.caps(0), "pure"))
     t.check("entry effect flag", single.effect(0))
 
     var pure = InvokableTable(native_spec[XmlParse]())
@@ -112,6 +118,7 @@ def main() raises:
     t.check("invoke through table", output.text() == "<x>1</x>")
 
     var reg = Registry()
+    reg.register_capabilities(standard_capabilities())
     register_provider_a(reg)
     register_provider_b(reg)
     var frozen = reg.freeze()
@@ -121,7 +128,9 @@ def main() raises:
     t.check("provider a second id", composed.bind("Echo") == 1)
     t.check("provider b first id", composed.bind("Fs.read") == 2)
     t.check("provider b second id", composed.bind("Ping") == 3)
-    t.check("composed caps", composed.caps(composed.bind("Fs.read")) == CAP_READ)
+    t.check(
+        "composed caps", _has(composed.caps(composed.bind("Fs.read")), "read")
+    )
     t.check("composed effect flag", composed.effect(composed.bind("Fs.read")))
     t.check("composed pure flag", not composed.effect(composed.bind("Ping")))
 
@@ -131,6 +140,7 @@ def main() raises:
     t.check("composed invoke", ping_output.text() == "pong")
 
     var many = Registry()
+    many.register_capabilities(standard_capabilities())
     register_eleven(many)
     var frozen_many = many.freeze()
     var eleven = frozen_many.native_table.copy()
@@ -149,7 +159,9 @@ def main() raises:
         duplicate = String(e).find("duplicate native name") >= 0
     t.check("duplicate native rejected at freeze", duplicate)
 
-    var dup_mixed = Registry(InvokableTable(native_spec[Ping]()), CAP_ALL)
+    var dup_mixed = Registry(
+        InvokableTable(native_spec[Ping]()), all_capabilities()
+    )
     dup_mixed.register_native[Ping]()
     var mixed_duplicate = False
     try:

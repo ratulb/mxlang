@@ -99,17 +99,15 @@ from .bind import bind
 from .link_unit import link_unit
 from .link_check import link_check
 from .capability import (
-    CAP_ALL,
-    CAP_EXEC,
-    CAP_IPC,
-    CAP_NET,
-    CAP_PURE,
-    CAP_READ,
-    CAP_WRITE,
     Capability,
     CapabilitySet,
-    caps_allows,
-    parse_capability_mask,
+    FrozenCapabilities,
+    all_capabilities,
+    capabilities_allow,
+    capability_names,
+    capability_policy,
+    freeze_capabilities,
+    intersect_capabilities,
     standard_capabilities,
 )
 from .program import Program

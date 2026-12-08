@@ -10,7 +10,7 @@ canonical `<result>`; scratch data is not graded.
 from std.sys import argv
 
 from mxtree import XMLform
-from mxlang import CAP_ALL, NativeCtx, replace_root_contents, x_tag
+from mxlang import NativeCtx, all_capabilities, replace_root_contents, x_tag
 from mxlang.runner import InvokeHandler, baseline_native_table, run_case
 
 
@@ -94,13 +94,13 @@ def main() raises:
             var rules_xml = read_rules(base + "rules.xml")
             var expected_xml = read_text(base + "expected.xml")
             var handler = InvokeHandler(
-                baseline_native_table(), CAP_ALL, NativeCtx(base)
+                baseline_native_table(), all_capabilities(), NativeCtx(base)
             )
             var envelope = run_case(
                 program_xml,
                 input_xml,
                 rules_xml,
-                CAP_ALL,
+                all_capabilities(),
                 False,
                 handler,
             )

@@ -2,7 +2,6 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
     EFFECT_PART_TREE,
     EFFECT_PART_VALUE,
     STATUS_DONE,
@@ -13,12 +12,13 @@ from mxlang import (
     FrozenRegistry,
     Machine,
     Value,
+    capability_policy,
     embedding_authoring_registry,
     get_path,
     x_attr,
     x_text,
 )
-from mxlang.extensions import DB_READ_CAP, DB_WRITE_CAP, DbTags
+from mxlang.extensions import DbTags
 
 
 struct Tally:
@@ -64,7 +64,7 @@ def tree_part(name: String, tree: XMLform) raises -> EffectPart:
 def db_registry() raises -> FrozenRegistry:
     var reg = embedding_authoring_registry()
     DbTags.register(reg)
-    reg.allowed_caps = CAP_ALL | DB_READ_CAP | DB_WRITE_CAP
+    reg.allowed_caps = capability_policy("all")
     return reg.freeze()
 
 

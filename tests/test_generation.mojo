@@ -15,6 +15,7 @@ from mxlang import (
     Unit,
     get_path,
     op_fingerprint,
+    standard_capabilities,
     target_authoring_registry,
     target_registry,
     x_attr,
@@ -107,9 +108,11 @@ def main() raises:
     )
 
     var reg_a = Registry()
+    reg_a.register_capabilities(standard_capabilities())
     reg_a.register_op(OpSpec("X"))
     reg_a.register_native[Echo]()
     var reg_b = Registry()
+    reg_b.register_capabilities(standard_capabilities())
     reg_b.register_op(OpSpec("X"))
     reg_b.register_native[FsRead]()
     var frozen_a = reg_a.freeze()

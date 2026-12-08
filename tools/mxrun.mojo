@@ -10,7 +10,7 @@ no actor, service, or database host here.
 """
 from std.sys import argv
 
-from mxlang import NativeCtx, parse_capability_mask
+from mxlang import CapabilitySet, NativeCtx, capability_policy
 from mxlang.runner import (
     InvokeHandler,
     baseline_native_table,
@@ -25,8 +25,8 @@ def usage() -> String:
     )
 
 
-def allow_caps(spec: String) raises -> Int:
-    return parse_capability_mask(spec)
+def allow_caps(spec: String) raises -> CapabilitySet:
+    return capability_policy(spec)
 
 
 def read_text(path: String) raises -> String:

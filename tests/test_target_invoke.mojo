@@ -2,8 +2,6 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
-    CAP_PURE,
     STATUS_DONE,
     STATUS_EFFECT,
     Machine,
@@ -11,6 +9,7 @@ from mxlang import (
     EffectResult,
     FsRead,
     XmlParse,
+    capability_policy,
     get_path,
     target_authoring_registry,
     x_attr,
@@ -49,7 +48,7 @@ def main() raises:
 
     var reg = target_authoring_registry()
     reg.register_native[XmlParse]()
-    reg.allowed_caps = CAP_ALL
+    reg.allowed_caps = capability_policy("all")
     var m1 = Machine(
         XMLform.parse(
             "<SEQ><INVOKE_STATIC name='Xml.parse' into='p' from='payload'/>"
@@ -66,7 +65,7 @@ def main() raises:
 
     var reg_denied = target_authoring_registry()
     reg_denied.register_native[FsRead]()
-    reg_denied.allowed_caps = CAP_PURE
+    reg_denied.allowed_caps = capability_policy("pure")
     var denied = False
     try:
         _ = Machine(
@@ -82,7 +81,7 @@ def main() raises:
 
     var reg_effect = target_authoring_registry()
     reg_effect.register_native[Echo]()
-    reg_effect.allowed_caps = CAP_ALL
+    reg_effect.allowed_caps = capability_policy("all")
     var m3 = Machine(
         XMLform.parse(
             "<INVOKE_STATIC name='Echo' into='e' from='payload'/>"

@@ -20,7 +20,7 @@ from .common import (
 )
 from .effect_result import EffectResult
 from .fault import native_fault_code
-from .capability import caps_allows
+from .capability import CapabilitySet, capabilities_allow
 from .invokables import InvokableTable, NativeSpec, native_spec
 from .activation_loop import Machine
 from .native_ctx import NativeCtx
@@ -54,12 +54,14 @@ struct InvokeHandler(EffectHandler, Copyable, Movable):
     """Baseline handler: resolve `<invoke>` against a native table."""
 
     var invokables: InvokableTable
-    var caps: Int
+    var caps: CapabilitySet
     var ctx: NativeCtx
 
-    def __init__(out self, invokables: InvokableTable, caps: Int, ctx: NativeCtx):
+    def __init__(
+        out self, invokables: InvokableTable, caps: CapabilitySet, ctx: NativeCtx
+    ):
         self.invokables = invokables.copy()
-        self.caps = caps
+        self.caps = caps.copy()
         self.ctx = ctx.copy()
 
     def table(self) -> InvokableTable:
@@ -73,7 +75,7 @@ struct InvokeHandler(EffectHandler, Copyable, Movable):
             machine.resume_fault("state", "unsupported effect request <" + tag + ">")
             return
         var tool = parse_int(x_attr(request, "id", "-1"))
-        if not caps_allows(self.invokables.caps(tool), self.caps):
+        if not capabilities_allow(self.invokables.caps(tool), self.caps):
             machine.resume_fault("denied", "invoke capability not allowed")
             return
         var input = XMLform("in")
@@ -178,7 +180,7 @@ def run_case[H: EffectHandler](
     program_xml: String,
     data_xml: String,
     rules_xml: String,
-    caps: Int,
+    caps: CapabilitySet,
     trace: Bool,
     mut handler: H,
 ) raises -> Tuple[String, Bool]:
@@ -190,7 +192,7 @@ def run_case[H: EffectHandler](
             sources.append(XMLform.parse(rules_xml.copy()))
         var registry = embedding_authoring_registry()
         registry.invokable = handler.table()
-        registry.allowed_caps = caps
+        registry.allowed_caps = caps.copy()
         var frozen = registry.freeze()
         var program = Program(sources^, frozen)
         var machine = Machine(program^, data)

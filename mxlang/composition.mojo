@@ -12,8 +12,11 @@
 #     building the merged table, and `freeze()` re-checks across providers;
 #   * effect names are a union (a name is the effect identity);
 #   * symbol sources are concatenated;
+#   * capability declarations are concatenated; a name declared by two
+#     providers is a hard duplicate error at merge time;
 #   * `allowed_caps` is the intersection (least privilege), so an extension
-#     that declares a narrower mask cannot be widened by merging.
+#     that declares a narrower policy cannot be widened by merging.
+from .capability import intersect_capabilities
 from .registry import Registry
 from .invokables import InvokableTable
 
@@ -24,8 +27,10 @@ def merge_registries(base: Registry, extra: Registry) raises -> Registry:
         natives.append(extra.invokable.entries[i].copy())
     var merged = Registry(
         InvokableTable(natives^),
-        base.allowed_caps & extra.allowed_caps,
+        intersect_capabilities(base.allowed_caps, extra.allowed_caps),
     )
+    merged.register_capabilities(base.declared_caps)
+    merged.register_capabilities(extra.declared_caps)
     for i in range(len(base.target_specs)):
         merged.register_op(base.target_specs[i].copy())
     for i in range(len(extra.target_specs)):

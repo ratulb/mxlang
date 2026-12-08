@@ -46,12 +46,13 @@ EXTENSION_CONTRACT = {
     "mxlang.tag_ctx",
     "mxlang.unit",
 }
-COMPOSITION_CONTRACT = {"mxlang.invokables", "mxlang.registry"}
+COMPOSITION_CONTRACT = {"mxlang.capability", "mxlang.invokables", "mxlang.registry"}
 EXTERNAL_CONTRACT = {"mxtree"}
 
 # Names an extension must not mention: no context handle, no store.
 EXTENSION_FORBIDDEN_NAMES = re.compile(r"\b(Machine|DocStore|DBStore|Scheduler)\b")
 TOP_LEVEL_STATE = re.compile(r"^(var|comptime)\s+\w+\s*(:|=).*\b(Registry|Machine)\b")
+KERNEL_CAP_CONSTANT = re.compile(r"\bCAP_[A-Z0-9_]+\b")
 IMPORT_LINE = re.compile(r"^\s*(?:from|import)\s+([\w.]+)")
 
 
@@ -101,6 +102,12 @@ def check_kernel(errors: list[str]) -> None:
         for tag in EXTENSION_TAGS:
             if re.search(r"\b" + tag + r"\b", text):
                 errors.append(f"{rel}: kernel names extension tag '{tag}'")
+        for match in KERNEL_CAP_CONSTANT.finditer(text):
+            lineno = text.count("\n", 0, match.start()) + 1
+            errors.append(
+                f"{rel}:{lineno}: kernel defines capability constant "
+                f"'{match.group(0)}' (capabilities are names)"
+            )
 
 
 def check_extensions(errors: list[str]) -> None:

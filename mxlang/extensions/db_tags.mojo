@@ -16,7 +16,7 @@
 from mxtree import XMLform
 
 from ..activation import Activation
-from ..capability import Capability, CapabilitySet, caps_allows, standard_capabilities
+from ..capability import Capability, CapabilitySet
 from ..common import x_attr, x_child, x_count, x_tag, x_text
 from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from ..effect_result import EffectPart
@@ -26,10 +26,10 @@ from ..registry import Registry
 from ..tag_ctx import TagCtx
 
 
-# Extension-owned capability bits. Bits >= 64 are extension space; the standard
-# vocabulary (`capability.mojo`) is untouched.
-comptime DB_READ_CAP = 64
-comptime DB_WRITE_CAP = 128
+# Extension-owned capability names. The provider declares names; bits are
+# assigned only when the embedding registry freezes.
+comptime DB_READ_NAME = "db-read"
+comptime DB_WRITE_NAME = "db-write"
 comptime DB_EFFECT = "db"
 
 # Extension-owned fault subcodes. The base code is always `native`.
@@ -40,10 +40,10 @@ comptime MISSING_SKIP = "skip"
 comptime MISSING_FAULT = "fault"
 
 
-def db_capabilities() -> CapabilitySet:
-    var caps = standard_capabilities()
-    caps.add(Capability("db-read", DB_READ_CAP))
-    caps.add(Capability("db-write", DB_WRITE_CAP))
+def db_capabilities() raises -> CapabilitySet:
+    var caps = CapabilitySet()
+    caps.add(Capability(DB_READ_NAME))
+    caps.add(Capability(DB_WRITE_NAME))
     return caps^
 
 
@@ -51,17 +51,17 @@ def db_fault(subcode: String, message: String) raises:
     raise Error("native: " + subcode + ": " + message)
 
 
-def _require_cap(ctx: TagCtx, cap: Int, name: String) raises:
-    if not caps_allows(cap, ctx.allowed_caps):
+def _require_cap(ctx: TagCtx, name: String) raises:
+    if not ctx.allowed_caps.allows_name(name):
         raise Error("denied: capability '" + name + "' not granted")
 
 
 def _require_db_read(ctx: TagCtx) raises:
-    _require_cap(ctx, DB_READ_CAP, "db-read")
+    _require_cap(ctx, DB_READ_NAME)
 
 
 def _require_db_write(ctx: TagCtx) raises:
-    _require_cap(ctx, DB_WRITE_CAP, "db-write")
+    _require_cap(ctx, DB_WRITE_NAME)
 
 
 def _wrapped(node: XMLform, tag: String) raises -> XMLform:
@@ -486,8 +486,9 @@ def db_txn_resume(
 
 struct DbTags:
     @staticmethod
-    def register(mut reg: Registry):
+    def register(mut reg: Registry) raises:
         reg.set_provider("db", "1")
+        reg.register_capabilities(db_capabilities())
         _ = reg.register_effect(DB_EFFECT)
         reg.register_op(
             OpSpec(
@@ -541,7 +542,7 @@ struct DbTags:
         )
 
     @staticmethod
-    def registry() -> Registry:
+    def registry() raises -> Registry:
         var reg = Registry()
         DbTags.register(reg)
         return reg^

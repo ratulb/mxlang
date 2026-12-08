@@ -6,7 +6,7 @@ from mxtree import XMLform
 
 from .effect import Effect
 from .effect_result import EffectResult
-from .capability import CAP_ALL
+from .capability import FrozenCapabilities
 from .invokables import InvokableTable
 from .limits import DEFAULT_MAX_OUTPUT_BYTES
 from .native_ctx import NativeCtx
@@ -75,7 +75,7 @@ struct TagCtx(Movable):
     var has_call_value: Bool
     var call_value: Value
     var natives: Optional[InvokableTable]
-    var allowed_caps: Int
+    var allowed_caps: FrozenCapabilities
     var effect_names: List[String]
     var call_unit: Int
     var symbols: List[Symbol]
@@ -125,7 +125,7 @@ struct TagCtx(Movable):
         self.has_call_value = False
         self.call_value = Value()
         self.natives = Optional[InvokableTable]()
-        self.allowed_caps = CAP_ALL
+        self.allowed_caps = FrozenCapabilities()
         self.effect_names = List[String]()
         self.call_unit = -1
         self.symbols = List[Symbol]()
@@ -143,7 +143,7 @@ struct TagCtx(Movable):
         var eval_ops: List[EvalChildFn],
         symbols: List[Symbol],
         var natives: InvokableTable,
-        allowed_caps: Int,
+        allowed_caps: FrozenCapabilities,
         effect_names: List[String],
     ):
         # One atomic install: these fields are one generation's code and must
@@ -152,7 +152,7 @@ struct TagCtx(Movable):
         self.eval_ops = eval_ops^
         self.symbols = symbols.copy()
         self.natives = Optional[InvokableTable](natives^)
-        self.allowed_caps = allowed_caps
+        self.allowed_caps = allowed_caps.copy()
         self.effect_names = effect_names.copy()
         self.call_unit = -1
 
@@ -167,7 +167,7 @@ struct TagCtx(Movable):
             raise Error("mxlang::TagCtx no native table")
         return self.natives.unsafe_value().bind(name)
 
-    def native_caps(mut self, id: Int) raises -> Int:
+    def native_caps(mut self, id: Int) raises -> List[String]:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
         return self.natives.unsafe_value().caps(id)

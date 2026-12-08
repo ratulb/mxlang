@@ -2,10 +2,8 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
-    CAP_READ,
-    CAP_PURE,
-    CAP_WRITE,
+    Capability,
+    CapabilitySet,
     Echo,
     Invokable,
     InvokableTable,
@@ -14,12 +12,14 @@ from mxlang import (
     Registry,
     Symbol,
     Unit,
+    all_capabilities,
+    capability_policy,
+    freeze_capabilities,
     native_spec,
+    standard_capabilities,
 )
 from mxlang.composition import merge_registries
 from mxlang.extensions import (
-    ACTOR_SEND_CAP,
-    DB_READ_CAP,
     ActorTags,
     DbTags,
     actor_capabilities,
@@ -46,7 +46,7 @@ struct Tally:
 
 struct Ping(Invokable):
     comptime NAME: StaticString = "Ping"
-    comptime CAPS: Int = CAP_PURE
+    comptime CAPS: StaticString = "pure"
     comptime IS_EFFECT: Bool = False
 
     @staticmethod
@@ -64,6 +64,7 @@ def _no_symbols(unit: Unit, unit_idx: Int) raises -> List[Symbol]:
 def _registry_a() raises -> Registry:
     var reg = Registry()
     reg.set_provider("a", "1")
+    reg.register_capabilities(standard_capabilities())
     reg.register_op(OpSpec("ALPHA", "", ""))
     reg.register_native[Ping]()
     _ = reg.register_effect("alpha")
@@ -85,6 +86,7 @@ def _registry_with_ping(mut reg: Registry):
 def _registry_b() raises -> Registry:
     var reg = Registry()
     reg.set_provider("b", "1")
+    reg.register_capabilities(standard_capabilities())
     reg.register_op(OpSpec("BETA", "", ""))
     reg.register_native[Echo]()
     _ = reg.register_effect("beta")
@@ -137,6 +139,12 @@ def main() raises:
         "independent freezes are stable",
         a.freeze().op_fingerprint == frozen_a.op_fingerprint,
     )
+    t.check(
+        "capability assignment is deterministic across registries",
+        frozen_a.allowed_caps.bit_for("read")
+        == frozen_b.allowed_caps.bit_for("read")
+        and frozen.allowed_caps.bit_for("read") == frozen_a.allowed_caps.bit_for("read"),
+    )
 
     var dup_tag = merge_registries(_registry_a(), _registry_a())
     var duplicate_tag = False
@@ -158,8 +166,8 @@ def main() raises:
         duplicate_native = String(e).find("duplicate native name 'Ping'") >= 0
     t.check("duplicate native name rejected at freeze", duplicate_native)
 
-    var left = Registry(InvokableTable(native_spec[Ping]()), CAP_ALL)
-    var right = Registry(InvokableTable(native_spec[Ping]()), CAP_ALL)
+    var left = Registry(InvokableTable(native_spec[Ping]()), all_capabilities())
+    var right = Registry(InvokableTable(native_spec[Ping]()), all_capabilities())
     var duplicate_invokable = False
     try:
         _ = merge_registries(left, right)
@@ -168,13 +176,40 @@ def main() raises:
     t.check("duplicate native rejected while merging", duplicate_invokable)
 
     var narrow = Registry()
-    narrow.allowed_caps = CAP_READ | CAP_WRITE
+    narrow.register_capabilities(standard_capabilities())
+    narrow.allowed_caps = capability_policy("read,write")
     var narrower = Registry()
-    narrower.allowed_caps = CAP_READ
+    narrower.allowed_caps = capability_policy("read")
     var policy = merge_registries(narrow, narrower)
-    t.check("merged policy is least privilege", policy.allowed_caps == CAP_READ)
-    t.check("merged policy survives freeze", policy.freeze().allowed_caps == CAP_READ)
-    t.check("default policy is all", Registry().allowed_caps == CAP_ALL)
+    t.check(
+        "merged policy is least privilege",
+        policy.allowed_caps.has("read") and not policy.allowed_caps.has("write"),
+    )
+    var policy_frozen = policy.freeze()
+    t.check(
+        "merged policy survives freeze",
+        policy_frozen.allowed_caps.allowed
+        == policy_frozen.allowed_caps.bit_for("read"),
+    )
+    t.check("default policy is all", Registry().allowed_caps.is_all())
+
+    var duplicate_decl = Registry()
+    duplicate_decl.register_capability(Capability("read"))
+    var duplicate_cap = False
+    try:
+        duplicate_decl.register_capability(Capability("read"))
+    except e:
+        duplicate_cap = String(e).find("duplicate 'read'") >= 0
+    t.check("duplicate capability declaration rejected", duplicate_cap)
+
+    var unknown_reg = Registry()
+    var unknown_native = False
+    try:
+        unknown_reg.register_native[Ping]()
+        _ = unknown_reg.freeze()
+    except e:
+        unknown_native = String(e).find("unknown 'pure'") >= 0
+    t.check("unknown native capability fails closed", unknown_native)
 
     var extensions = merge_registries(DbTags.registry(), ActorTags.registry())
     var frozen_ext = extensions.freeze()
@@ -187,24 +222,33 @@ def main() raises:
         frozen_ext.op_fingerprint != DbTags.registry().freeze().op_fingerprint,
     )
 
-    var db_caps = db_capabilities()
-    var actor_caps = actor_capabilities()
-    t.check("db-read declared by db extension", db_caps.bit_for("db-read") == DB_READ_CAP)
+    var declared = standard_capabilities()
+    for cap in db_capabilities().caps:
+        declared.add(cap.copy())
+    for cap in actor_capabilities().caps:
+        declared.add(cap.copy())
+    var assignment = freeze_capabilities(declared, all_capabilities())
     t.check(
-        "actor-send declared by actor extension",
-        actor_caps.bit_for("actor-send") == ACTOR_SEND_CAP,
+        "db-read declared by db extension",
+        assignment.has("db-read") and assignment.bit_for("db-read") > 0,
     )
     t.check(
-        "extension bits are distinct",
-        DB_READ_CAP != ACTOR_SEND_CAP,
+        "actor-send declared by actor extension",
+        assignment.has("actor-send") and assignment.bit_for("actor-send") > 0,
+    )
+    t.check(
+        "extension names get distinct bits",
+        assignment.bit_for("db-read") != assignment.bit_for("actor-send"),
     )
     t.check(
         "extension caps parse by name",
-        db_caps.mask_from_text("db-read") == DB_READ_CAP,
+        assignment.mask_for(db_capabilities().names())
+        == (assignment.bit_for("db-read") | assignment.bit_for("db-write")),
     )
     t.check(
         "standard vocabulary has no kernel cap additions",
-        not db_caps.has("actor-send") and not actor_caps.has("db-read"),
+        not db_capabilities().has("actor-send")
+        and not actor_capabilities().has("db-read"),
     )
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

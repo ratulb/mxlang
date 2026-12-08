@@ -2,7 +2,7 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
+    CapabilitySet,
     EFFECT_PART_VALUE,
     STATUS_DONE,
     STATUS_EFFECT,
@@ -12,12 +12,14 @@ from mxlang import (
     FrozenRegistry,
     Machine,
     Value,
+    all_capabilities,
+    capability_policy,
     embedding_authoring_registry,
     get_path,
     x_attr,
     x_text,
 )
-from mxlang.extensions import ACTOR_SEND_CAP, ActorTags
+from mxlang.extensions import ActorTags
 
 
 struct Tally:
@@ -52,10 +54,10 @@ def value_part(name: String, text: String) -> EffectPart:
     return part^
 
 
-def actor_registry(allowed: Int = CAP_ALL | ACTOR_SEND_CAP) raises -> FrozenRegistry:
+def actor_registry(allowed: CapabilitySet = all_capabilities()) raises -> FrozenRegistry:
     var reg = embedding_authoring_registry()
     ActorTags.register(reg)
-    reg.allowed_caps = allowed
+    reg.allowed_caps = allowed.copy()
     return reg.freeze()
 
 
@@ -150,7 +152,7 @@ def main() raises:
             "<SEND to='ui'><TEXT>x</TEXT></SEND></workflow>"
         ),
         XMLform("data"),
-        actor_registry(CAP_ALL),
+        actor_registry(capability_policy("pure,read,write")),
     )
     denied.run()
     t.check("send without cap faults", denied.status == STATUS_FAULTED)

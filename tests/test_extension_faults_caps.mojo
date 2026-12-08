@@ -3,24 +3,23 @@
 from mxtree import XMLform
 
 from mxlang import (
-    CAP_ALL,
-    CAP_PURE,
     EFFECT_PART_VALUE,
     STATUS_DONE,
     STATUS_EFFECT,
     STATUS_FAULTED,
     EffectPart,
     EffectResult,
+    CapabilitySet,
     FrozenRegistry,
     Machine,
     Value,
+    capability_policy,
     embedding_authoring_registry,
+    freeze_capabilities,
     standard_capabilities,
 )
 from mxlang.composition import merge_registries
 from mxlang.extensions import (
-    ACTOR_SEND_CAP,
-    DB_READ_CAP,
     ActorTags,
     DbTags,
     actor_capabilities,
@@ -53,12 +52,12 @@ def value_part(name: String, text: String) -> EffectPart:
     return part^
 
 
-def composed_registry(allowed: Int) raises -> FrozenRegistry:
+def composed_registry(allowed: CapabilitySet) raises -> FrozenRegistry:
     var base = embedding_authoring_registry()
     var extensions = DbTags.registry()
     ActorTags.register(extensions)
     var merged = merge_registries(base, extensions)
-    merged.allowed_caps = allowed
+    merged.allowed_caps = allowed.copy()
     return merged.freeze()
 
 
@@ -76,7 +75,7 @@ def try_get(catch_attrs: String) raises -> Machine:
     return Machine(
         XMLform.parse(source),
         XMLform("data"),
-        composed_registry(CAP_ALL | DB_READ_CAP | ACTOR_SEND_CAP),
+        composed_registry(capability_policy("all")),
     )
 
 
@@ -131,13 +130,21 @@ def main() raises:
         "actor extension does not declare db-read",
         not actor_caps.has("db-read"),
     )
+    var declared = standard_capabilities()
+    for cap in db_caps.caps:
+        declared.add(cap.copy())
+    for cap in actor_caps.caps:
+        declared.add(cap.copy())
+    var frozen = freeze_capabilities(declared, capability_policy("all"))
     t.check(
         "extension mask parses by name",
-        db_caps.mask_from_text("db-read") == DB_READ_CAP,
+        frozen.mask_for(db_capabilities().names()) == frozen.bit_for("db-read")
+        | frozen.bit_for("db-write"),
     )
     t.check(
         "extension mask composes",
-        actor_caps.mask_from_text("pure,actor-send") == CAP_PURE | ACTOR_SEND_CAP,
+        frozen.mask_for_set(capability_policy("pure,actor-send"))
+        == frozen.bit_for("pure") | frozen.bit_for("actor-send"),
     )
 
     var db_only = Machine(
@@ -149,7 +156,7 @@ def main() raises:
             "</GET_DOCUMENT></workflow>"
         ),
         XMLform("data"),
-        composed_registry(DB_READ_CAP),
+        composed_registry(capability_policy("db-read")),
     )
     db_only.run()
     t.check("db cap granted runs db tag", db_only.status == STATUS_EFFECT)
@@ -160,7 +167,7 @@ def main() raises:
             "<SEND to='ui'><TEXT>x</TEXT></SEND></workflow>"
         ),
         XMLform("data"),
-        composed_registry(DB_READ_CAP),
+        composed_registry(capability_policy("db-read")),
     )
     actor_denied.run()
     t.check("actor cap absent faults", actor_denied.status == STATUS_FAULTED)
@@ -172,7 +179,7 @@ def main() raises:
             "<SEND to='ui'><TEXT>x</TEXT></SEND></workflow>"
         ),
         XMLform("data"),
-        composed_registry(ACTOR_SEND_CAP),
+        composed_registry(capability_policy("actor-send")),
     )
     actor_only.run()
     t.check("actor cap granted runs message tag", actor_only.status == STATUS_EFFECT)
@@ -186,7 +193,7 @@ def main() raises:
             "</GET_DOCUMENT></workflow>"
         ),
         XMLform("data"),
-        composed_registry(ACTOR_SEND_CAP),
+        composed_registry(capability_policy("actor-send")),
     )
     db_denied.run()
     t.check("db cap absent faults", db_denied.status == STATUS_FAULTED)

@@ -1,6 +1,13 @@
 # `mxlang::Registry`: authoring-time tag set; `freeze()` produces the runtime
-# `FrozenRegistry` (dense op table + native table + effect names + fingerprints).
-from .capability import CAP_ALL
+# `FrozenRegistry` (dense op table + native table + effect names + fingerprints
+# + the frozen capability assignment).
+from .capability import (
+    Capability,
+    CapabilitySet,
+    FrozenCapabilities,
+    all_capabilities,
+    freeze_capabilities,
+)
 from .common import fnv1a
 from .invokables import Invokable, InvokableTable, NativeSpec, native_spec
 from .op_spec import OpEntry, OpSpec
@@ -17,7 +24,7 @@ struct FrozenRegistry(Copyable, Movable):
     var op_fingerprint: String
     var native_fingerprint: String
     var effect_fingerprint: String
-    var allowed_caps: Int
+    var allowed_caps: FrozenCapabilities
     var effect_table: List[String]
     var symbol_sources: List[SymbolSourceFn]
 
@@ -29,7 +36,7 @@ struct FrozenRegistry(Copyable, Movable):
         op_fingerprint: String,
         native_fingerprint: String,
         effect_fingerprint: String,
-        allowed_caps: Int,
+        allowed_caps: FrozenCapabilities,
         effect_table: List[String],
         symbol_sources: List[SymbolSourceFn],
     ):
@@ -39,7 +46,7 @@ struct FrozenRegistry(Copyable, Movable):
         self.op_fingerprint = op_fingerprint.copy()
         self.native_fingerprint = native_fingerprint.copy()
         self.effect_fingerprint = effect_fingerprint.copy()
-        self.allowed_caps = allowed_caps
+        self.allowed_caps = allowed_caps.copy()
         self.effect_table = effect_table.copy()
         self.symbol_sources = symbol_sources.copy()
 
@@ -62,6 +69,9 @@ struct FrozenRegistry(Copyable, Movable):
             if self.effect_table[i] == tag:
                 return i
         return -1
+
+    def capability_bit(self, name: String) raises -> Int:
+        return self.allowed_caps.bit_for(name)
 
 
 def _sort_ops(mut specs: List[OpSpec]):
@@ -91,14 +101,25 @@ def op_fingerprint(specs: List[OpSpec]) -> String:
     return fnv1a(s)
 
 
-def native_fingerprint(entries: List[NativeSpec], allowed_caps: Int) -> String:
+def native_fingerprint(
+    entries: List[NativeSpec], caps: FrozenCapabilities
+) -> String:
     var s = String("")
     for entry in entries:
         var flag = String("0")
         if entry.is_effect:
             flag = String("1")
-        s += entry.name + "\x1f" + String(entry.caps) + "\x1f" + flag + "\x1e"
-    s += "\x1f" + String(allowed_caps)
+        s += (
+            entry.name
+            + "\x1f"
+            + ",".join(entry.caps)
+            + "\x1f"
+            + flag
+            + "\x1e"
+        )
+    s += "\x1f" + String(caps.allowed)
+    for name in caps.names:
+        s += "\x1f" + name
     return fnv1a(s)
 
 
@@ -124,7 +145,8 @@ struct Registry(Copyable, Movable):
     var target_specs: List[OpSpec]
     var invokable: InvokableTable
     var native_specs: List[NativeSpec]
-    var allowed_caps: Int
+    var declared_caps: CapabilitySet
+    var allowed_caps: CapabilitySet
     var effect_names: List[String]
     var symbol_sources: List[SymbolSourceFn]
     var provider: String
@@ -134,17 +156,21 @@ struct Registry(Copyable, Movable):
         self.target_specs = List[OpSpec]()
         self.invokable = InvokableTable()
         self.native_specs = List[NativeSpec]()
-        self.allowed_caps = CAP_ALL
+        self.declared_caps = CapabilitySet()
+        self.allowed_caps = all_capabilities()
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
         self.provider = String("")
         self.provider_version = String("")
 
-    def __init__(out self, invokable: InvokableTable, allowed_caps: Int):
+    def __init__(
+        out self, invokable: InvokableTable, allowed_caps: CapabilitySet
+    ):
         self.target_specs = List[OpSpec]()
         self.invokable = invokable.copy()
         self.native_specs = List[NativeSpec]()
-        self.allowed_caps = allowed_caps
+        self.declared_caps = CapabilitySet()
+        self.allowed_caps = allowed_caps.copy()
         self.effect_names = List[String]()
         self.symbol_sources = List[SymbolSourceFn]()
         self.provider = String("")
@@ -153,6 +179,24 @@ struct Registry(Copyable, Movable):
     def set_provider(mut self, name: String, version: String):
         self.provider = name.copy()
         self.provider_version = version.copy()
+
+    def register_capability(mut self, var capability: Capability) raises:
+        for cap in self.declared_caps.caps:
+            if cap.name == capability.name:
+                raise Error("capability: duplicate '" + capability.name + "'")
+        self.declared_caps.add(capability^)
+
+    def register_capabilities(mut self, caps: CapabilitySet) raises:
+        # Composition unions declarations: one global name is one capability,
+        # no matter how many providers mention it. Strict duplicate rejection
+        # lives in `register_capability` and `CapabilitySet.add`.
+        for cap in caps.caps:
+            var known = False
+            for existing in self.declared_caps.caps:
+                if existing.name == cap.name:
+                    known = True
+            if not known:
+                self.declared_caps.add(cap.copy())
 
     def register_effect(mut self, tag: String) -> Int:
         for i in range(len(self.effect_names)):
@@ -189,6 +233,19 @@ struct Registry(Copyable, Movable):
         for i in range(len(self.native_specs)):
             native_entries.append(self.native_specs[i].copy())
         var native_table = InvokableTable(native_entries^)
+        var frozen_caps = freeze_capabilities(
+            self.declared_caps, self.allowed_caps
+        )
+        for entry in native_table.entries:
+            for name in entry.caps:
+                if not frozen_caps.has(name):
+                    raise Error(
+                        "capability: unknown '"
+                        + name
+                        + "' required by native '"
+                        + entry.name
+                        + "'"
+                    )
         var op_entries = List[OpEntry]()
         for i in range(len(op_table)):
             op_entries.append(OpEntry(op_table[i].copy()))
@@ -197,9 +254,9 @@ struct Registry(Copyable, Movable):
             op_entries.copy(),
             native_table,
             op_fingerprint(op_table),
-            native_fingerprint(native_table.entries, self.allowed_caps),
+            native_fingerprint(native_table.entries, frozen_caps),
             effect_fingerprint(self.effect_names),
-            self.allowed_caps,
+            frozen_caps,
             self.effect_names.copy(),
             self.symbol_sources.copy(),
         )

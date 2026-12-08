@@ -8,7 +8,6 @@ from mxtree import XMLform
 from .activation import Activation
 from .common import data_limits, x_attr, x_child, x_count
 from .directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
-from .capability import caps_allows
 from .native_ctx import NativeCtx
 from .tag_ctx import TagCtx
 
@@ -30,7 +29,7 @@ def target_invoke_static_validate(mut ctx: TagCtx, node: XMLform) raises:
         id = ctx.bind_native(name)
     except:
         raise Error("static: unknown invokable '" + name + "'")
-    if not caps_allows(ctx.native_caps(id), ctx.allowed_caps):
+    if not ctx.allowed_caps.allows_names(ctx.native_caps(id)):
         raise Error(
             "static: invokable '" + name + "' needs undeclared capabilities"
         )
@@ -55,7 +54,7 @@ def target_invoke_static_exec(
 ) raises -> Directive:
     var name = x_attr(node, "name", "")
     var id = ctx.bind_native(name)
-    if not caps_allows(ctx.native_caps(id), ctx.allowed_caps):
+    if not ctx.allowed_caps.allows_names(ctx.native_caps(id)):
         raise Error("denied: invokable '" + name + "' is not allowed")
     var input = _payload(ctx, node)
     if ctx.native_effect(id):

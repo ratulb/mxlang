@@ -11,7 +11,7 @@
 from mxtree import XMLform
 
 from ..activation import Activation
-from ..capability import Capability, CapabilitySet, caps_allows, standard_capabilities
+from ..capability import Capability, CapabilitySet
 from ..common import x_attr, x_child, x_count
 from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from ..op_spec import OpSpec
@@ -20,9 +20,9 @@ from ..registry import Registry
 from ..tag_ctx import TagCtx
 
 
-# Extension-owned capability bit. Bits >= 64 are extension space; the standard
-# vocabulary (`capability.mojo`) is untouched.
-comptime ACTOR_SEND_CAP = 128
+# Extension-owned capability name. The provider declares the name; the bit is
+# assigned only when the embedding registry freezes.
+comptime ACTOR_SEND_NAME = "actor-send"
 comptime MESSAGE_EFFECT = "message"
 
 # Extension-owned fault subcodes. The base code is always `native`.
@@ -34,9 +34,9 @@ comptime STATUS_FAILED = "failed"
 comptime STATUS_REJECTED = "rejected"
 
 
-def actor_capabilities() -> CapabilitySet:
-    var caps = standard_capabilities()
-    caps.add(Capability("actor-send", ACTOR_SEND_CAP))
+def actor_capabilities() raises -> CapabilitySet:
+    var caps = CapabilitySet()
+    caps.add(Capability(ACTOR_SEND_NAME))
     return caps^
 
 
@@ -45,7 +45,7 @@ def actor_fault(subcode: String, message: String) raises:
 
 
 def _require_actor_send(ctx: TagCtx) raises:
-    if not caps_allows(ACTOR_SEND_CAP, ctx.allowed_caps):
+    if not ctx.allowed_caps.allows_name(ACTOR_SEND_NAME):
         raise Error("denied: capability 'actor-send' not granted")
 
 
@@ -122,8 +122,9 @@ def actor_send_resume(
 
 struct ActorTags:
     @staticmethod
-    def register(mut reg: Registry):
+    def register(mut reg: Registry) raises:
         reg.set_provider("actor", "1")
+        reg.register_capabilities(actor_capabilities())
         _ = reg.register_effect(MESSAGE_EFFECT)
         reg.register_op(
             OpSpec(
@@ -137,7 +138,7 @@ struct ActorTags:
         )
 
     @staticmethod
-    def registry() -> Registry:
+    def registry() raises -> Registry:
         var reg = Registry()
         ActorTags.register(reg)
         return reg^

@@ -3,7 +3,7 @@ from .native_ctx import NativeCtx
 
 trait Invokable:
     comptime NAME: StaticString
-    comptime CAPS: Int
+    comptime CAPS: StaticString
     comptime IS_EFFECT: Bool
 
     @staticmethod
@@ -15,25 +15,28 @@ comptime NativeInvokeFn = def(XMLform, XMLform, NativeCtx) raises thin -> None
 
 struct NativeSpec(Copyable, Movable):
     var name: String
-    var caps: Int
+    var caps: List[String]
     var is_effect: Bool
     var invoke: NativeInvokeFn
 
     def __init__(
         out self,
         name: String,
-        caps: Int,
+        caps: List[String],
         is_effect: Bool,
         invoke: NativeInvokeFn,
     ):
         self.name = name.copy()
-        self.caps = caps
+        self.caps = caps.copy()
         self.is_effect = is_effect
         self.invoke = invoke
 
 
 def native_spec[N: Invokable]() -> NativeSpec:
-    return NativeSpec(String(N.NAME), N.CAPS, N.IS_EFFECT, N.invoke)
+    from .capability import capability_names
+    return NativeSpec(
+        String(N.NAME), capability_names(String(N.CAPS)), N.IS_EFFECT, N.invoke
+    )
 
 
 struct InvokableTable(Copyable, Movable, Sized):
@@ -101,8 +104,8 @@ struct InvokableTable(Copyable, Movable, Sized):
                 hi = mid
         raise Error("invokable: unknown name '" + name + "'")
 
-    def caps(self, id: Int) raises -> Int:
-        return self.entry(id).caps
+    def caps(self, id: Int) raises -> List[String]:
+        return self.entry(id).caps.copy()
 
     def effect(self, id: Int) raises -> Bool:
         return self.entry(id).is_effect
