@@ -17,6 +17,7 @@ struct CodeView(Movable):
     var frozen: FrozenRegistry
     var entry_unit: Int
     var entry_node: Int
+    var generation: Int
     var eval_ops: List[EvalChildFn]
 
     def __init__(
@@ -26,6 +27,7 @@ struct CodeView(Movable):
         frozen: FrozenRegistry,
         entry_unit: Int,
         entry_node: Int,
+        generation: Int,
         var eval_ops: List[EvalChildFn],
     ):
         self.units = units^
@@ -33,6 +35,7 @@ struct CodeView(Movable):
         self.frozen = frozen.copy()
         self.entry_unit = entry_unit
         self.entry_node = entry_node
+        self.generation = generation
         self.eval_ops = eval_ops^
 
     def entry(self) -> Tuple[Int, Int]:

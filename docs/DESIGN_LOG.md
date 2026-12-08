@@ -2201,3 +2201,21 @@ carries capability bits), so there is no cap-name validation at freeze.
   unit with `unsafe_value()` instead of copying it per expression.
 - `pixi run test` (19 suites plus the guard) and `pixi run test-tasks` (27/27)
   green.
+
+## Reusable code handle and machine reset
+
+- `Machine(code: CodeHandle, data, max_steps)` installs an already-verified
+  code view: no fingerprint re-check, no content-hash recompute, no
+  `CodeView` rebuild. `Machine.reset()` returns a machine to its initial
+  state while keeping its data document and pinned code - the actor delivery
+  pattern, where `mxcore` restarts a machine per message.
+- `CodeView` carries the program generation, so a reused handle restores
+  `Machine.generation` without the `Program`.
+- Measured (`pixi run bench-kernel`, 500-node program, best of 20): `Program`
+  + `Machine` = 555-565 us program plus ~18.6 us machine; a machine from a
+  `CodeHandle` = ~1.3 us (about 14x cheaper than a fresh install). Kernel
+  numbers vary a few percent between runs on this 2-vCPU host.
+- Dominant load cost found while measuring: `Unit.__init__` computes
+  `fnv1a(canonical(tree))` eagerly (~205 us of the ~555 us for 500 nodes).
+  Left unchanged; a streaming hash or lazy cache is the next candidate.
+- `pixi run test` (19 suites) and `pixi run test-tasks` (27/27) green.

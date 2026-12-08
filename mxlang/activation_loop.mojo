@@ -138,6 +138,7 @@ def _code_view_from_program(var program: Program) -> CodeView:
         program.frozen,
         program.entry_unit,
         program.entry_node,
+        program.generation,
         eval_ops^,
     )
 
@@ -182,9 +183,16 @@ struct Machine(Movable):
         var data: XMLform,
         max_steps: Int = 100000,
     ) raises:
-        var generation = program.generation
-        self.code = _install_program(program^)
-        self.generation = generation
+        self = Machine(_install_program(program^), data^, max_steps)
+
+    def __init__(
+        out self,
+        code: CodeHandle,
+        var data: XMLform,
+        max_steps: Int = 100000,
+    ) raises:
+        self.code = code.copy()
+        self.generation = code.ptr[].generation
         self.unit_index = -1
         self.directive_unit = self.code.ptr[].entry_unit
         self.ctx = TagCtx(
@@ -199,6 +207,27 @@ struct Machine(Movable):
         self.status = STATUS_RUNNING
         self.steps = 0
         self.max_steps = max_steps
+        self.pending = Directive(DIRECTIVE_DONE)
+        self.pending_effect = Optional[Effect]()
+        self.fault = Fault()
+        self.started = False
+        self._apply_code()
+
+    def reset(mut self) raises:
+        var data = self.ctx.data.copy()
+        self.unit_index = -1
+        self.directive_unit = self.code.ptr[].entry_unit
+        self.ctx = TagCtx(
+            data^,
+            read_path=target_read_path,
+            write_path=target_write_path,
+            steps=0,
+            fuel=self.max_steps,
+        )
+        self.stack = List[Activation]()
+        self.unwinds = UnwindStack()
+        self.status = STATUS_RUNNING
+        self.steps = 0
         self.pending = Directive(DIRECTIVE_DONE)
         self.pending_effect = Optional[Effect]()
         self.fault = Fault()

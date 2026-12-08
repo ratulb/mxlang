@@ -233,6 +233,28 @@ def main() raises:
     t.check("machine a ran its program", path_text(machine_a.data(), "a") == "1")
     t.check("machine b ran its program", path_text(machine_b.data(), "b") == "2")
 
+    # A CodeHandle installs without re-verification, and reset reuses it.
+    var counter = program_of(
+        "<SEQ><SET path=\"n\"><ADD><GET path=\"n\" default=\"0\"/><NUM>1</NUM></ADD></SET></SEQ>",
+        generation=11,
+    )
+    var original = Machine(counter^, XMLform("data"))
+    original.run()
+    var handle = original.code_handle()
+    var reused = Machine(handle.copy(), XMLform("data"))
+    var reused_addr = reused.code.ptr.ptr()
+    reused.run()
+    t.check("reused handle keeps entry", reused.entry() == original.entry())
+    t.check("reused handle keeps generation", reused.generation == 11)
+    t.check("reused handle runs", path_text(reused.data(), "n") == "1")
+    reused.reset()
+    t.check("reset keeps code identity", reused.code.ptr.ptr() == reused_addr)
+    t.check("reset clears steps", reused.steps == 0)
+    t.check("reset clears result", not reused.has_result())
+    t.check("reset keeps data", path_text(reused.data(), "n") == "1")
+    reused.run()
+    t.check("reset reruns program", path_text(reused.data(), "n") == "2")
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_generation failed")

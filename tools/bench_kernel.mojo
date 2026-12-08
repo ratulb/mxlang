@@ -149,6 +149,38 @@ def bench_effects(reps: Int) raises -> Tuple[Int, Int]:
     return (steps, best)
 
 
+def bench_install(reps: Int) raises -> Tuple[Int, Int, Int, Int]:
+    var body = String("")
+    for i in range(500):
+        body += "<SET path='x" + String(i) + "'><NUM>1</NUM></SET>"
+    var source = XMLform.parse("<workflow name='bench' version='1'>" + body + "</workflow>")
+    var frozen = embedding_authoring_registry().freeze()
+    var data = XMLform.parse("<data/>")
+    var best_program = -1
+    var best_machine = -1
+    var best_reuse = -1
+    for _ in range(reps):
+        var sources = List[XMLform]()
+        sources.append(source.copy())
+        var start = now_ns()
+        var program = Program(sources^, frozen)
+        var mid = now_ns()
+        var m = Machine(program^, data.copy())
+        var end = now_ns()
+        var code = m.code_handle()
+        var t3 = now_ns()
+        var reused = Machine(code.copy(), data.copy())
+        var t4 = now_ns()
+        _ = reused
+        if best_program < 0 or mid - start < best_program:
+            best_program = mid - start
+        if best_machine < 0 or end - mid < best_machine:
+            best_machine = end - mid
+        if best_reuse < 0 or t4 - t3 < best_reuse:
+            best_reuse = t4 - t3
+    return (500, best_program, best_machine, best_reuse)
+
+
 def main() raises:
     var warmup = bench_pure(1)
     _ = warmup
@@ -158,3 +190,14 @@ def main() raises:
     report("call_recursion", calls[0], calls[1])
     var effects = bench_effects(5)
     report("effect_churn", effects[0], effects[1])
+    var install = bench_install(20)
+    print(
+        "bench install nodes="
+        + String(install[0])
+        + " program_ns="
+        + String(install[1])
+        + " machine_ns="
+        + String(install[2])
+        + " reuse_ns="
+        + String(install[3])
+    )
