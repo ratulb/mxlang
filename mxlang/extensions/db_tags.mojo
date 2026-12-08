@@ -1,31 +1,35 @@
 # `mxlang::extensions::DbTags`: DB provider tag set (extension, not kernel).
 #
-# `<GET_DOCUMENT into= found_into= rev_into= missing=skip|fault>` emits a `db`
-# effect request and places the named result parts on resume:
-#
-#   <GET_DOCUMENT into="before" found_into="found" rev_into="rev">
-#     <DOC><TEXT>customer</TEXT></DOC>
-#     <KEY><TEXT>c1</TEXT></KEY>
-#   </GET_DOCUMENT>
-#
-# The provider owns its tag, its capability bit, and its fault subcodes. It
-# reaches runtime state only through `TagCtx`: the effect request leaves the
+# The provider owns its tags, its capability bits, and its fault subcodes. It
+# reaches runtime state only through `TagCtx`: an effect request leaves the
 # machine and the host resolves it. No store, no context handle, no kernel edit.
+#
+# Covered statements (the host-facing request shapes are stable):
+#
+#   <GET_DOCUMENT into= found_into= rev_into= missing=>
+#     <DOC>expr</DOC><KEY>expr</KEY>
+#   </GET_DOCUMENT>
+#   <SCAN into= bodies=><DOC>expr</DOC><LIMIT>expr</LIMIT><AFTER>?</SCAN>
+#   <REFERRERS into= via=><DOC>expr</DOC><KEY>expr</KEY><LIMIT>expr</LIMIT><AFTER>?</REFERRERS>
+#   <PUT_DOCUMENT blind=><EXPECT_REV>expr</EXPECT_REV><DOC>expr</DOC><FROM/></PUT_DOCUMENT>
+#   <TXN><PUT><DOC/><EXPECT_REV/><FROM/></PUT><DEL><DOC/><KEY/><EXPECT_REV?/></DEL></TXN>
 from mxtree import XMLform
 
 from ..activation import Activation
 from ..capability import Capability, CapabilitySet, caps_allows, standard_capabilities
-from ..common import x_attr, x_child, x_count, x_tag
+from ..common import x_attr, x_child, x_count, x_tag, x_text
 from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from ..effect_result import EffectPart
 from ..op_spec import OpSpec
+from ..paths import replace_root_contents
 from ..registry import Registry
 from ..tag_ctx import TagCtx
 
 
-# Extension-owned capability bit. Bits >= 64 are extension space; the standard
+# Extension-owned capability bits. Bits >= 64 are extension space; the standard
 # vocabulary (`capability.mojo`) is untouched.
 comptime DB_READ_CAP = 64
+comptime DB_WRITE_CAP = 128
 comptime DB_EFFECT = "db"
 
 # Extension-owned fault subcodes. The base code is always `native`.
@@ -39,6 +43,7 @@ comptime MISSING_FAULT = "fault"
 def db_capabilities() -> CapabilitySet:
     var caps = standard_capabilities()
     caps.add(Capability("db-read", DB_READ_CAP))
+    caps.add(Capability("db-write", DB_WRITE_CAP))
     return caps^
 
 
@@ -46,9 +51,17 @@ def db_fault(subcode: String, message: String) raises:
     raise Error("native: " + subcode + ": " + message)
 
 
+def _require_cap(ctx: TagCtx, cap: Int, name: String) raises:
+    if not caps_allows(cap, ctx.allowed_caps):
+        raise Error("denied: capability '" + name + "' not granted")
+
+
 def _require_db_read(ctx: TagCtx) raises:
-    if not caps_allows(DB_READ_CAP, ctx.allowed_caps):
-        raise Error("denied: capability 'db-read' not granted")
+    _require_cap(ctx, DB_READ_CAP, "db-read")
+
+
+def _require_db_write(ctx: TagCtx) raises:
+    _require_cap(ctx, DB_WRITE_CAP, "db-write")
 
 
 def _wrapped(node: XMLform, tag: String) raises -> XMLform:
@@ -59,10 +72,47 @@ def _wrapped(node: XMLform, tag: String) raises -> XMLform:
     raise Error("static: <" + x_tag(node) + "> needs <" + tag + ">")
 
 
+def _child_expr(node: XMLform, name: String) raises -> Optional[XMLform]:
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) == name:
+            if x_count(child) > 0:
+                return Optional[XMLform](x_child(child, 0))
+            return Optional[XMLform]()
+    return Optional[XMLform]()
+
+
+def _child_text(node: XMLform, name: String) raises -> String:
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) == name:
+            return x_text(child)
+    raise Error("static: <" + x_tag(node) + "> missing <" + name + ">")
+
+
+def _eval_child(mut ctx: TagCtx, node: XMLform, name: String) raises -> String:
+    var expr = _child_expr(node, name)
+    if expr:
+        return ctx.eval(expr.value()).canonical()
+    return _child_text(node, name)
+
+
 def _eval_one(mut ctx: TagCtx, wrapper: XMLform, what: String) raises -> String:
     if x_count(wrapper) != 1:
         raise Error("state: <" + what + "> needs one expression")
     return ctx.eval(x_child(wrapper, 0)).canonical()
+
+
+def _db_request(op: String, doc: String) raises -> XMLform:
+    var req = XMLform("db")
+    _ = req.setAttribute("op", op)
+    _ = req.setAttribute("doc", doc)
+    return req^
+
+
+def _add_text(mut req: XMLform, tag: String, text: String) raises:
+    var child = req.addElement(tag)
+    _ = child.setText(text)
 
 
 def _write_value(mut ctx: TagCtx, path: String, text: String) raises:
@@ -73,14 +123,37 @@ def _write_value(mut ctx: TagCtx, path: String, text: String) raises:
     ctx.write(path, box)
 
 
-def _write_part(mut ctx: TagCtx, path: String, part: EffectPart) raises:
+def _write_tree(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     if path.byte_length() == 0:
         return
-    if part.is_tree():
-        ctx.write(path, part.tree.value().copy())
-    else:
-        _write_value(ctx, path, part.value.canonical())
+    ctx.write(path, tree.clone())
 
+
+def _write_target(mut ctx: TagCtx, path: String, tree: XMLform) raises:
+    # A part name is a root-relative path. `$this` is the data root; other
+    # roots are not writable from a DB result.
+    var target = path
+    if target == "$this":
+        replace_root_contents(ctx.data, tree)
+        return
+    if target.startswith("$this/"):
+        var rest = String(target[byte=6:target.byte_length()])
+        target = rest
+    if target.startswith("$in") or target.startswith("$msg") or target.startswith("$out"):
+        raise Error("static: root is read-only: '" + path + "'")
+    ctx.write(target, tree)
+
+
+def _write_part(mut ctx: TagCtx, part: EffectPart) raises:
+    if part.is_tree():
+        _write_target(ctx, part.name, part.tree.value().copy())
+    else:
+        var box = XMLform("v")
+        _ = box.setText(part.value.canonical())
+        _write_target(ctx, part.name, box)
+
+
+# ---- GET_DOCUMENT ---------------------------------------------------------
 
 def db_get_validate(mut ctx: TagCtx, node: XMLform) raises:
     _ = ctx.effect_kind(DB_EFFECT)
@@ -108,11 +181,18 @@ def db_get_exec(
     _require_db_read(ctx)
     var doc = _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
     var key = _eval_one(ctx, _wrapped(node, "KEY"), "KEY")
-    var request = XMLform("db")
-    _ = request.setAttribute("op", "get")
-    _ = request.setAttribute("doc", doc)
-    var key_node = request.addElement("key")
-    _ = key_node.setText(key)
+    var request = _db_request("get", doc)
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    var found_into = x_attr(node, "found_into", "")
+    if found_into.byte_length() > 0:
+        _ = request.setAttribute("found_into", found_into)
+    var rev_into = x_attr(node, "rev_into", "")
+    if rev_into.byte_length() > 0:
+        _ = request.setAttribute("rev_into", rev_into)
+    var missing = x_attr(node, "missing", "")
+    if missing.byte_length() > 0:
+        _ = request.setAttribute("missing", missing)
+    _add_text(request, "key", key)
     ctx.emit(ctx.effect_kind(DB_EFFECT), request)
     return Directive(DIRECTIVE_YIELD)
 
@@ -128,26 +208,280 @@ def db_get_resume(
         )
     var found = String("true")
     var found_part = result.part("found")
+    if not found_part:
+        for part in result.parts:
+            if part.name == x_attr(node, "found_into", ""):
+                found_part = Optional[EffectPart](part.copy())
     if found_part:
         found = found_part.value().value.canonical()
     var rev_part = result.part("rev")
+    if not rev_part:
+        for part in result.parts:
+            if part.name == x_attr(node, "rev_into", ""):
+                rev_part = Optional[EffectPart](part.copy())
+    _write_value(ctx, x_attr(node, "found_into", ""), found)
     if rev_part:
         _write_value(
             ctx,
             x_attr(node, "rev_into", ""),
             rev_part.value().value.canonical(),
         )
-    _write_value(ctx, x_attr(node, "found_into", ""), found)
     if found == "false":
         if x_attr(node, "missing", MISSING_SKIP) == MISSING_FAULT:
             db_fault(DB_SUBCODE_MISSING, "document not found")
+        var into = x_attr(node, "into", "")
+        if into.byte_length() > 0:
+            _write_tree(ctx, into, XMLform("missing"))
         return Directive(DIRECTIVE_DONE)
     var doc_part = result.part("doc")
+    if not doc_part:
+        for part in result.parts:
+            if part.name == x_attr(node, "into", ""):
+                doc_part = Optional[EffectPart](part.copy())
     if not doc_part:
         raise Error(
             "native: " + DB_SUBCODE_INTEGRITY + ": GET_DOCUMENT result has no 'doc' part"
         )
-    _write_part(ctx, x_attr(node, "into", ""), doc_part.value())
+    if doc_part.value().is_tree():
+        _write_tree(
+            ctx, x_attr(node, "into", ""), doc_part.value().tree.value().copy()
+        )
+    else:
+        _write_value(
+            ctx,
+            x_attr(node, "into", ""),
+            doc_part.value().value.canonical(),
+        )
+    return Directive(DIRECTIVE_DONE)
+
+
+# ---- SCAN / REFERRERS -----------------------------------------------------
+
+def _page_validate(mut ctx: TagCtx, node: XMLform, tag: String, needs_key: Bool) raises:
+    _ = ctx.effect_kind(DB_EFFECT)
+    if x_attr(node, "into", "").byte_length() == 0:
+        raise Error("static: " + tag + " missing 'into'")
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "LIMIT")
+    if needs_key:
+        _ = _wrapped(node, "KEY")
+    for i in range(x_count(node)):
+        var child_tag = x_tag(x_child(node, i))
+        var allowed = (
+            child_tag == "DOC"
+            or child_tag == "LIMIT"
+            or child_tag == "AFTER"
+            or (needs_key and child_tag == "KEY")
+        )
+        if not allowed:
+            raise Error("static: unexpected <" + child_tag + "> in <" + tag + ">")
+
+
+def db_scan_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _page_validate(ctx, node, "SCAN", False)
+    if node.hasAttribute("bodies"):
+        var bodies = x_attr(node, "bodies", "")
+        if bodies != "true" and bodies != "false":
+            raise Error("static: SCAN bodies must be 'true' or 'false'")
+
+
+def db_ref_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _page_validate(ctx, node, "REFERRERS", True)
+    if node.hasAttribute("via"):
+        var via = x_attr(node, "via", "")
+        if via.byte_length() == 0:
+            raise Error("static: bad db link ''")
+
+
+def _add_after(mut ctx: TagCtx, mut request: XMLform, node: XMLform) raises:
+    var after = _child_expr(node, "AFTER")
+    if after:
+        _add_text(request, "after", ctx.eval(after.value()).canonical())
+        return
+    for i in range(x_count(node)):
+        if x_tag(x_child(node, i)) == "AFTER":
+            _add_text(request, "after", _child_text(node, "AFTER"))
+            return
+
+
+def _scan_exec(mut ctx: TagCtx, node: XMLform, op: String) raises -> Directive:
+    _require_db_read(ctx)
+    var doc = _eval_child(ctx, node, "DOC")
+    var limit = _eval_child(ctx, node, "LIMIT")
+    var request = _db_request(op, doc)
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    if op == "referrers":
+        _ = request.setAttribute("via", x_attr(node, "via", ""))
+        _add_text(request, "key", _eval_child(ctx, node, "KEY"))
+    else:
+        _ = request.setAttribute("bodies", x_attr(node, "bodies", "true"))
+    _add_text(request, "limit", limit)
+    _add_after(ctx, request, node)
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_scan_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _scan_exec(ctx, node, "scan")
+
+
+def db_ref_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _scan_exec(ctx, node, "referrers")
+
+
+def _page_resume(mut ctx: TagCtx, node: XMLform) raises -> Directive:
+    var result = ctx.result()
+    if result.has_parts():
+        for part in result.parts:
+            _write_part(ctx, part.copy())
+    else:
+        var into = x_attr(node, "into", "")
+        if into.byte_length() > 0 and result.is_tree():
+            _write_tree(ctx, into, result.tree.value().copy())
+        else:
+            _write_value(ctx, into, result.canonical())
+    return Directive(DIRECTIVE_DONE)
+
+
+def db_scan_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
+def db_ref_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
+# ---- PUT_DOCUMENT / TXN ---------------------------------------------------
+
+def _body_from(mut ctx: TagCtx, node: XMLform) raises -> String:
+    var expr = _child_expr(node, "FROM")
+    if expr:
+        return ctx.eval(expr.value()).canonical()
+    return _child_text(node, "FROM")
+
+
+def db_put_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx.effect_kind(DB_EFFECT)
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "EXPECT_REV")
+    var has_from = False
+    for i in range(x_count(node)):
+        if x_tag(x_child(node, i)) == "FROM":
+            has_from = True
+    if not has_from:
+        raise Error("static: PUT_DOCUMENT needs a <FROM> child")
+    if node.hasAttribute("blind"):
+        var blind = x_attr(node, "blind", "")
+        if blind != "true" and blind != "false":
+            raise Error("static: PUT_DOCUMENT blind must be 'true' or 'false'")
+
+
+def db_put_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_write(ctx)
+    var request = _db_request("put", _eval_child(ctx, node, "DOC"))
+    _ = request.setAttribute("into", "$this")
+    _add_text(request, "expect_rev", _eval_child(ctx, node, "EXPECT_REV"))
+    if node.hasAttribute("blind"):
+        _ = request.setAttribute("blind", x_attr(node, "blind", "false"))
+    _add_text(request, "body", _body_from(ctx, node))
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def _write_this_result(mut ctx: TagCtx) raises:
+    var result = ctx.result()
+    if result.has_parts():
+        for part in result.parts:
+            _write_part(ctx, part.copy())
+        return
+    var text = result.canonical()
+    var box = XMLform("v")
+    _ = box.setText(text)
+    replace_root_contents(ctx.data, box)
+
+
+def db_put_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _ = node
+    _write_this_result(ctx)
+    return Directive(DIRECTIVE_DONE)
+
+
+def db_txn_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx.effect_kind(DB_EFFECT)
+    var ops = 0
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        var tag = x_tag(child)
+        if tag == "PUT":
+            _ = _wrapped(child, "DOC")
+            _ = _wrapped(child, "EXPECT_REV")
+            _ = _wrapped(child, "FROM")
+            ops += 1
+        elif tag == "DEL":
+            _ = _wrapped(child, "DOC")
+            _ = _wrapped(child, "KEY")
+            ops += 1
+    if ops == 0:
+        raise Error("static: TXN needs at least one <PUT> or <DEL>")
+
+
+def db_txn_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_write(ctx)
+    var request = _db_request("txn", "")
+    _ = request.setAttribute("into", "$this")
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        var tag = x_tag(child)
+        if tag != "PUT" and tag != "DEL":
+            continue
+        var op = request.addElement(tag.lower())
+        _ = op.setAttribute("doc", _eval_child(ctx, child, "DOC"))
+        if tag == "PUT":
+            _add_text(op, "expect_rev", _eval_child(ctx, child, "EXPECT_REV"))
+            _add_text(op, "body", _body_from(ctx, child))
+        else:
+            _add_text(op, "key", _eval_child(ctx, child, "KEY"))
+            var expect_rev = _child_expr(child, "EXPECT_REV")
+            if expect_rev:
+                _add_text(
+                    op, "expect_rev", ctx.eval(expect_rev.value()).canonical()
+                )
+            else:
+                for j in range(x_count(child)):
+                    if x_tag(x_child(child, j)) == "EXPECT_REV":
+                        _add_text(op, "expect_rev", _child_text(child, "EXPECT_REV"))
+                        break
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_txn_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _ = node
+    _write_this_result(ctx)
     return Directive(DIRECTIVE_DONE)
 
 
@@ -159,11 +493,51 @@ struct DbTags:
         reg.register_op(
             OpSpec(
                 "GET_DOCUMENT",
-                "into found_into rev_into missing",
+                "into found_into rev_into missing id",
                 "DOC KEY",
                 validate=db_get_validate,
                 exec=db_get_exec,
                 resume=db_get_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "SCAN",
+                "into bodies id",
+                "DOC LIMIT AFTER?",
+                validate=db_scan_validate,
+                exec=db_scan_exec,
+                resume=db_scan_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "REFERRERS",
+                "into via id",
+                "DOC KEY LIMIT AFTER?",
+                validate=db_ref_validate,
+                exec=db_ref_exec,
+                resume=db_ref_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "PUT_DOCUMENT",
+                "blind id",
+                "EXPECT_REV DOC FROM",
+                validate=db_put_validate,
+                exec=db_put_exec,
+                resume=db_put_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "TXN",
+                "id",
+                "C*",
+                validate=db_txn_validate,
+                exec=db_txn_exec,
+                resume=db_txn_resume,
             )
         )
 

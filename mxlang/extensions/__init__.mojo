@@ -8,6 +8,7 @@ from .db_tags import (
     DB_READ_CAP,
     DB_SUBCODE_INTEGRITY,
     DB_SUBCODE_MISSING,
+    DB_WRITE_CAP,
     DbTags,
     db_capabilities,
 )

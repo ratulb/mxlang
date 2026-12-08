@@ -18,7 +18,7 @@ from mxlang import (
     x_attr,
     x_text,
 )
-from mxlang.extensions import DB_READ_CAP, DbTags
+from mxlang.extensions import DB_READ_CAP, DB_WRITE_CAP, DbTags
 
 
 struct Tally:
@@ -64,7 +64,7 @@ def tree_part(name: String, tree: XMLform) raises -> EffectPart:
 def db_registry() raises -> FrozenRegistry:
     var reg = embedding_authoring_registry()
     DbTags.register(reg)
-    reg.allowed_caps = CAP_ALL | DB_READ_CAP
+    reg.allowed_caps = CAP_ALL | DB_READ_CAP | DB_WRITE_CAP
     return reg.freeze()
 
 
@@ -223,6 +223,114 @@ def main() raises:
     except e:
         bad_missing = String(e).find("bad 'missing'") >= 0
     t.check("validate rejects bad missing", bad_missing)
+
+    var scan = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<SCAN into='page'><DOC><TEXT>customer</TEXT></DOC>"
+            "<LIMIT><NUM>2</NUM></LIMIT></SCAN></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    scan.run()
+    t.check("scan parks", scan.status == STATUS_EFFECT)
+    var scan_effect = scan.pending_effect.value().copy()
+    t.check("scan op", x_attr(scan_effect.payload, "op", "") == "scan")
+    t.check("scan into", x_attr(scan_effect.payload, "into", "") == "page")
+    t.check("scan bodies default", x_attr(scan_effect.payload, "bodies", "") == "true")
+    t.check("scan limit", x_text(scan_effect.payload.child(0)) == "2")
+    var scan_parts = List[EffectPart]()
+    scan_parts.append(
+        tree_part(
+            "page",
+            XMLform.parse(
+                "<page><more>false</more><row key='c1' rev='3'>"
+                "<customer><id>c1</id></customer></row></page>"
+            ),
+        )
+    )
+    scan.resume_effect(EffectResult.from_parts(scan_parts^))
+    t.check("scan done", scan.status == STATUS_DONE)
+    t.check("scan wrote page", path_text(scan.data(), "page/more") == "false")
+    t.check(
+        "scan wrote row",
+        x_attr(get_path(scan.data(), "page/row").value(), "key", "") == "c1",
+    )
+
+    var refs = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<REFERRERS into='refs' via='owns'><DOC><TEXT>customer</TEXT></DOC>"
+            "<KEY><TEXT>c1</TEXT></KEY><LIMIT><NUM>5</NUM></LIMIT>"
+            "<AFTER><TEXT>k</TEXT></AFTER></REFERRERS></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    refs.run()
+    t.check("referrers parks", refs.status == STATUS_EFFECT)
+    var ref_effect = refs.pending_effect.value().copy()
+    t.check("referrers op", x_attr(ref_effect.payload, "op", "") == "referrers")
+    t.check("referrers via", x_attr(ref_effect.payload, "via", "") == "owns")
+    t.check("referrers key", x_text(ref_effect.payload.child(0)) == "c1")
+    t.check("referrers limit", x_text(ref_effect.payload.child(1)) == "5")
+    t.check("referrers after", x_text(ref_effect.payload.child(2)) == "k")
+    var ref_parts = List[EffectPart]()
+    ref_parts.append(tree_part("refs", XMLform.parse("<page><more>false</more></page>")))
+    refs.resume_effect(EffectResult.from_parts(ref_parts^))
+    t.check("referrers done", refs.status == STATUS_DONE)
+    t.check("referrers wrote page", path_text(refs.data(), "refs/more") == "false")
+
+    var put = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<PUT_DOCUMENT blind='true'><EXPECT_REV><NUM>4</NUM></EXPECT_REV>"
+            "<DOC><TEXT>customer</TEXT></DOC>"
+            "<FROM><TEXT>hello</TEXT></FROM></PUT_DOCUMENT></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    put.run()
+    t.check("put parks", put.status == STATUS_EFFECT)
+    var put_effect = put.pending_effect.value().copy()
+    t.check("put op", x_attr(put_effect.payload, "op", "") == "put")
+    t.check("put into", x_attr(put_effect.payload, "into", "") == "$this")
+    t.check("put blind", x_attr(put_effect.payload, "blind", "") == "true")
+    t.check("put expect_rev", x_text(put_effect.payload.child(0)) == "4")
+    t.check("put body", x_text(put_effect.payload.child(1)) == "hello")
+    var put_parts = List[EffectPart]()
+    put_parts.append(value_part("$this/db/rev", "9"))
+    put.resume_effect(EffectResult.from_parts(put_parts^))
+    t.check("put done", put.status == STATUS_DONE)
+    t.check("put wrote rev", path_text(put.data(), "db/rev") == "9")
+
+    var txn = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'><TXN>"
+            "<PUT><DOC><TEXT>customer</TEXT></DOC>"
+            "<EXPECT_REV><NUM>1</NUM></EXPECT_REV>"
+            "<FROM><TEXT>new</TEXT></FROM></PUT>"
+            "<DEL><DOC><TEXT>customer</TEXT></DOC><KEY><TEXT>c2</TEXT></KEY>"
+            "<EXPECT_REV><NUM>2</NUM></EXPECT_REV></DEL>"
+            "</TXN></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    txn.run()
+    t.check("txn parks", txn.status == STATUS_EFFECT)
+    var txn_effect = txn.pending_effect.value().copy()
+    t.check("txn op", x_attr(txn_effect.payload, "op", "") == "txn")
+    t.check("txn into", x_attr(txn_effect.payload, "into", "") == "$this")
+    t.check("txn put doc", x_attr(txn_effect.payload.child(0), "doc", "") == "customer")
+    t.check("txn put expect_rev", x_text(txn_effect.payload.child(0).child(0)) == "1")
+    t.check("txn put body", x_text(txn_effect.payload.child(0).child(1)) == "new")
+    t.check("txn del doc", x_attr(txn_effect.payload.child(1), "doc", "") == "customer")
+    t.check("txn del key", x_text(txn_effect.payload.child(1).child(0)) == "c2")
+    txn.resume_effect(EffectResult())
+    t.check("txn done", txn.status == STATUS_DONE)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
