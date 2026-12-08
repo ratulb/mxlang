@@ -81,6 +81,7 @@ struct TagCtx(Movable):
     var blobs: List[XMLform]
     var output: List[String]
     var path_cache: List[PathCacheEntry]
+    var ancestors: List[String]
 
     def __init__(
         out self,
@@ -126,6 +127,7 @@ struct TagCtx(Movable):
         self.blobs = List[XMLform]()
         self.output = List[String]()
         self.path_cache = List[PathCacheEntry]()
+        self.ancestors = List[String]()
 
     def set_code(
         mut self,

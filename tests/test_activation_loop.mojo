@@ -572,14 +572,16 @@ def main() raises:
     t.check("continue count", path_text(m23.data(), "n") == "3")
     t.check("continue skipped body", path_text(m23.data(), "sum") == "20")
 
-    var m24 = Machine(
-        XMLform.parse("<SEQ><BREAK/></SEQ>"),
-        XMLform("data"),
-        target_registry(),
-    )
-    m24.run()
-    t.check("bare break faults", m24.status == STATUS_FAULTED)
-    t.check("bare break code", m24.fault_code() == "unwind")
+    var bare_break_static = False
+    try:
+        _ = Machine(
+            XMLform.parse("<SEQ><BREAK/></SEQ>"),
+            XMLform("data"),
+            target_registry(),
+        )
+    except e:
+        bare_break_static = String(e).find("outside a loop") >= 0
+    t.check("bare break is a static fault", bare_break_static)
 
 
     var m25 = Machine(
@@ -772,7 +774,7 @@ def main() raises:
         XMLform.parse(
             "<SEQ><SET path=\"log\"><TEXT></TEXT></SET>"
             "<TRY><BODY><FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL></BODY>"
-            "<CATCH code=\"other\"><SET path=\"log\"><TEXT>wrong</TEXT></SET></CATCH>"
+            "<CATCH code=\"native\"><SET path=\"log\"><TEXT>wrong</TEXT></SET></CATCH>"
             "<FINALLY><SET path=\"log\"><CONCAT><GET path=\"log\"/>"
             "<TEXT>fin</TEXT></CONCAT></SET></FINALLY></TRY></SEQ>"
         ),
@@ -783,6 +785,20 @@ def main() raises:
     t.check("unmatched catch faults", m36.status == STATUS_FAULTED)
     t.check("unmatched catch code", m36.fault_code() == "user")
     t.check("unmatched catch ran finally", path_text(m36.data(), "log") == "fin")
+
+    var bad_catch_static = False
+    try:
+        _ = Machine(
+            XMLform.parse(
+                "<TRY><BODY><FAIL><TEXT>user</TEXT><TEXT>boom</TEXT></FAIL></BODY>"
+                "<CATCH code=\"other\"><SET path=\"log\"><TEXT>no</TEXT></SET></CATCH></TRY>"
+            ),
+            XMLform("data"),
+            target_registry(),
+        )
+    except e:
+        bad_catch_static = String(e).find("uncatchable CATCH code") >= 0
+    t.check("uncatchable CATCH is static", bad_catch_static)
 
     var m37 = Machine(
         XMLform.parse(
@@ -811,8 +827,8 @@ def main() raises:
 
     var m39 = Machine(
         XMLform.parse(
-            "<TRY><BODY><FAIL><TEXT>a</TEXT><TEXT>x</TEXT></FAIL></BODY>"
-            "<CATCH code=\"a\"><FAIL><TEXT>b</TEXT><TEXT>y</TEXT></FAIL></CATCH>"
+            "<TRY><BODY><FAIL><TEXT>user</TEXT><TEXT>x</TEXT></FAIL></BODY>"
+            "<CATCH code=\"user\"><FAIL><TEXT>native</TEXT><TEXT>y</TEXT></FAIL></CATCH>"
             "<FINALLY><SET path=\"fin\"><TEXT>yes</TEXT></SET></FINALLY></TRY>"
         ),
         XMLform("data"),
@@ -820,7 +836,7 @@ def main() raises:
     )
     m39.run()
     t.check("fault in catch faults", m39.status == STATUS_FAULTED)
-    t.check("fault in catch code", m39.fault_code() == "b")
+    t.check("fault in catch code", m39.fault_code() == "native")
     t.check("fault in catch finally", path_text(m39.data(), "fin") == "yes")
 
 

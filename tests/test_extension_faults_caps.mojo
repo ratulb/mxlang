@@ -109,13 +109,12 @@ def main() raises:
     resume_not_found(base_only)
     t.check("base-code catch ignores subcode", base_only.status == STATUS_DONE)
 
-    var subcode_as_code = try_get("code='missing'")
-    subcode_as_code.run()
-    resume_not_found(subcode_as_code)
-    t.check(
-        "subcode is not a base code",
-        subcode_as_code.status == STATUS_FAULTED,
-    )
+    var subcode_as_code_static = False
+    try:
+        _ = try_get("code='missing'")
+    except e:
+        subcode_as_code_static = String(e).find("uncatchable CATCH code") >= 0
+    t.check("subcode is not a base code", subcode_as_code_static)
 
     var standard = standard_capabilities()
     t.check("kernel vocabulary has no db-read", not standard.has("db-read"))

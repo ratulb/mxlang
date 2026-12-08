@@ -8,6 +8,7 @@ from mxtree import XMLform
 from .activation import Activation
 from .callable import CALL_ENTRY_SLOT
 from .common import x_attr, x_child, x_count, x_tag
+from .fault import is_catchable
 from .directive import (
     DIRECTIVE_DONE,
     DIRECTIVE_HALT,
@@ -347,6 +348,27 @@ def target_set_validate(mut ctx: TagCtx, node: XMLform) raises:
         raise Error("static: SET missing 'path'")
 
 
+def _inside_loop(ctx: TagCtx) -> Bool:
+    for tag in ctx.ancestors:
+        if tag == "WHILE" or tag == "FOR" or tag == "FOREACH":
+            return True
+    return False
+
+
+def target_loop_control_validate(mut ctx: TagCtx, node: XMLform) raises:
+    if not _inside_loop(ctx):
+        raise Error("static: <" + x_tag(node) + "> outside a loop")
+
+
+def target_catch_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx
+    var code = x_attr(node, "code", "")
+    if code.byte_length() == 0:
+        raise Error("static: CATCH needs a code attribute")
+    if code != "*" and not is_catchable(code):
+        raise Error("static: uncatchable CATCH code '" + code + "'")
+
+
 def target_set_exec(
     mut ctx: TagCtx, mut act: Activation, node: XMLform
 ) raises -> Directive:
@@ -618,6 +640,7 @@ struct StdStatements:
                 "CATCH",
                 "code subcode",
                 "BODY*",
+                validate=target_catch_validate,
                 exec=target_seq_exec,
                 enter=target_seq_resume,
                 resume=target_seq_resume,
@@ -673,8 +696,18 @@ struct StdStatements:
                 unwind=target_while_unwind,
             )
         )
-        reg.register_op(OpSpec("BREAK", "", "", exec=target_break_exec))
-        reg.register_op(OpSpec("CONTINUE", "", "", exec=target_continue_exec))
+        reg.register_op(
+            OpSpec("BREAK", "", "", validate=target_loop_control_validate, exec=target_break_exec)
+        )
+        reg.register_op(
+            OpSpec(
+                "CONTINUE",
+                "",
+                "",
+                validate=target_loop_control_validate,
+                exec=target_continue_exec,
+            )
+        )
         reg.register_op(
             OpSpec(
                 "FOR",
