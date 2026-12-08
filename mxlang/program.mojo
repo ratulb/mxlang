@@ -12,11 +12,10 @@ from .callable import Callable
 from .common import fnv1a, x_attr
 from .link_check import link_check
 from .invokables import InvokableTable
-from .link_unit import link_unit
 from .op_spec import OpSpec
 from .registry import FrozenRegistry
 from .unit import Unit
-from .validate_unit import validate_unit
+from .validate_unit import link_and_validate
 
 
 def _append_unique(mut symbols: List[Callable], symbol: Callable):
@@ -60,8 +59,7 @@ struct Program(Movable):
         self.content_hash = String("")
         for i in range(len(sources)):
             var unit = Unit(sources[i].copy(), i)
-            _ = link_unit(unit, self.frozen)
-            validate_unit(unit, self.frozen)
+            _ = link_and_validate(unit, self.frozen)
             unit.kind_op = self.frozen.op_id(unit.kind)
             var name = x_attr(unit.tree, "name", "")
             if i != 0 and name.byte_length() > 0:

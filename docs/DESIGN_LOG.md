@@ -2251,3 +2251,19 @@ carries capability bits), so there is no cap-name validation at freeze.
   (`pure_loop` 447k steps/s, `call_recursion` 409-416k, `effect_churn`
   692-708k). `pixi run test` (19 suites) and `pixi run test-tasks` (27/27)
   green.
+
+## Cached paths and one load walk
+
+- `TagCtx` memoizes parsed paths (`cached_steps`/`cached_attr`), keyed by the
+  path string. Program paths are static attributes, so each unique path is
+  parsed once per machine instead of on every `GET`/`EXISTS`/`SET`/`FOREACH`.
+  `paths.mojo` gains steps-based variants (`get_path_steps`,
+  `plan_write_steps`, `resolve_write_steps`, `replace_path_contents_steps`);
+  the string versions delegate to them, so the existing API is unchanged.
+- `link_and_validate` walks a unit's tree once, binds nodes, then validates
+  the collected nodes. `Program` uses it instead of `link_unit` followed by
+  `validate_unit` (both remain exported for direct use).
+- `pixi run bench-kernel`: `pure_loop` 486,491 steps/s (2,055 ns/step),
+  `call_recursion` 1,066,448 steps/s (937 ns/step), `effect_churn` 722,711
+  steps/s (1,383 ns/step); 500-node `Program` build 505 us (down from 558 us).
+- `pixi run test` (19 suites) and `pixi run test-tasks` (27/27) green.

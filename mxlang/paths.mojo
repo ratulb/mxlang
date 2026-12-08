@@ -225,9 +225,9 @@ def path_attr(path: String) raises -> String:
     return steps[len(steps) - 1].attr.copy()
 
 
-def get_path(data: XMLform, path: String) raises -> Optional[XMLform]:
+def get_path_steps(data: XMLform, steps: List[PathStep]) raises -> Optional[XMLform]:
     var cur = data.copy()
-    for step in parse_path(path):
+    for step in steps:
         if step.name.byte_length() == 0 and step.attr.byte_length() > 0:
             continue
         var index = resolve_index(data, step)
@@ -245,8 +245,13 @@ def get_path(data: XMLform, path: String) raises -> Optional[XMLform]:
     return cur^
 
 
-def plan_write(data: XMLform, path: String) raises -> List[WriteStep]:
-    var steps = parse_path(path)
+def get_path(data: XMLform, path: String) raises -> Optional[XMLform]:
+    return get_path_steps(data, parse_path(path))
+
+
+def plan_write_steps(
+    data: XMLform, steps: List[PathStep], path: String
+) raises -> List[WriteStep]:
     var plan = List[WriteStep]()
     var cur = data.copy()
     var in_new = False
@@ -275,8 +280,12 @@ def plan_write(data: XMLform, path: String) raises -> List[WriteStep]:
     return plan^
 
 
-def resolve_write(data: XMLform, path: String) raises -> XMLform:
-    var plan = plan_write(data, path)
+def plan_write(data: XMLform, path: String) raises -> List[WriteStep]:
+    return plan_write_steps(data, parse_path(path), path)
+
+
+def resolve_write_steps(data: XMLform, steps: List[PathStep], path: String) raises -> XMLform:
+    var plan = plan_write_steps(data, steps, path)
     var cur = data.copy()
     for step in plan:
         if step.create:
@@ -286,18 +295,28 @@ def resolve_write(data: XMLform, path: String) raises -> XMLform:
     return cur^
 
 
+def resolve_write(data: XMLform, path: String) raises -> XMLform:
+    return resolve_write_steps(data, parse_path(path), path)
+
+
 def set_path(data: XMLform, path: String, value: String) raises:
     x_set_text(resolve_write(data, path), value)
 
 
-def replace_path_contents(data: XMLform, path: String, source: XMLform) raises:
-    var target = resolve_write(data, path)
+def replace_path_contents_steps(
+    data: XMLform, steps: List[PathStep], path: String, source: XMLform
+) raises:
+    var target = resolve_write_steps(data, steps, path)
     _ = target.removeChildren()
     var text = source.text()
     for child in source.children():
         _ = target.appendChild(child.clone())
     if text.byte_length() > 0:
         _ = target.setText(text)
+
+
+def replace_path_contents(data: XMLform, path: String, source: XMLform) raises:
+    replace_path_contents_steps(data, parse_path(path), path, source)
 
 
 def replace_root_contents(data: XMLform, source: XMLform) raises -> None:

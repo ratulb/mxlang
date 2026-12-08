@@ -50,7 +50,7 @@ from .effect import Effect
 from .effect_result import EffectResult
 from .fault import Fault
 from .numbers import Value
-from .paths import get_path, replace_path_contents
+from .paths import get_path_steps, replace_path_contents_steps
 from .registry import FrozenRegistry, Registry, verify_fingerprints
 from .std_statements import StdStatements
 from .tag_ctx import EvalChildFn, TagCtx
@@ -68,21 +68,26 @@ def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
     if path == "$msg":
         return Optional[XMLform](ctx.message.copy())
     if path.startswith("$in/"):
-        return get_path(ctx.input, String(path[byte=4:path.byte_length()]))
+        return get_path_steps(
+            ctx.input, ctx.cached_steps(String(path[byte=4:path.byte_length()]))
+        )
     if path.startswith("$msg/"):
-        return get_path(ctx.message, String(path[byte=5:path.byte_length()]))
-    return get_path(ctx.data, path)
+        return get_path_steps(
+            ctx.message, ctx.cached_steps(String(path[byte=5:path.byte_length()]))
+        )
+    return get_path_steps(ctx.data, ctx.cached_steps(path))
 
 
 def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     if path == "$in" or path.startswith("$in/") or path == "$msg" or path.startswith("$msg/"):
         raise Error("static: root is read-only")
+    var steps = ctx.cached_steps(path)
     if x_count(tree) == 0 and len(tree.attributeNames()) == 0:
         var box = XMLform("v")
         _ = box.setText(x_text(tree))
-        replace_path_contents(ctx.data, path, box)
+        replace_path_contents_steps(ctx.data, steps, path, box)
     else:
-        replace_path_contents(ctx.data, path, tree)
+        replace_path_contents_steps(ctx.data, steps, path, tree)
 
 
 # ---- standard target ops for this slice ------------------------------------

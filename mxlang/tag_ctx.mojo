@@ -10,6 +10,7 @@ from .capability import CAP_ALL
 from .invokables import InvokableTable
 from .native_ctx import NativeCtx
 from .numbers import Value
+from .paths import PathStep, parse_path, split_root
 from .scope import ScopeTable
 from .unit import Symbol, Unit
 
@@ -35,6 +36,15 @@ def noop_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     _ = ctx
     _ = path
     _ = tree
+
+
+struct PathCacheEntry(Copyable, Movable):
+    var key: String
+    var steps: List[PathStep]
+
+    def __init__(out self, key: String, steps: List[PathStep]):
+        self.key = key.copy()
+        self.steps = steps.copy()
 
 
 struct TagCtx(Movable):
@@ -70,6 +80,7 @@ struct TagCtx(Movable):
     var scopes: ScopeTable
     var blobs: List[XMLform]
     var output: List[String]
+    var path_cache: List[PathCacheEntry]
 
     def __init__(
         out self,
@@ -114,6 +125,7 @@ struct TagCtx(Movable):
         self.scopes = ScopeTable()
         self.blobs = List[XMLform]()
         self.output = List[String]()
+        self.path_cache = List[PathCacheEntry]()
 
     def set_code(
         mut self,
@@ -235,6 +247,23 @@ struct TagCtx(Movable):
 
     def eval_int(mut self, node: XMLform) raises -> Int:
         return self.eval(node).as_int()
+
+    def cached_steps(mut self, path: String) raises -> List[PathStep]:
+        for i in range(len(self.path_cache)):
+            if self.path_cache[i].key == path:
+                return self.path_cache[i].steps.copy()
+        var steps = parse_path(path)
+        self.path_cache.append(PathCacheEntry(path, steps.copy()))
+        return steps^
+
+    def cached_attr(mut self, path: String) raises -> String:
+        var parts = split_root(path)
+        if parts[1].byte_length() == 0:
+            return String("")
+        var steps = self.cached_steps(parts[1])
+        if len(steps) == 0:
+            return String("")
+        return steps[len(steps) - 1].attr.copy()
 
     def read(mut self, path: String) raises -> Optional[XMLform]:
         return self.read_path(self, path)

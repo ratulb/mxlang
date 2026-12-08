@@ -43,7 +43,6 @@ from .numbers import (
     parse_number,
 )
 from .op_spec import OpSpec
-from .paths import path_attr
 from .registry import Registry
 from .tag_ctx import TagCtx
 
@@ -106,7 +105,7 @@ def target_get_validate(mut ctx: TagCtx, node: XMLform) raises:
 
 def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     var path = x_attr(node, "path", "")
-    var attr = path_attr(path)
+    var attr = ctx.cached_attr(path)
     if attr.byte_length() == 0:
         var scoped = ctx.lookup_scope(path)
         if scoped:
@@ -125,7 +124,7 @@ def target_get_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
 
 def target_exists_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
     var path = x_attr(node, "path", "")
-    var attr = path_attr(path)
+    var attr = ctx.cached_attr(path)
     var found = ctx.read(path)
     if not found:
         return Value.from_bool(False)
