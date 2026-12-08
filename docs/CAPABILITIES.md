@@ -7,107 +7,62 @@ A capability is a named permission. Capabilities answer one question:
 They do not answer *which document* or *which peer*. Those are resource grants
 and identity, covered later.
 
-## The flags
+## Names, not bits
 
-The standard vocabulary lives in `mxlang/capability.mojo`:
-
-```mojo
-comptime CAP_PURE = 1
-comptime CAP_READ = 2
-comptime CAP_WRITE = 4
-comptime CAP_EXEC = 8
-comptime CAP_NET = 16
-comptime CAP_IPC = 32
-```
-
-Each value is a power of two, so each one sets exactly one bit:
-
-| Capability | Binary | Decimal |
-|---|---:|---:|
-| `PURE` | 000001 | 1 |
-| `READ` | 000010 | 2 |
-| `WRITE` | 000100 | 4 |
-| `EXEC` | 001000 | 8 |
-| `NET` | 010000 | 16 |
-| `IPC` | 100000 | 32 |
-
-Think of each capability as a switch. A number is just a row of switches: on
-or off.
-
-The advantage of bit flags is that a single integer can carry a whole set of
-permissions:
+A capability is just a name (`pure`, `read`, `write`, `exec`, `net`, `ipc`,
+`db-read`, `actor-send`, ...). `mxlang/capability.mojo` owns the type and the
+standard vocabulary:
 
 ```mojo
-comptime CAP_ALL = CAP_PURE | CAP_READ | CAP_WRITE | CAP_EXEC | CAP_NET | CAP_IPC
+struct Capability:
+    var name: String
+
+def standard_capabilities() raises -> CapabilitySet:
+    # pure, read, write, exec, net, ipc
 ```
 
-`|` is bitwise OR: it turns on every switch present in either side.
+Providers declare names; nobody assigns numbers by hand. Standard capabilities
+are registered exactly like extension ones.
 
-```text
-CAP_ALL = 1 | 2 | 4 | 8 | 16 | 32 = 63 = 111111
-```
+## When bits appear
+
+Bits are assigned once, deterministically, when a registry freezes:
+
+1. collect every declared name (standard + every extension);
+2. sort the names;
+3. give position `i` the dense bit `1 << i`.
+
+`freeze_capabilities(declared, policy)` returns a `FrozenCapabilities` holding
+the sorted names, their bits, and the allowed mask. Two registries that declare
+the same names get the same assignment, regardless of declaration order.
+
+`NativeSpec.caps` carries the names a native requires, and
+`FrozenRegistry.allowed_caps` is the frozen assignment plus policy. The kernel
+never sees a `CAP_*` constant.
 
 ## The check
 
-Permission checking is one function:
+Permission checking is containment:
 
 ```mojo
-def caps_allows(required: Int, allowed: Int) -> Bool:
-    return (required & allowed) == required
+def allows(self, required: Int) -> Bool:
+    return (required & self.allowed) == required
 ```
 
-`&` is bitwise AND: it keeps only the switches that are on in *both* sides.
+At authoring boundaries (policy text, manifests, grants) the check is name
+containment: every required name must be present in the allowed set. Inside a
+frozen table the same question is asked with bits. Both are the same
+predicate; `all` means "every declared capability".
 
-### Allowed
-
-Suppose a tool requires `READ | WRITE`:
-
-```text
-required = READ | WRITE = 2 | 4 = 6 = 000110
-```
-
-And the environment allows `READ | WRITE | NET`:
-
-```text
-allowed  = READ | WRITE | NET = 2 | 4 | 16 = 22 = 010110
-```
-
-Then:
-
-```text
-required & allowed = 000110 = 6
-```
-
-The result equals `required`, so permission is granted.
-
-### Denied
-
-Now suppose the environment only allows `READ`:
-
-```text
-allowed = READ = 2 = 000010
-```
-
-Then:
-
-```text
-required & allowed = 000010 = 2
-```
-
-`2` is not equal to `required` (`6`), so permission is denied. The environment
-does not possess every capability the operation asked for.
-
-So the function is simply: *does the environment have all the switches this
-operation requires?*
+Unknown names fail closed: a native that requires an undeclared name, or a
+policy that names one, is a hard error at freeze.
 
 ## Where the check runs
 
-The same predicate is used at several boundaries:
-
-- **Load/validate:** an invokable declares its `CAPS`; the registry's
+- **Load/validate:** an invokable declares its `CAPS`; the frozen
   `allowed_caps` must contain them (`mxlang/target_invoke.mojo`).
 - **Effect emission:** a tag or native that needs a capability checks the
-  machine's policy before parking an effect.
+  machine's frozen policy before parking an effect.
 - **Scheduler:** behavior, endpoint, invoke, and DB grants are checked against
   the actor's allowed set (`mxcore/mxcore/actors.mojo`).
 - **Host boundary:** the service manifest, DB schema/document grants, and HTTP
@@ -118,11 +73,11 @@ I/O at the next.
 
 ## Who owns what
 
-- **`mxlang`** owns the vocabulary: names, bits, the set type, and the
-  predicate (`mxlang/capability.mojo`).
+- **`mxlang`** owns the vocabulary: names, the set type, the deterministic
+  assignment, and the predicate (`mxlang/capability.mojo`).
 - **The assembly host** (`mxhost`, `mxrun`, tests) owns policy: which
   capabilities are granted in this run or for this service.
-- **Extensions** register extra names. For example, a DB extension adds
+- **Extensions** declare extra names. For example, a DB extension declares
   `db-read` and `db-write`.
 - **`mx-http`** owns transport identity (bearer tokens, node names). The host
   maps an authenticated peer to a capability grant; a token is not itself a
@@ -132,30 +87,31 @@ I/O at the next.
 
 ## How to extend it, and where
 
-1. **Register the name in the capability table** in
-   `mxlang/capability.mojo`, or in the extension's own `CapabilitySet` if it
-   must not live in core. Pick the next unused power of two. The standard set
-   uses `1..32`, so `64` is the next free bit:
+1. **Declare the name** in the provider's own `CapabilitySet`:
 
    ```mojo
-   var caps = standard_capabilities()
-   caps.add(Capability("db-read", 64))
-   caps.add(Capability("db-write", 128))
-   var mask = caps.mask_from_text("read,db-read")
+   def db_capabilities() raises -> CapabilitySet:
+       var caps = CapabilitySet()
+       caps.add(Capability("db-read"))
+       caps.add(Capability("db-write"))
+       return caps^
    ```
 
-2. **Never redefine or rename a standard bit.** One name means one bit across
-   the whole system.
+   The embedding registry registers it (`reg.register_capabilities(...)`).
+   Never pick a bit yourself; the bit depends on the whole declared set.
+
+2. **One name means one capability** across the whole system. A duplicate
+   inside one declaration set is rejected.
 
 3. **Declare the requirement where the operation lives.** An invokable sets
-   `comptime CAPS`; a tag declares its needs in its `OpSpec`; an effect kind
-   implies its capability.
+   `comptime CAPS: StaticString = "read"`; a tag checks its need through
+   `TagCtx.allowed_caps`.
 
 4. **Add the name to host policy parsing.** CLI `--allow`, the service
    manifest, actor/endpoint declarations, and DB grants must all use the same
-   parser (`parse_capability_mask`) or the same table.
+   name vocabulary.
 
-5. **Inject the resulting mask centrally.** Construct the policy once at the
+5. **Inject the resulting policy centrally.** Construct it once at the
    assembly boundary and pass it down through `Registry`, `Program`,
    `Machine`, `Scheduler`, and `Host`. Do not let a component read a global
    constant or build its own table.
@@ -163,22 +119,28 @@ I/O at the next.
 6. **Add both tests:** one where the capability is granted and the operation
    succeeds, and one where it is missing and the operation is denied.
 
-`tests/test_capability.mojo` shows the current pattern, including extension
-registration.
+`tests/test_capability.mojo` covers the assignment and
+`tests/test_extension_faults_caps.mojo` covers per-tag denial.
+
+## Persistence and compatibility
+
+Capability names are the only stored form: service manifests carry
+`caps="read,write"` attributes, and snapshots/durable rows store unit content
+hashes and node ids, never a capability integer. The frozen assignment is
+rebuilt from names on every boot, so no old bit value is ever reinterpreted.
+If a future store needs a mask, it must store names or a versioned,
+deterministic mapping.
 
 ## Current limits and direction
 
-Today the standard bits are compile-time constants, and `mxcore` still has a
-parallel set of `CAP_*` constants beside its bundled kernel. The target
-(documented in `mxcore/docs/VISION.md` §0.2.8 and §2.1.9) is:
-
-- source, manifests, policy, and snapshots use **names**;
-- bits are assigned deterministically at freeze and appear only in frozen
-  tables and masks;
-- the capability table is fingerprinted with the program/native tables;
-- one injected policy governs every participant;
-- child grants may narrow but never widen a parent grant;
-- unknown or unprovided names are explicit errors, never silently inert bits.
+- Names are global and reserved; a host either supports a name or rejects it
+  explicitly.
+- The assignment is local to each frozen registry. Two registries agree only
+  if they declare the same names.
+- Source, manifests, policy, and snapshots use **names**; bits appear only in
+  frozen tables and masks.
+- One injected policy governs every participant; child grants may narrow but
+  never widen a parent grant.
 
 ## Rules of thumb
 
@@ -189,5 +151,4 @@ parallel set of `CAP_*` constants beside its bundled kernel. The target
 - Granting a capability does nothing unless some invokable or effect requires
   it. Prefer rejecting an unprovided capability over accepting an inert one.
 - Default to least privilege. `--allow all` is for tests and development.
-- `CAP_ALL` covers the standard flags only. A table's `"all"` covers whatever
-  is registered in that table, extensions included.
+- `"all"` covers whatever is declared in that registry, extensions included.

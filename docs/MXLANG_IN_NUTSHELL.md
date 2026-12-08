@@ -133,8 +133,9 @@ Data documents are not program units. Program source = **unit**. Runtime tree = 
 `mxlang` runs the target kernel: `Program`/`Machine`/`Effect`, the `Activation`
 loop, `TagCtx`, frozen op/native tables, and the `Workflow`, `XRule`, and
 `XmlTags` providers. The legacy `Doc`/`Frame`/`Control` engine, graph mode, the
-rules document, and `SEND` are removed. The `CAP_*` vocabulary lives in
-`mxlang/capability.mojo`. Named result parts on resume are not landed yet;
+rules document, and `SEND` are removed. Capability names and their frozen bit
+assignment live in `mxlang/capability.mojo`. Named result parts on resume are
+not landed yet;
 snapshot round-trip is (`tests/test_snapshot.mojo`).
 
 ### Target
@@ -522,12 +523,12 @@ Today it:
 - uses the sorted position as the dense op id;
 - copies the native table;
 - computes `op_fingerprint` from tag/attrs/grammar;
-- computes `native_fingerprint` from the allowed capability mask;
-- copies effect names, symbol sources, and `allowed_caps`.
+- assigns capability bits sorted by name into a frozen capability table and
+  computes `native_fingerprint` from the native names plus that table;
+- copies effect names, symbol sources, and the frozen `allowed_caps`.
 
-Target adds: reject duplicate kind/effect/capability names, assign capability
-bits sorted by name into a frozen capability table, fingerprint that table too,
-and make the result strictly immutable.
+Target adds: reject duplicate kind/effect names, and make the result strictly
+immutable.
 
 **Hot path uses dense integer index.** No per-step string lookup. No boxed trait-object dispatch. Mojo traits are **registration-time only**. No runtime plugin discovery. No `Dialect`. No `TagSpec`. No `Compiled`.
 
@@ -631,11 +632,11 @@ Catchability is property of base code. `TRY/CATCH` catches `type`, `arith`, `pat
 A **capability** is a named permission a tag or effect requires, e.g. `read`,
 `write`, `net`, `ipc`, `db-read`.
 
-**Today** the standard names and bits live in `mxlang/capability.mojo`
-(`pure=1`, `read=2`, `write=4`, `exec=8`, `net=16`, `ipc=32`). `CapabilitySet`
-parses names, and the kernel compares integer masks with
-`caps_allows(required, allowed)`. Extensions register additional names (for
-example `db-read`) rather than defining their own numeric constants.
+**Today** `mxlang/capability.mojo` defines `Capability(name)` and the standard
+vocabulary. A registry collects declarations, and `freeze()` sorts the names
+and assigns dense bits (`1 << position`) into `FrozenCapabilities`.
+`NativeSpec.caps` carries names; extensions declare names such as `db-read`
+and never define numeric constants. Unknown names fail closed at freeze.
 
 **Target** is names at every boundary: manifests and tags declare names, bits
 are assigned at freeze sorted by name, and the kernel sees only the frozen
@@ -866,8 +867,9 @@ A **tiny train**.
 `Program`, `Machine`, `Effect`, `Activation`, `Directive`, `TagCtx`, `OpSpec`,
 `Registry`, `FrozenRegistry`, `Callable`, `Symbol`, `Unit`, `Workflow`,
 `XRule`, `XmlTags`, `ScopeTable`, `EffectResult`, `EffectPart`, `NativeCtx`,
-`InvokableTable`, `CapabilitySet`, `EffectHandler`, `InvokeHandler`, `CAP_*`
-(in `capability.mojo`). `SEND` is not in `mxlang`.
+`InvokableTable`, `CapabilitySet`, `FrozenCapabilities`, `EffectHandler`,
+`InvokeHandler` (capability types in `capability.mojo`). `SEND` is not in
+`mxlang`.
 
 ### Rejected / removed names
 
@@ -889,7 +891,8 @@ A **tiny train**.
 
 The target kernel is cut over. `Program`/`Machine`/`Effect`, `Activation`,
 `Directive`, `TagCtx`, frozen op/native tables, `Workflow`/`XRule`/`XmlTags`,
-and the reusable runner exist. Capability names live in `capability.mojo`. The
+and the reusable runner exist. Capability names and the frozen assignment live
+in `capability.mojo`. The
 own test suite is green. Named result parts on resume are not landed;
 snapshot round-trip and `UnwindStack` integration are.
 
@@ -996,9 +999,9 @@ reg.register_op(
   host resolve it.
 - If it exports named callables, call `reg.register_symbol_source(my_symbols)`
   so `link_check` and entry selection see them.
-- If it needs a capability, register the name in the capability table and
-  declare the requirement (target `OpSpec.caps`; today native/effect code checks
-  the mask).
+- If it needs a capability, declare the name in the provider's
+  `CapabilitySet` and the requirement where the operation lives (`CAPS` for a
+  native, `TagCtx.allowed_caps` for a tag).
 - Compose the provider in `embedding_authoring_registry()` (or
   `target_authoring_registry()` for pure core tags).
 
@@ -1007,8 +1010,8 @@ reg.register_op(
 - Extend the host's `EffectHandler` (or resolver) for any new effect.
 - For a native, implement `Invokable` (`NAME`, `CAPS`, `IS_EFFECT`, `invoke`)
   and register it with `reg.register_native[MyNative]()`.
-- If the CLI exposes a new capability name, add it to the capability table's
-  parser path, not to a private if/else chain.
+- If the CLI exposes a new capability name, add it to the shared policy
+  parser (`capability_policy`), not to a private if/else chain.
 - Update the response envelope if the tag returns new named result fields.
 
 ### 6. Test and prove it

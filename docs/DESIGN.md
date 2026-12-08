@@ -43,8 +43,7 @@ fuel, faults). `Effect{kind,payload,seq}` is slim. `Workflow` and `XRule` are
 provider tag sets; `embedding_registry()` composes them. `SEND` and graph mode
 are removed (`mxactors` owns `SEND`).
 
-Not yet landed (do not claim them): capability names→bits (`CAP_*` integers
-remain in the native provider layer), `EffectResult` named parts on resume,
+Not yet landed (do not claim them): `EffectResult` named parts on resume,
 full `OpSpec.validate` coverage, host `EffectSink` integration, the default
 entry policy (unique callable→workflow), and full M1.5 conformance against
 `mxcore`. Snapshot round-trip is landed (`mxlang/snapshot.mojo`,
