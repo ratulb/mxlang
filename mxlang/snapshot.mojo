@@ -262,6 +262,16 @@ def _decode_scopes(node: XMLform) raises -> ScopeTable:
         var parent = scopes.parents[i]
         if parent < -1 or parent >= len(scopes.parents):
             raise Error("state: snapshot scope parent out of range")
+    scopes.heads = List[Int]()
+    for _ in range(len(scopes.parents)):
+        scopes.heads.append(-1)
+    scopes.prev = List[Int]()
+    for i in range(len(scopes.names)):
+        scopes.prev.append(-1)
+        var owner = scopes.owners[i]
+        if owner >= 0 and owner < len(scopes.heads):
+            scopes.prev[i] = scopes.heads[owner]
+            scopes.heads[owner] = i
     return scopes^
 
 

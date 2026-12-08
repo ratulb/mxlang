@@ -58,6 +58,25 @@ def main() raises:
     scopes.close(a)
     t.check("closed parent", not scopes.lookup(a, "x"))
 
+    # Deep chain: each scope shadows one name; lookup never leaks a sibling.
+    var root = scopes.open(0)
+    scopes.bind(root, "shared", Value.from_int(-1))
+    scopes.bind(root, "root_only", Value.from_int(-2))
+    var deep = root
+    for d in range(64):
+        deep = scopes.open(deep)
+        scopes.bind(deep, "shared", Value.from_int(d))
+    t.check("deep shadow", canon(scopes.lookup(deep, "shared")) == "63")
+    t.check("deep miss", not scopes.lookup(deep, "absent"))
+    var sibling = scopes.open(root)
+    scopes.bind(sibling, "sib", Value.from_int(7))
+    t.check("sibling isolated", not scopes.lookup(deep, "sib"))
+    t.check("sibling sees parent", canon(scopes.lookup(sibling, "shared")) == "-1")
+    scopes.close(sibling)
+    scopes.close(root)
+    t.check("closed ancestor skipped", not scopes.lookup(deep, "root_only"))
+    scopes.close(deep)
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_scope failed")
