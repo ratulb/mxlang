@@ -4,7 +4,6 @@
 
 from mxtree import XMLform
 
-from .bind import bind
 from .effect import Effect
 from .effect_result import EffectResult
 from .capability import CAP_ALL
@@ -205,11 +204,17 @@ struct TagCtx(Movable):
             raise Error("mxlang::TagCtx no call value")
         return self.call_value.copy()
 
+    def _eval_op(mut self, node_id: Int) raises -> Int:
+        if not self.unit:
+            raise Error("mxlang::TagCtx eval without a unit")
+        ref unit = self.unit.unsafe_value()
+        if node_id < 0 or node_id >= len(unit.binding):
+            raise Error("mxlang::TagCtx bad eval node " + String(node_id))
+        return unit.binding[node_id]
+
     def eval(mut self, node: XMLform) raises -> Value:
         if len(self.eval_ops) > 0:
-            if not self.unit:
-                raise Error("mxlang::TagCtx eval without a unit")
-            var op = bind(self.unit.value(), node.nodeId())
+            var op = self._eval_op(node.nodeId())
             if op < 0 or op >= len(self.eval_ops):
                 raise Error("mxlang::TagCtx bad eval op " + String(op))
             return self.eval_ops[op](self, node)

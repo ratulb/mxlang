@@ -50,7 +50,6 @@ from .effect import Effect
 from .effect_result import EffectResult
 from .fault import Fault
 from .numbers import Value
-from .op_spec import OpSpec
 from .paths import get_path, replace_path_contents
 from .registry import FrozenRegistry, Registry, verify_fingerprints
 from .std_statements import StdStatements
@@ -131,8 +130,8 @@ def _code_view_from_program(var program: Program) -> CodeView:
     for i in range(len(program.symbols)):
         symbols.append(program.symbols[i].symbol())
     var eval_ops = List[EvalChildFn]()
-    for i in range(len(program.frozen.op_table)):
-        eval_ops.append(program.frozen.op_table[i].eval)
+    for i in range(len(program.frozen.op_entries)):
+        eval_ops.append(program.frozen.op_entries[i].eval)
     return CodeView(
         program.units.copy(),
         symbols^,
@@ -153,6 +152,7 @@ def _install_program(var program: Program) raises -> CodeHandle:
 struct Machine(Movable):
     var code: CodeHandle
     var generation: Int
+    var unit_index: Int
     var ctx: TagCtx
     var stack: List[Activation]
     var unwinds: UnwindStack
@@ -185,6 +185,7 @@ struct Machine(Movable):
         var generation = program.generation
         self.code = _install_program(program^)
         self.generation = generation
+        self.unit_index = -1
         self.directive_unit = self.code.ptr[].entry_unit
         self.ctx = TagCtx(
             data^,
@@ -215,6 +216,13 @@ struct Machine(Movable):
         self.ctx.set_code(
             unit^, eval_ops^, symbols, natives^, allowed_caps, effect_names
         )
+        self.unit_index = entry
+
+    def _ensure_unit(mut self, unit_idx: Int) raises:
+        if self.unit_index == unit_idx:
+            return
+        self.unit_index = unit_idx
+        self.ctx.set_unit(self.code.ptr[].units[unit_idx].copy())
 
     def code_handle(self) -> CodeHandle:
         return self.code.copy()
@@ -250,35 +258,28 @@ struct Machine(Movable):
         return self.ctx.call_tree_value()
 
     def _op_at(self, unit_idx: Int, node_id: Int) raises -> Int:
-        var unit = self.code.ptr[].units[unit_idx].copy()
-        if node_id < 0 or node_id >= len(unit.binding):
+        if node_id < 0 or node_id >= len(self.code.ptr[].units[unit_idx].binding):
             raise Error("state: bad node id " + String(node_id))
-        var op = unit.binding[node_id]
+        var op = self.code.ptr[].units[unit_idx].binding[node_id]
         if op < 0:
             raise Error(
                 "static: unknown tag <"
-                + x_tag(unit.tree.nodeById(node_id))
+                + x_tag(self.code.ptr[].units[unit_idx].tree.nodeById(node_id))
                 + ">"
             )
         if op >= len(self.code.ptr[].frozen.op_table):
             raise Error("state: bad op id " + String(op))
         return op
 
-    def _spec_at(self, unit_idx: Int, node_id: Int) raises -> OpSpec:
-        var op = self._op_at(unit_idx, node_id)
-        return self.code.ptr[].frozen.op_table[op].copy()
-
     def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
         var op = self._op_at(unit_idx, node_id)
-        var unit = self.code.ptr[].units[unit_idx].copy()
         var act = Activation(op, node_id, scope=self.ctx.scope, unit=unit_idx)
-        var node = unit.tree.nodeById(node_id)
-        var spec = self.code.ptr[].frozen.op_table[op].copy()
+        var node = self.code.ptr[].units[unit_idx].tree.nodeById(node_id)
         self.directive_unit = unit_idx
-        self.ctx.set_unit(unit^)
-        var d = spec.exec(self.ctx, act, node)
+        self._ensure_unit(unit_idx)
+        var d = self.code.ptr[].frozen.op_entries[op].exec(self.ctx, act, node)
         if d.code == DIRECTIVE_STAY:
-            d = spec.enter(self.ctx, act, node)
+            d = self.code.ptr[].frozen.op_entries[op].enter(self.ctx, act, node)
             if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
                 self.stack.append(act^)
             return d^
@@ -289,13 +290,12 @@ struct Machine(Movable):
     def _resume_top(mut self) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var unit = self.code.ptr[].units[act.unit].copy()
-        var node = unit.tree.nodeById(act.node)
-        var spec = self._spec_at(act.unit, act.node)
+        var op = self._op_at(act.unit, act.node)
+        var node = self.code.ptr[].units[act.unit].tree.nodeById(act.node)
         self.directive_unit = act.unit
-        self.ctx.set_unit(unit^)
+        self._ensure_unit(act.unit)
         self.ctx.scope = act.scope
-        var d = spec.resume(self.ctx, act, node)
+        var d = self.code.ptr[].frozen.op_entries[op].resume(self.ctx, act, node)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
             self.stack[top] = act^
         return d^
@@ -303,13 +303,12 @@ struct Machine(Movable):
     def _unwind_top(mut self, kind: Int) raises -> Directive:
         var top = len(self.stack) - 1
         var act = self.stack[top].copy()
-        var unit = self.code.ptr[].units[act.unit].copy()
-        var node = unit.tree.nodeById(act.node)
-        var spec = self._spec_at(act.unit, act.node)
+        var op = self._op_at(act.unit, act.node)
+        var node = self.code.ptr[].units[act.unit].tree.nodeById(act.node)
         self.directive_unit = act.unit
-        self.ctx.set_unit(unit^)
+        self._ensure_unit(act.unit)
         self.ctx.scope = act.scope
-        var d = spec.unwind(self.ctx, act, node, kind)
+        var d = self.code.ptr[].frozen.op_entries[op].unwind(self.ctx, act, node, kind)
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY:
             self.stack[top] = act^
         return d^

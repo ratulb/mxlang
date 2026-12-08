@@ -3,7 +3,7 @@
 from .capability import CAP_ALL
 from .common import fnv1a
 from .invokables import Invokable, InvokableTable, NativeSpec, native_spec
-from .op_spec import OpSpec
+from .op_spec import OpEntry, OpSpec
 from .unit import Symbol, Unit
 
 
@@ -12,6 +12,7 @@ comptime SymbolSourceFn = def(Unit, Int) raises thin -> List[Symbol]
 
 struct FrozenRegistry(Copyable, Movable):
     var op_table: List[OpSpec]
+    var op_entries: List[OpEntry]
     var native_table: InvokableTable
     var op_fingerprint: String
     var native_fingerprint: String
@@ -23,6 +24,7 @@ struct FrozenRegistry(Copyable, Movable):
     def __init__(
         out self,
         op_table: List[OpSpec],
+        op_entries: List[OpEntry],
         native_table: InvokableTable,
         op_fingerprint: String,
         native_fingerprint: String,
@@ -32,6 +34,7 @@ struct FrozenRegistry(Copyable, Movable):
         symbol_sources: List[SymbolSourceFn],
     ):
         self.op_table = op_table.copy()
+        self.op_entries = op_entries.copy()
         self.native_table = native_table.copy()
         self.op_fingerprint = op_fingerprint.copy()
         self.native_fingerprint = native_fingerprint.copy()
@@ -186,8 +189,12 @@ struct Registry(Copyable, Movable):
         for i in range(len(self.native_specs)):
             native_entries.append(self.native_specs[i].copy())
         var native_table = InvokableTable(native_entries^)
+        var op_entries = List[OpEntry]()
+        for i in range(len(op_table)):
+            op_entries.append(OpEntry(op_table[i].copy()))
         return FrozenRegistry(
             op_table.copy(),
+            op_entries.copy(),
             native_table,
             op_fingerprint(op_table),
             native_fingerprint(native_table.entries, self.allowed_caps),

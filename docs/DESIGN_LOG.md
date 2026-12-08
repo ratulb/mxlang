@@ -2183,3 +2183,21 @@ carries capability bits), so there is no cap-name validation at freeze.
   baseline exists, so non-regression cannot be proven; the fresh baseline
   above is the reference for the next gate. All other M1.5 criteria are green
   (dependency guard, docs, snapshot round-trip). M2 stays blocked.
+
+## Kernel dispatch: borrow instead of copy
+
+- Baseline on this machine (`pixi run bench-kernel`, before the change):
+  `pure_loop` 359,879 steps/s (2,778 ns/step), `call_recursion` 233,067
+  steps/s (4,290 ns/step), `effect_churn` 567,775 steps/s (1,761 ns/step).
+- After: `pure_loop` 413,921 steps/s (2,415 ns/step), `call_recursion`
+  393,039 steps/s (2,544 ns/step), `effect_churn` 685,372 steps/s
+  (1,459 ns/step) - +15%, +69%, +21% against the local baseline.
+- `FrozenRegistry.op_entries` holds dense `OpEntry` rows (thin fn pointers
+  only), so the kernel calls `exec`/`enter`/`resume`/`unwind` without copying
+  an `OpSpec` (five Strings each) per step.
+- `Machine._ensure_unit` installs the `TagCtx` unit only when the active unit
+  changes; `_op_at`/`_start`/`_resume_top`/`_unwind_top` read the tree and
+  binding through the `CodeHandle` borrow. `TagCtx.eval` borrows the installed
+  unit with `unsafe_value()` instead of copying it per expression.
+- `pixi run test` (19 suites plus the guard) and `pixi run test-tasks` (27/27)
+  green.

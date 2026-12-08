@@ -96,3 +96,20 @@ struct OpSpec(Copyable, Movable):
         self.enter = enter
         self.resume = resume
         self.unwind = unwind
+
+
+struct OpEntry(Copyable, Movable):
+    var validate: ValidateFn
+    var eval: EvalFn
+    var exec: ExecFn
+    var enter: EnterFn
+    var resume: ResumeFn
+    var unwind: UnwindFn
+
+    def __init__(out self, spec: OpSpec):
+        self.validate = spec.validate
+        self.eval = spec.eval
+        self.exec = spec.exec
+        self.enter = spec.enter
+        self.resume = spec.resume
+        self.unwind = spec.unwind
