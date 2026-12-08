@@ -316,7 +316,7 @@ def main() raises:
             "<EXPECT_REV><NUM>2</NUM></EXPECT_REV></DEL>"
             "</TXN></workflow>"
         ),
-        XMLform("data"),
+        XMLform.parse("<data><keep>1</keep></data>"),
         db_registry(),
     )
     txn.run()
@@ -331,6 +331,7 @@ def main() raises:
     t.check("txn del key", x_text(txn_effect.payload.child(1).child(0)) == "c2")
     txn.resume_effect(EffectResult())
     t.check("txn done", txn.status == STATUS_DONE)
+    t.check("txn keeps data children", path_text(txn.data(), "keep") == "1")
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

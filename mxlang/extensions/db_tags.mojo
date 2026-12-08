@@ -409,10 +409,9 @@ def _write_this_result(mut ctx: TagCtx) raises:
         for part in result.parts:
             _write_part(ctx, part.copy())
         return
-    var text = result.canonical()
-    var box = XMLform("v")
-    _ = box.setText(text)
-    replace_root_contents(ctx.data, box)
+    # A value result targets the data root (`into='$this'`): set its text and
+    # keep the existing children, like the bundled engine's scalar write.
+    _ = ctx.data.setText(result.canonical())
 
 
 def db_put_resume(
