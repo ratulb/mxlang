@@ -2219,3 +2219,16 @@ carries capability bits), so there is no cap-name validation at freeze.
   `fnv1a(canonical(tree))` eagerly (~205 us of the ~555 us for 500 nodes).
   Left unchanged; a streaming hash or lazy cache is the next candidate.
 - `pixi run test` (19 suites) and `pixi run test-tasks` (27/27) green.
+
+## Path walk without intermediate lists
+
+- `parse_path` slices each segment out of the source string instead of
+  appending one character at a time.
+- `get_path` and `plan_write` iterate an `XMLform` directly (`for child in
+  node`) and compare `StringSlice` tags, instead of materializing a children
+  list and allocating a `String` per child.
+- Microbench (best of 100k ops on a 3-step path): `get_path` 603 -> 490 ns,
+  `set_path` 781 -> 617 ns, indexed `get_path` 746 -> 456 ns.
+- `pixi run bench-kernel` after: `pure_loop` 453,489 steps/s (2,205 ns/step),
+  `call_recursion` 399,878 steps/s (2,500 ns/step), `effect_churn` 720,275
+  steps/s (1,388 ns/step) - +9.6%, +1.7%, +5% over the previous run.

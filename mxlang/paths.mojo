@@ -98,8 +98,8 @@ def split_root(path: String) raises -> Tuple[String, String]:
 
 def parse_path(path: String, allow_attr: Bool = True) raises -> List[PathStep]:
     var parts = List[String]()
-    var seg = String("")
     var depth = 0
+    var start = 0
     var b = path.as_bytes()
     for i in range(len(b)):
         if b[i] == 91:
@@ -109,11 +109,9 @@ def parse_path(path: String, allow_attr: Bool = True) raises -> List[PathStep]:
             if depth < 0:
                 raise Error("path: bad step in '" + path + "'")
         if b[i] == 47 and depth == 0:
-            parts.append(seg^)
-            seg = String("")
-        else:
-            seg += chr(Int(b[i]))
-    parts.append(seg^)
+            parts.append(String(path[byte=start:i]))
+            start = i + 1
+    parts.append(String(path[byte=start:len(b)]))
     var out = List[PathStep]()
     for part in parts:
         var step = String(part)
@@ -235,8 +233,8 @@ def get_path(data: XMLform, path: String) raises -> Optional[XMLform]:
         var index = resolve_index(data, step)
         var count = 0
         var found = Optional[XMLform]()
-        for c in cur.children():
-            if String(c.tag()) == step.name:
+        for c in cur:
+            if c.tag() == step.name:
                 count += 1
                 if index == 0 or index == count:
                     found = c.copy()
@@ -261,8 +259,8 @@ def plan_write(data: XMLform, path: String) raises -> List[WriteStep]:
             continue
         var count = 0
         var chosen = NONE
-        for c in cur.children():
-            if String(c.tag()) == step.name:
+        for c in cur:
+            if c.tag() == step.name:
                 count += 1
                 if (index == 0 and chosen == NONE) or index == count:
                     chosen = c.nodeId()
