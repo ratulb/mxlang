@@ -499,6 +499,9 @@ struct Machine(Movable):
         else:
             d = self.pending.copy()
         while True:
+            # Keep the in-flight directive so a suspended machine resumes it
+            # exactly once instead of replaying a stale one.
+            self.pending = d.copy()
             self.steps += 1
             if self.steps > self.limits.fuel:
                 self._budget()

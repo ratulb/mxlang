@@ -1120,6 +1120,21 @@ def main() raises:
     m57.run_slice(10)
     t.check("run_slice resumes", m57.status == STATUS_DONE)
 
+    var m57b = Machine(
+        XMLform.parse(
+            "<WHILE><LT><GET path=\"n\"/><NUM>3</NUM></LT><BODY>"
+            "<SET path=\"n\"><ADD><GET path=\"n\"/><NUM>1</NUM></ADD></SET>"
+            "</BODY></WHILE>"
+        ),
+        XMLform.parse("<data><n>0</n></data>"),
+        target_registry(),
+        MachineLimits(fuel=4),
+    )
+    m57b.run()
+    while m57b.status == STATUS_SUSPENDED:
+        m57b.run_slice(4)
+    t.check("run_slice continues loop", path_text(m57b.data(), "n") == "3")
+
     var m58 = Machine(
         XMLform.parse("<SEQ><SEQ><SEQ><SET path=\"x\"><NUM>1</NUM></SET></SEQ></SEQ></SEQ>"),
         XMLform("data"),
