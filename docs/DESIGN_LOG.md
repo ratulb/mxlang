@@ -2232,3 +2232,22 @@ carries capability bits), so there is no cap-name validation at freeze.
 - `pixi run bench-kernel` after: `pure_loop` 453,489 steps/s (2,205 ns/step),
   `call_recursion` 399,878 steps/s (2,500 ns/step), `effect_churn` 720,275
   steps/s (1,388 ns/step) - +9.6%, +1.7%, +5% over the previous run.
+
+## Swap one-shot document saves instead of cloning
+
+- `TagCtx.push_data_swap`/`push_input_swap` park the current document by
+  aliasing it into the blob table and installing a fresh empty document;
+  `XRule.enter` and `CALL in=` restore exactly once, so they never needed the
+  deep clone that `push_blob` performs. `FOREACH` keeps `push_blob` because it
+  reads its snapshot on every iteration.
+- Microbench (2,000-element data document, 2,000 iterations): `push_blob`
+  457,656 ns/op versus `push_data_swap` 5,478 ns/op (about 84x less).
+- `LEN` counts codepoint slices instead of building a `List[String]`.
+- `TagCtx` native lookups (`bind_native`, `native_caps`, `native_effect`,
+  `invoke_native`) borrow the native table with `unsafe_value()` instead of
+  copying it per call; `InvokableTable.invoke` indexes its entry after a bounds
+  check instead of copying a `NativeSpec`.
+- `pixi run bench-kernel`: kernel numbers unchanged within run-to-run noise
+  (`pure_loop` 447k steps/s, `call_recursion` 409-416k, `effect_churn`
+  692-708k). `pixi run test` (19 suites) and `pixi run test-tasks` (27/27)
+  green.

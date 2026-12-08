@@ -140,33 +140,43 @@ struct TagCtx(Movable):
                 return i
         raise Error("mxlang::TagCtx unknown effect '" + name + "'")
 
-    def bind_native(self, name: String) raises -> Int:
+    def bind_native(mut self, name: String) raises -> Int:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
-        return self.natives.value().bind(name)
+        return self.natives.unsafe_value().bind(name)
 
-    def native_caps(self, id: Int) raises -> Int:
+    def native_caps(mut self, id: Int) raises -> Int:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
-        return self.natives.value().caps(id)
+        return self.natives.unsafe_value().caps(id)
 
-    def native_effect(self, id: Int) raises -> Bool:
+    def native_effect(mut self, id: Int) raises -> Bool:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
-        return self.natives.value().effect(id)
+        return self.natives.unsafe_value().effect(id)
 
     def invoke_native(
-        self, id: Int, input: XMLform, output: XMLform, ctx: NativeCtx
+        mut self, id: Int, input: XMLform, output: XMLform, ctx: NativeCtx
     ) raises:
         if not self.natives:
             raise Error("mxlang::TagCtx no native table")
-        self.natives.value().invoke(id, input, output, ctx)
+        self.natives.unsafe_value().invoke(id, input, output, ctx)
 
     def set_unit(mut self, var unit: Unit):
         self.unit = Optional[Unit](unit^)
 
     def push_blob(mut self, tree: XMLform) raises -> Int:
         self.blobs.append(tree.clone())
+        return len(self.blobs) - 1
+
+    def push_data_swap(mut self) raises -> Int:
+        self.blobs.append(self.data.copy())
+        self.data = XMLform("data")
+        return len(self.blobs) - 1
+
+    def push_input_swap(mut self) raises -> Int:
+        self.blobs.append(self.input.copy())
+        self.input = XMLform("in")
         return len(self.blobs) - 1
 
     def blob(self, index: Int) raises -> XMLform:

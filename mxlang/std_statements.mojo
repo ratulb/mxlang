@@ -491,8 +491,7 @@ def target_call_exec(
         var found_input = ctx.read(in_path)
         if not found_input:
             raise Error("path: undefined path '" + in_path + "'")
-        var saved_input = ctx.input.copy()
-        act.s2 = ctx.push_blob(saved_input)
+        act.s2 = ctx.push_input_swap()
         ctx.input = found_input.value().clone()
     act.scope = call_scope
     ctx.scope = call_scope

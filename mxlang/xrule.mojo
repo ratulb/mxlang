@@ -48,9 +48,7 @@ def xrule_enter(
                 raise Error(
                     "static: xrule '" + name + "' missing ARG '" + param + "'"
                 )
-    var saved = ctx.data.copy()
-    act.s1 = ctx.push_blob(saved)
-    ctx.data = XMLform("data")
+    act.s1 = ctx.push_data_swap()
     return seq_enter(ctx, act, node)
 
 

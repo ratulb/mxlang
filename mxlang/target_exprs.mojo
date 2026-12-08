@@ -292,7 +292,10 @@ def _ends_with(s: String, suffix: String) -> Bool:
 
 
 def target_len_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:
-    return Value.from_int(len(_codepoints(_eval_string(ctx, node, 0))))
+    var count = 0
+    for _ in _eval_string(ctx, node, 0).codepoint_slices():
+        count += 1
+    return Value.from_int(count)
 
 
 def target_upper_eval(mut ctx: TagCtx, node: XMLform) raises -> Value:

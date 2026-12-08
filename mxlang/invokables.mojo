@@ -108,4 +108,6 @@ struct InvokableTable(Copyable, Movable, Sized):
         return self.entry(id).is_effect
 
     def invoke(self, id: Int, input: XMLform, output: XMLform, ctx: NativeCtx) raises:
-        self.entry(id).invoke(input, output, ctx.copy())
+        if id < 0 or id >= len(self.entries):
+            raise Error("invokable: unknown id")
+        self.entries[id].invoke(input, output, ctx.copy())
