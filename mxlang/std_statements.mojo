@@ -7,7 +7,7 @@ from mxtree import XMLform
 
 from .activation import Activation
 from .callable import CALL_ENTRY_SLOT
-from .common import x_attr, x_child, x_count, x_tag, x_text
+from .common import x_attr, x_child, x_count, x_tag
 from .directive import (
     DIRECTIVE_DONE,
     DIRECTIVE_HALT,
@@ -19,9 +19,9 @@ from .directive import (
 )
 from .numbers import Value
 from .op_spec import OpSpec
-from .paths import get_path, replace_path_contents, set_path
+from .paths import get_path, set_path
 from .registry import Registry
-from .seq import seq_enter, seq_exec, seq_resume
+from .seq import seq_exec, seq_resume
 from .tag_ctx import TagCtx
 from .target_invoke import (
     target_invoke_static_exec,

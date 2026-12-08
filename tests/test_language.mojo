@@ -16,7 +16,6 @@ from mxlang import (
     KIND_FLOAT,
     STATUS_DONE,
     STATUS_EFFECT,
-    STATUS_FAULTED,
     STATUS_SUSPENDED,
     EffectResult,
     Invokable,

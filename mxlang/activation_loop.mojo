@@ -27,9 +27,6 @@ from mxtree import XMLform
 from .activation import Activation
 from .code_view import CodeHandle, CodeView
 from .common import (
-    KIND_BOOL,
-    KIND_FLOAT,
-    KIND_INT,
     STATUS_DONE,
     STATUS_EFFECT,
     STATUS_FAULTED,
@@ -54,7 +51,7 @@ from .effect_result import EffectResult
 from .fault import Fault
 from .numbers import Value
 from .op_spec import OpSpec
-from .paths import get_path, replace_path_contents, set_path
+from .paths import get_path, replace_path_contents
 from .registry import FrozenRegistry, Registry, verify_fingerprints
 from .std_statements import StdStatements
 from .tag_ctx import EvalChildFn, TagCtx
@@ -97,11 +94,6 @@ def target_authoring_registry() raises -> Registry:
     StdStatements.register(reg)
     StdExpressions.register(reg)
     return reg^
-
-
-def split_fault_code(message: String) -> Tuple[String, String]:
-    var parts = split_fault_parts(message)
-    return (parts[0], parts[2])
 
 
 def _word_len(b: Span[UInt8, _], start: Int) -> Int:
@@ -357,10 +349,6 @@ struct Machine(Movable):
         self.fault.step = self.steps
         self.ctx.fault_code = parts[0]
         self.ctx.fault_subcode = parts[1]
-
-    def _fail_error(mut self, message: String):
-        var parts = split_fault_code(message)
-        self._fail(parts[0], parts[1])
 
     def _fail(mut self, code: String, message: String):
         self.fault.code = code.copy()

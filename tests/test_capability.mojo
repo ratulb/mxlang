@@ -5,7 +5,6 @@ from mxlang import (
     CAP_READ,
     CAP_WRITE,
     Capability,
-    CapabilitySet,
     caps_allows,
     parse_capability_mask,
     standard_capabilities,

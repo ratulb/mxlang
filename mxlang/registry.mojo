@@ -1,6 +1,5 @@
 # `mxlang::Registry`: authoring-time tag set; `freeze()` produces the runtime
 # `FrozenRegistry` (dense op table + native table + effect names + fingerprints).
-from mxtree import XMLform
 from .capability import CAP_ALL
 from .common import fnv1a
 from .invokables import Invokable, InvokableTable, NativeSpec, native_spec

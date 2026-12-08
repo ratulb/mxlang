@@ -4,7 +4,6 @@ from .common import (
     E_CEIL,
     E_FLOOR,
     E_ROUND,
-    E_TRUNC,
     FLOAT_INT_LIMIT,
     FLOAT_INT_MIN,
     KIND_BOOL,

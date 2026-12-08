@@ -9,7 +9,7 @@ from mxtree import XMLform
 
 from .activation import Activation
 from .callable import CALL_ENTRY_SLOT
-from .common import x_attr, x_child, x_count, x_tag
+from .common import x_attr, x_tag
 from .directive import DIRECTIVE_DONE, DIRECTIVE_PASS, Directive
 from .op_spec import OpSpec
 from .registry import Registry

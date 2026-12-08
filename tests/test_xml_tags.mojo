@@ -2,7 +2,6 @@
 from mxtree import XMLform
 
 from mxlang import (
-    STATUS_DONE,
     STATUS_FAULTED,
     Machine,
     embedding_registry,

@@ -14,7 +14,6 @@ from mxlang import NativeCtx, parse_capability_mask
 from mxlang.runner import (
     InvokeHandler,
     baseline_native_table,
-    failure_envelope,
     run_case,
 )
 
