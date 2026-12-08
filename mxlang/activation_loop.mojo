@@ -92,7 +92,7 @@ def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
         return get_path_steps(
             ctx.out_doc, ctx.cached_steps(rest)
         )
-    return get_path_steps(ctx.data, ctx.cached_steps(path))
+    return get_path_steps(ctx.data, ctx.cached_steps(rest))
 
 
 def _write_doc(
@@ -117,7 +117,7 @@ def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     if root == "$out":
         _write_doc(ctx.out_doc, ctx.cached_steps(rest), rest, rest, tree)
         return
-    _write_doc(ctx.data, ctx.cached_steps(path), path, rest, tree)
+    _write_doc(ctx.data, ctx.cached_steps(rest), rest, rest, tree)
 
 
 # ---- standard target ops for this slice ------------------------------------

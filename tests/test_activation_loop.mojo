@@ -1216,6 +1216,18 @@ def main() raises:
     t.check("restart clears $out", path_text(m63.result_doc(), "y") == "")
     t.check("restart keeps data", path_text(m63.data(), "x") == "1")
 
+    var m64 = Machine(
+        XMLform.parse(
+            "<SEQ><SET path=\"$this/a\"><NUM>1</NUM></SET>"
+            "<RETURN><GET path=\"$this/a\"/></RETURN></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+    )
+    m64.run()
+    t.check("$this write", path_text(m64.data(), "a") == "1")
+    t.check("$this read", m64.result().canonical() == "1")
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_activation_loop failed")
