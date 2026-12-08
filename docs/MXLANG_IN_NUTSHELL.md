@@ -134,8 +134,8 @@ Data documents are not program units. Program source = **unit**. Runtime tree = 
 loop, `TagCtx`, frozen op/native tables, and the `Workflow`, `XRule`, and
 `XmlTags` providers. The legacy `Doc`/`Frame`/`Control` engine, graph mode, the
 rules document, and `SEND` are removed. The `CAP_*` vocabulary lives in
-`mxlang/capability.mojo`. Snapshot round-trip and named result parts are not
-landed yet.
+`mxlang/capability.mojo`. Named result parts on resume are not landed yet;
+snapshot round-trip is (`tests/test_snapshot.mojo`).
 
 ### Target
 
@@ -665,7 +665,8 @@ transport, persistence package, or assembly host. Those compose `mxlang`;
 
 ## 18. Snapshots: photograph the machine, restore safely
 
-**Target, not implemented in `mxlang` today.** Pause/serialize/restore. Store
+**Implemented in `mxlang`** (`mxlang/snapshot.mojo`, proven by
+`tests/test_snapshot.mojo`). Pause/serialize/restore. Store
 **unit content hash + node ids**, not op ids, not capability bit positions, not
 hook identity. Restore re-binds. Fails closed. No silent rebinding.
 `op == bind(unit,node)`. Fingerprints checked. `UnwindStack` codec. Scope
@@ -890,8 +891,8 @@ A **tiny train**.
 The target kernel is cut over. `Program`/`Machine`/`Effect`, `Activation`,
 `Directive`, `TagCtx`, frozen op/native tables, `Workflow`/`XRule`/`XmlTags`,
 and the reusable runner exist. Capability names live in `capability.mojo`. The
-own test suite is green. Snapshot round-trip, `UnwindStack` integration, and
-named result parts are not landed.
+own test suite is green. Named result parts on resume are not landed;
+snapshot round-trip and `UnwindStack` integration are.
 
 ### Target, not yet
 

@@ -17,9 +17,10 @@ and `XRule` are provider tag sets composed by `embedding_registry()`. The
 legacy `Frame`/`Control` engine, graph mode, the rules document, and `SEND`
 (owned by `mxactors`) are removed.
 
-`pixi run test` runs 14 test suites plus the import guard (508 passed, 0 failed
-at the latest slice). This repo is not cross-verified against `mxcore`;
-`mxcore/docs/VISION.md` is the normative target.
+`pixi run test` runs 19 test suites plus the import guard (649 passed, 0 failed
+at the latest slice); `pixi run test-tasks` runs the 27-case task corpus. This
+repo is not cross-verified against `mxcore`; `mxcore/docs/VISION.md` is the
+normative target.
 
 ## Quick start
 
@@ -62,28 +63,31 @@ The runner prints one `<RESPONSE>` envelope on stdout:
 
 ## The machine
 
-`Machine` owns a program, a data document, an optional rules document, and a
+`Machine` pins one immutable `Program`, owns a data document, and keeps a
 small VM state. It never performs I/O itself.
 
 ```mojo
 from mxtree import XMLform
-from mxlang import Machine
+from mxlang import Machine, Program, embedding_registry
 
 def main() raises:
-    var program = XMLform.parse(
-        "<workflow name='demo' version='1'>"
-        "<SET path='x'><NUM>1</NUM></SET>"
-        "<WHILE><LT><GET path='x'/><NUM>5</NUM></LT><BODY>"
-        "<SET path='x'><ADD><GET path='x'/><NUM>1</NUM></ADD></SET>"
-        "</BODY></WHILE>"
-        "<RETURN><GET path='x'/></RETURN>"
-        "</workflow>"
+    var sources = List[XMLform]()
+    sources.append(
+        XMLform.parse(
+            "<workflow name='demo' version='1'>"
+            "<SET path='x'><NUM>1</NUM></SET>"
+            "<WHILE><LT><GET path='x'/><NUM>5</NUM></LT><BODY>"
+            "<SET path='x'><ADD><GET path='x'/><NUM>1</NUM></ADD></SET>"
+            "</BODY></WHILE>"
+            "<RETURN><GET path='x'/></RETURN>"
+            "</workflow>"
+        )
     )
-    var data = XMLform.parse("<data/>")
-    var machine = Machine(program, data)
+    var program = Program(sources^, embedding_registry())
+    var machine = Machine(program^, XMLform.parse("<data/>"))
     machine.run()
-    print(machine.result.toString())   # <out>5</out>
-    print(data.toString())             # <data><x>5</x></data>
+    print(machine.result().canonical())   # 5
+    print(machine.data().toString())      # <data><x>5</x></data>
     print(machine.steps)
 ```
 
@@ -95,22 +99,14 @@ pixi run mojo run -I . snippet.mojo
 
 `Machine.run()` steps until completion, a fault, or an effect. A fault is kept
 in `machine.fault`; an effect is kept in `machine.pending_effect`. Read the
-pending request and call `machine.resume(...)` / `machine.resume_fault(...)`.
-After an effect is pending, `step()` raises `state` until it is resumed.
+pending request and call `machine.resume_effect(EffectResult)` or
+`machine.resume_fault(code, message)`.
 
 ### Fuel and limits
 
-```mojo
-from mxlang import MachineLimits
-
-def main():
-    var limits = MachineLimits(fuel=10_000, max_call_depth=32, max_output_bytes=4096)
-    print(limits.fuel, limits.max_call_depth, limits.max_output_bytes)
-```
-
-Fuel exhaustion stops the machine as `STATUS_SUSPENDED` with a `budget` fault.
-`max_output_bytes` bounds accumulated output; `max_call_depth` bounds rule/`CALL`
-nesting.
+The step budget is `max_steps`, fixed when the `Machine` is constructed
+(`Machine(program, data, max_steps=...)`). Fuel exhaustion stops the machine as
+`STATUS_SUSPENDED` with a `budget` fault.
 
 ## Effects
 
@@ -122,24 +118,26 @@ from mxtree import XMLform
 from mxlang import (
     Machine,
     EffectResult,
+    Program,
     Value,
-    STATUS_RUNNING,
     STATUS_EFFECT,
+    STATUS_RUNNING,
+    embedding_registry,
 )
 
 def main() raises:
-    var machine = Machine(
-        XMLform.parse("<workflow name='e' version='1'/>"),
-        XMLform.parse("<data/>"),
-    )
+    var sources = List[XMLform]()
+    sources.append(XMLform.parse("<workflow name='e' version='1'/>"))
+    var program = Program(sources^, embedding_registry())
+    var machine = Machine(program^, XMLform.parse("<data/>"))
     while machine.status == STATUS_RUNNING or machine.status == STATUS_EFFECT:
         if machine.status == STATUS_EFFECT:
-            var request = machine.pending_effect.value().request
+            var request = machine.pending_effect.value().payload
             _ = request
             # Look at request, decide what to do, then resume:
-            machine.resume(EffectResult.from_value(Value.from_text("done")))
+            machine.resume_effect(EffectResult.from_value(Value.from_text("done")))
         else:
-            _ = machine.step()
+            machine.run()
     print(machine.status)
 ```
 
@@ -225,22 +223,24 @@ mxlang/            the interpreter package
   effect.mojo       Effect
   natives.mojo      built-in invokables
 tasks/             27-case task corpus
-tests/             14 test suites + import guard
-tools/             mxrun + task runner
+tests/             19 test suites + import guard
+tools/             mxrun, task runner, kernel benchmark
 examples/          runnable workflows and demos
 ```
 
 ## Tests
 
 ```bash
-pixi run test          # core + graph
-pixi run test-core
-pixi run test-graph
+pixi run test          # every suite + import guard
+pixi run test-tasks    # 27-case task corpus
+pixi run test-snapshot # snapshot encode/decode round-trip
+pixi run bench-kernel  # step-throughput baseline
 pixi run precompile    # dist/mxlang.mojoc
 ```
 
-The suite covers values and arithmetic, paths, control flow, rules, validation,
-faults, graph traversal, frames, effects, native sandboxing, and JSON natives.
+The suite covers values and arithmetic, paths, control flow, callables and
+scopes, validation and linking, faults and unwinding, effects, native tables,
+capabilities, XML views, program pinning, and snapshot round-trip.
 
 ## Dependencies
 

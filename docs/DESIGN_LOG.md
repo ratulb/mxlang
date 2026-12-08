@@ -2134,3 +2134,52 @@ carries capability bits), so there is no cap-name validation at freeze.
   closed at install. `tests/test_generation.mojo` (34 checks) covers pin
   identity across run/park/resume, a handle outliving its machine, per-machine
   program isolation, and every fail-closed path.
+
+## Snapshot round-trip landed
+
+- `mxlang/snapshot.mojo`: `encode_machine_snapshot(Machine) -> XMLform` and
+  `decode_machine_snapshot(Program, XMLform, max_steps=-1) -> Machine`.
+- Identity is the program: a hash over unit content hashes + symbols + the
+  three frozen fingerprints + entry. Restore fails closed on version, entry,
+  fingerprint, content-hash, activation `op == bind(unit,node)`, and scope
+  table shape mismatches. Op ids are never trusted from the document.
+- Runtime state encoded: data/input/message, scope table (parents/live/owners/
+  names/values/free), blobs, output, activation stack, `UnwindStack`, pending
+  effect, effect result, faults, return/call values, and counters. Code-derived
+  `TagCtx` fields are re-installed from `Program`.
+- `tests/test_snapshot.mojo` (35 checks, `pixi run test-snapshot`): codec
+  fixpoint at a parked effect, a 5-deep recursive `CALL` scope state, a faulted
+  machine, and a done machine; resumed machine vs restored machine reach the
+  same status/data/output; tampered content hash, unknown version, and a
+  tampered activation op are rejected.
+
+## Kernel throughput baseline (fresh, no historical comparison)
+
+- No numeric throughput baseline was ever recorded in `mxlang`/`mxcore` docs or
+  in `mxlang` git history, so M1.5's "throughput >= baseline" cannot be
+  compared against history. This entry records a fresh baseline for future
+  gates; it is not a pre-rewrite baseline.
+- Command: `pixi run bench-kernel` (`tools/bench_kernel.mojo`, best of 5 after
+  warmup; program built before the timer, so it measures the activation loop).
+- Machine: Intel Xeon Platinum 8488C, 2 vCPU, linux-64, Mojo 1.2, mxtree
+  76ffdd1, 2026-12-08. Numbers are machine-specific.
+- Over three runs (best of each run): `pure_loop` 358k-364k steps/s
+  (2.75-2.79 us/step, 4005 steps); `call_recursion` 338k-346k steps/s
+  (2.89-2.96 us/step, 809 steps); `effect_churn` 587k-598k steps/s
+  (1.67-1.70 us/step, 1404 steps).
+
+## M1.5 gate run: docs resync and decision
+
+- Docs fixed to the current kernel: `README.md` (19 suites / 649 passed, no
+  `MachineLimits`/`step()`/`resume()`/`pending_effect.request`, runnable
+  examples, current test commands), `ARCHITECTURE.md` (generation swap ->
+  pinned immutable program; snapshot round-trip landed),
+  `MXLANG_IN_NUTSHELL.md` and `DESIGN.md` (snapshot round-trip landed, named
+  result parts still open). Older entries in this append-only log remain
+  historical; the pinning entry above supersedes the generation-swap text.
+- M1 preconditions: `pixi run test` 649 passed, 0 failed across 19 suites plus
+  the import guard; `pixi run test-tasks` 27/27.
+- Decision: **blocked on one criterion** - no recorded pre-rewrite throughput
+  baseline exists, so non-regression cannot be proven; the fresh baseline
+  above is the reference for the next gate. All other M1.5 criteria are green
+  (dependency guard, docs, snapshot round-trip). M2 stays blocked.

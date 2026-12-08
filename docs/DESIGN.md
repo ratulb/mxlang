@@ -33,7 +33,7 @@ A **small, standalone, pure, tag-driven program runtime**:
 - **Current `mxcore` MVP:** shipped `mxcore`; evidence, not specification.
 - **Target:** `mxcore/docs/VISION.md` v0.5.4.
 - **Design draft:** this file.
-- **Not verified:** target shape not yet proven by `pixi run test`, conformance corpus, guard, baseline, snapshot, or provider proof.
+- **Not verified:** target shape not yet proven by a recorded performance baseline or provider proof; the suite, guard, and snapshot round-trip are green, and the conformance corpus is not yet cross-verified against `mxcore`.
 
 ### Current `mxlang` is the target kernel (cut over)
 
@@ -44,10 +44,11 @@ provider tag sets; `embedding_registry()` composes them. `SEND` and graph mode
 are removed (`mxactors` owns `SEND`).
 
 Not yet landed (do not claim them): capability names→bits (`CAP_*` integers
-remain in the native provider layer), snapshot round-trip, `EffectResult`
-named parts on resume, full `OpSpec.validate` coverage, host `EffectSink`
-integration, the default entry policy (unique callable→workflow), and full
-M1.5 conformance against `mxcore`.
+remain in the native provider layer), `EffectResult` named parts on resume,
+full `OpSpec.validate` coverage, host `EffectSink` integration, the default
+entry policy (unique callable→workflow), and full M1.5 conformance against
+`mxcore`. Snapshot round-trip is landed (`mxlang/snapshot.mojo`,
+`tests/test_snapshot.mojo`).
 
 Names in VISION §12.2 are landed only where code and tests show them. Verify
 exact Mojo syntax in code before editing.

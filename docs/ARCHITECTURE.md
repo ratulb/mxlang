@@ -326,7 +326,7 @@ deferred. No `mxwork`. No cycles; nothing depends on `mxcore`.
 | `Effect {request,into,scope,generation,effect_id,effect_seq}` | `Effect{kind,payload,seq}` |
 | `CAP_*` kernel constants | named caps → bits; no kernel `CAP_*` |
 | `requires="std/1 db/1"` | skipped v1; hard collision |
-| `Machine.edit` | removed; generation swap; fail-closed restore |
+| `Machine.edit` | removed; executions pin one immutable program; fail-closed restore |
 | `main=` | entry argument + default policy |
 | `Compiled` | `Program` |
 | `DOC_RULES`, `rule_defs`, `graph_mode` | callable unification / per-`Unit` |
@@ -354,8 +354,9 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
   `Program`/`Machine`/`Doc`/`Frame`/`Control` engine, graph mode, `SEND`, and
   the rules document are removed. `mxlang` has no DB tags and no DB tests; DB
   is a provider extension (`GET_DOCUMENT` etc. yield `<db>` effects).
-  Still missing from the target: capability names→bits, snapshot round-trip,
-  `EffectResult` named parts on resume, and full `OpSpec.validate` coverage.
+  Still missing from the target: capability names→bits, `EffectResult` named
+  parts on resume, and full `OpSpec.validate` coverage. Snapshot round-trip is
+  landed (`mxlang/snapshot.mojo`, `tests/test_snapshot.mojo`).
 - **`mxlang`** kernel cut over. `CAP_*` integer constants still live in the
   native provider layer (`invokables.mojo`); capability name→bit mapping is
   still design-only.
