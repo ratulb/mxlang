@@ -2267,3 +2267,48 @@ carries capability bits), so there is no cap-name validation at freeze.
   `call_recursion` 1,066,448 steps/s (937 ns/step), `effect_churn` 722,711
   steps/s (1,383 ns/step); 500-node `Program` build 505 us (down from 558 us).
 - `pixi run test` (19 suites) and `pixi run test-tasks` (27/27) green.
+
+## M2: registry merge + DB and message extension tags
+
+**Status:** implemented and proven; the kernel is untouched.
+
+- **Merge/freeze contract.** `mxlang/composition.mojo` adds
+  `merge_registries(base, extra)`: op specs and native specs concatenate,
+  effect names union, symbol sources concatenate, and `allowed_caps`
+  intersects (least privilege). It returns a new `Registry` value; there is no
+  global registry or singleton. `freeze()` remains the validator: duplicate
+  `OpSpec` tags fail with `duplicate mxlang::OpSpec tag`, duplicate native
+  names fail while building the merged table and again at freeze.
+- **DB extension.** `mxlang/extensions/db_tags.mojo` registers
+  `GET_DOCUMENT` (`into found_into rev_into missing`) with the `db` effect.
+  `exec` emits `<db op="get" doc="..."><key>...</key></db>` and yields;
+  `resume` places the named parts (`doc` tree, `found`, `rev`) and owns the
+  `missing` policy. It reaches state only through `TagCtx`: no store, no
+  context handle. Fault subcodes are extension-owned: base `native` plus
+  `missing` / `integrity`.
+- **Message extension.** `mxlang/extensions/actor_tags.mojo` registers `SEND`
+  with the `message` effect. `exec` builds
+  `<message to= type= corr=><payload>...</payload></message>` and yields;
+  `resume` writes the ack and maps delivery status to the extension subcodes
+  `transient` / `conflict`.
+- **Caps.** Extension bits live in the extension modules (`db-read` 64,
+  `actor-send` 128) and are exposed through `CapabilitySet`
+  (`db_capabilities`, `actor_capabilities`). The tag checks
+  `caps_allows(bit, ctx.allowed_caps)` when it runs; a missing grant is the
+  base `denied` fault. `capability.mojo` and its standard vocabulary are
+  unchanged - no kernel `CAP_*` additions.
+- **Kernel seam.** `tools/check_kernel_seam.py` fails if any kernel module
+  imports an extension or names an extension tag, if an extension imports
+  outside the contract surface (or mentions a machine/store handle), or if
+  extension code declares global state. `--baseline 719fdd5` additionally
+  proves no pre-existing `mxlang/` module changed. All M2 code is additive:
+  `composition.mojo`, `extensions/`, tests, tools, docs.
+- **Tests.** New: `test_extension_registry` (31), `test_extension_db` (32),
+  `test_extension_actor` (23), `test_extension_faults_caps` (22). `pixi run
+  test` 750 passed, 0 failed; `pixi run test-tasks` 27/27.
+- **Benchmark** (`pixi run bench-kernel`, 3 runs, medians; HEAD 719fdd5):
+  `pure_loop` 481,323 -> 485,981 steps/s, `call_recursion` 1,108,731 ->
+  1,099,198 steps/s, `effect_churn` 714,069 -> 740,154 steps/s, 500-node
+  install 493,152 -> 489,577 ns. Every median is inside the before/after
+  run-to-run spread; no kernel code changed, so this is noise, not a gain or
+  a regression.
