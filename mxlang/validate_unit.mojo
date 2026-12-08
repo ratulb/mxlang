@@ -4,29 +4,15 @@
 # Tags that need load facts should read the unit tree through `TagCtx.unit`.
 from mxtree import XMLform
 
+from .common import collect_elements_preorder
 from .registry import FrozenRegistry
 from .tag_ctx import EvalChildFn, TagCtx
 from .unit import Symbol, Unit
 
 
-def _collect_elements(node: XMLform, mut out: List[XMLform]) raises:
-    var pending = List[XMLform]()
-    pending.append(node.copy())
-    while len(pending) > 0:
-        var current = pending.pop()
-        out.append(current.copy())
-        var children = List[XMLform]()
-        for child in current.children():
-            children.append(child.copy())
-        var i = len(children) - 1
-        while i >= 0:
-            pending.append(children[i].copy())
-            i -= 1
-
-
 def validate_unit(unit: Unit, frozen: FrozenRegistry) raises:
     var nodes = List[XMLform]()
-    _collect_elements(unit.tree, nodes)
+    collect_elements_preorder(unit.tree, nodes)
     var ctx = TagCtx(XMLform("data"))
     ctx.set_code(
         unit.copy(),

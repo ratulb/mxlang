@@ -1,4 +1,4 @@
-from mxtree import Limits, XMLform, data_limits
+from mxtree import XMLform, data_limits
 
 comptime NONE = -1
 comptime KIND_TEXT = 0
@@ -14,6 +14,24 @@ comptime FLOAT_INT_LIMIT: Float64 = 9223372036854775808.0
 
 def parse_data_xml(var source: String) raises -> XMLform:
     return XMLform.parse(source^, data_limits())
+
+
+# Shared pre-order element walk. Moved here from `link_unit.mojo` and
+# `validate_unit.mojo`, which each carried an identical private
+# `_collect_elements`; both now call this exported helper instead.
+def collect_elements_preorder(node: XMLform, mut out: List[XMLform]) raises:
+    var pending = List[XMLform]()
+    pending.append(node.copy())
+    while len(pending) > 0:
+        var current = pending.pop()
+        out.append(current.copy())
+        var children = List[XMLform]()
+        for child in current.children():
+            children.append(child.copy())
+        var i = len(children) - 1
+        while i >= 0:
+            pending.append(children[i].copy())
+            i -= 1
 
 
 def fnv1a(text: String) -> String:
