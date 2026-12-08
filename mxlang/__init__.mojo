@@ -203,6 +203,12 @@ from .unwind import (
     UnwindStack,
 )
 from .effect import Effect
+from .limits import (
+    DEFAULT_FUEL,
+    DEFAULT_MAX_CALL_DEPTH,
+    DEFAULT_MAX_OUTPUT_BYTES,
+    MachineLimits,
+)
 from .effect_result import (
     EFFECT_PART_TREE,
     EFFECT_PART_VALUE,

@@ -13,6 +13,7 @@ from mxlang import (
     UNWIND_FAULT,
     Activation,
     Machine,
+    MachineLimits,
     Directive,
     EffectResult,
     OpSpec,
@@ -231,7 +232,7 @@ def main() raises:
         ),
         XMLform("data"),
         target_registry(),
-        max_steps=1,
+        limits=MachineLimits(fuel=1),
     )
     m8.run()
     t.check("budget suspends", m8.status == STATUS_SUSPENDED)
@@ -526,7 +527,7 @@ def main() raises:
         ),
         XMLform("data"),
         target_registry(),
-        max_steps=20,
+        limits=MachineLimits(fuel=20),
     )
     m21.run()
     t.check("while budget suspends", m21.status == STATUS_SUSPENDED)
@@ -1104,6 +1105,55 @@ def main() raises:
     t.check("bad char faults", m56.status == STATUS_FAULTED)
     t.check("bad char code", m56.fault_code() == "type")
 
+    # MachineLimits: fuel is per slice, depth and output are hard caps.
+    var m57 = Machine(
+        XMLform.parse(
+            "<SEQ><SET path=\"a\"><NUM>1</NUM></SET>"
+            "<SET path=\"b\"><NUM>2</NUM></SET></SEQ>"
+        ),
+        XMLform("data"),
+        target_registry(),
+        MachineLimits(fuel=1),
+    )
+    m57.run()
+    t.check("limits fuel suspends", m57.status == STATUS_SUSPENDED)
+    m57.run_slice(10)
+    t.check("run_slice resumes", m57.status == STATUS_DONE)
+
+    var m58 = Machine(
+        XMLform.parse("<SEQ><SEQ><SEQ><SET path=\"x\"><NUM>1</NUM></SET></SEQ></SEQ></SEQ>"),
+        XMLform("data"),
+        target_registry(),
+        MachineLimits(fuel=1000, max_call_depth=2),
+    )
+    m58.run()
+    t.check(
+        "limits depth faults",
+        m58.status == STATUS_FAULTED and m58.fault_code() == "depth",
+    )
+
+    var m59 = Machine(
+        XMLform.parse("<PRINT><TEXT>abcdef</TEXT></PRINT>"),
+        XMLform("data"),
+        target_registry(),
+        MachineLimits(fuel=1000, max_output_bytes=3),
+    )
+    m59.run()
+    t.check(
+        "limits output faults",
+        m59.status == STATUS_FAULTED and m59.fault_code() == "limit",
+    )
+
+    var m60 = Machine(
+        XMLform.parse("<SET path=\"x\"><ADD><NUM>2</NUM><NUM>3</NUM></ADD></SET>"),
+        XMLform("data"),
+        target_registry(),
+    )
+    var eval_node = XMLform("ADD")
+    for child in m60.code.ptr[].units[m60.code.ptr[].entry_unit].tree.children():
+        eval_node = child.copy()
+        break
+    t.check("eval surface", m60.eval_int(eval_node) == 5)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

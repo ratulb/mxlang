@@ -682,12 +682,11 @@ Fuel is **observable behavior**, not a hidden exact count. One unit per
 statement executed, per loop iteration, per call entry. Budget tests assert
 **suspend-and-resume equivalence**, not exact numbers.
 
-**Today** `mxlang` sets `max_steps` when the `Machine` is constructed and
-`run()` continues until done or `SUSPENDED` + `budget`. Some hosts take fuel per
-`run(fuel)` call instead. The target is one explicit budget contract.
-Hosts may add limits (`max_output_bytes`, `max_call_depth`, machine limits,
-etc.). Native pure calls charge fuel. No unmeasured perf
-claims; measured baseline.
+**Today** `mxlang` takes a `MachineLimits` value at construction
+(`fuel`, `max_call_depth`, `max_output_bytes`) and `run()` continues until done
+or `SUSPENDED` + `budget`; a host that budgets per slice calls `run_slice(fuel)`.
+Depth and output overflow fault as `depth` and `limit`. Native pure calls
+charge fuel. No unmeasured perf claims; measured baseline.
 
 ---
 

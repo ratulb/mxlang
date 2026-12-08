@@ -47,6 +47,7 @@ from .directive import (
     Directive,
 )
 from .effect import Effect
+from .limits import MachineLimits
 from .effect_result import EffectResult
 from .fault import Fault
 from .numbers import Value
@@ -165,7 +166,7 @@ struct Machine(Movable):
     var directive_unit: Int
     var status: Int
     var steps: Int
-    var max_steps: Int
+    var limits: MachineLimits
     var pending: Directive
     var pending_effect: Optional[Effect]
     var fault: Fault
@@ -176,25 +177,25 @@ struct Machine(Movable):
         var tree: XMLform,
         var data: XMLform,
         frozen: FrozenRegistry,
-        max_steps: Int = 100000,
+        limits: MachineLimits = MachineLimits(),
     ) raises:
         var sources = List[XMLform]()
         sources.append(tree^)
-        self = Machine(Program(sources^, frozen), data^, max_steps)
+        self = Machine(Program(sources^, frozen), data^, limits)
 
     def __init__(
         out self,
         var program: Program,
         var data: XMLform,
-        max_steps: Int = 100000,
+        limits: MachineLimits = MachineLimits(),
     ) raises:
-        self = Machine(_install_program(program^), data^, max_steps)
+        self = Machine(_install_program(program^), data^, limits)
 
     def __init__(
         out self,
         code: CodeHandle,
         var data: XMLform,
-        max_steps: Int = 100000,
+        limits: MachineLimits = MachineLimits(),
     ) raises:
         self.code = code.copy()
         self.generation = code.ptr[].generation
@@ -205,13 +206,14 @@ struct Machine(Movable):
             read_path=target_read_path,
             write_path=target_write_path,
             steps=0,
-            fuel=max_steps,
+            fuel=limits.fuel,
+            max_output_bytes=limits.max_output_bytes,
         )
         self.stack = List[Activation]()
         self.unwinds = UnwindStack()
         self.status = STATUS_RUNNING
         self.steps = 0
-        self.max_steps = max_steps
+        self.limits = limits
         self.pending = Directive(DIRECTIVE_DONE)
         self.pending_effect = Optional[Effect]()
         self.fault = Fault()
@@ -227,7 +229,8 @@ struct Machine(Movable):
             read_path=target_read_path,
             write_path=target_write_path,
             steps=0,
-            fuel=self.max_steps,
+            fuel=self.limits.fuel,
+            max_output_bytes=self.limits.max_output_bytes,
         )
         self.stack = List[Activation]()
         self.unwinds = UnwindStack()
@@ -291,6 +294,15 @@ struct Machine(Movable):
     def call_result_tree(self) raises -> XMLform:
         return self.ctx.call_tree_value()
 
+    def eval(mut self, node: XMLform) raises -> Value:
+        return self.ctx.eval(node)
+
+    def eval_bool(mut self, node: XMLform) raises -> Bool:
+        return self.ctx.eval_bool(node)
+
+    def eval_int(mut self, node: XMLform) raises -> Int:
+        return self.ctx.eval_int(node)
+
     def _op_at(self, unit_idx: Int, node_id: Int) raises -> Int:
         if node_id < 0 or node_id >= len(self.code.ptr[].units[unit_idx].binding):
             raise Error("state: bad node id " + String(node_id))
@@ -305,6 +317,11 @@ struct Machine(Movable):
             raise Error("state: bad op id " + String(op))
         return op
 
+    def _push_activation(mut self, var act: Activation) raises:
+        if len(self.stack) >= self.limits.max_call_depth:
+            raise Error("depth: call depth exceeded")
+        self.stack.append(act^)
+
     def _start(mut self, unit_idx: Int, node_id: Int) raises -> Directive:
         var op = self._op_at(unit_idx, node_id)
         var act = Activation(op, node_id, scope=self.ctx.scope, unit=unit_idx)
@@ -315,10 +332,10 @@ struct Machine(Movable):
         if d.code == DIRECTIVE_STAY:
             d = self.code.ptr[].frozen.op_entries[op].enter(self.ctx, act, node)
             if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_STAY or d.code == DIRECTIVE_YIELD:
-                self.stack.append(act^)
+                self._push_activation(act^)
             return d^
         if d.code == DIRECTIVE_PUSH or d.code == DIRECTIVE_YIELD:
-            self.stack.append(act^)
+            self._push_activation(act^)
         return d^
 
     def _resume_top(mut self) raises -> Directive:
@@ -400,6 +417,16 @@ struct Machine(Movable):
             return
         self._run_body()
 
+    def run_slice(mut self, fuel: Int) raises:
+        # A host slice gets a fresh budget, exactly like the bundled engine's
+        # `run(max_steps)`: the budget is measured from the current step count
+        # and a suspended machine resumes.
+        self.limits.fuel = self.steps + fuel
+        if self.status == STATUS_SUSPENDED:
+            self.status = STATUS_RUNNING
+            self.fault = Fault()
+        self.run()
+
     def _run_body(mut self) raises:
         var d: Directive
         if not self.started:
@@ -418,11 +445,11 @@ struct Machine(Movable):
             d = self.pending.copy()
         while True:
             self.steps += 1
-            if self.steps > self.max_steps:
+            if self.steps > self.limits.fuel:
                 self._budget()
                 return
             self.ctx.steps = self.steps
-            self.ctx.fuel = self.max_steps - self.steps
+            self.ctx.fuel = self.limits.fuel - self.steps
             try:
                 if d.code == DIRECTIVE_DONE:
                     if len(self.stack) == 0:

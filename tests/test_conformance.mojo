@@ -5,6 +5,7 @@ from mxlang import (
     STATUS_FAULTED,
     STATUS_SUSPENDED,
     Machine,
+    MachineLimits,
     Program,
     embedding_registry,
     get_path,
@@ -48,7 +49,7 @@ def run(
     if rules_xml.byte_length() > 0:
         sources.append(XMLform.parse(rules_xml))
     var program = Program(sources^, embedding_registry())
-    var m = Machine(program^, XMLform.parse(data_xml), max_steps=fuel)
+    var m = Machine(program^, XMLform.parse(data_xml), limits=MachineLimits(fuel=fuel))
     m.run()
     return m^
 

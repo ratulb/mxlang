@@ -104,9 +104,12 @@ pending request and call `machine.resume_effect(EffectResult)` or
 
 ### Fuel and limits
 
-The step budget is `max_steps`, fixed when the `Machine` is constructed
-(`Machine(program, data, max_steps=...)`). Fuel exhaustion stops the machine as
-`STATUS_SUSPENDED` with a `budget` fault.
+Limits are a `MachineLimits` value given at construction
+(`Machine(program, data, limits=MachineLimits(...))`): `fuel` (kernel steps),
+`max_call_depth` (activation stack), and `max_output_bytes` (emitted output).
+Fuel exhaustion stops the machine as `STATUS_SUSPENDED` with a `budget` fault;
+`run_slice(fuel)` tops up the budget and resumes it. Depth and output overflow
+fault as `depth` and `limit`.
 
 ## Effects
 

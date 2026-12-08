@@ -30,6 +30,7 @@ from .directive import Directive
 from .effect import Effect
 from .effect_result import EffectPart, EffectResult
 from .fault import Fault
+from .limits import MachineLimits
 from .numbers import Value, parse_int, parse_number
 from .program import Program
 from .registry import FrozenRegistry
@@ -346,7 +347,9 @@ def encode_machine_snapshot(machine: Machine) raises -> XMLform:
     var state = root.addElement("machine")
     _put_int(state, "status", machine.status)
     _put_int(state, "steps", machine.steps)
-    _put_int(state, "max_steps", machine.max_steps)
+    _put_int(state, "fuel", machine.limits.fuel)
+    _put_int(state, "max_call_depth", machine.limits.max_call_depth)
+    _put_int(state, "max_output_bytes", machine.limits.max_output_bytes)
     _put_bool(state, "started", machine.started)
     _put_int(state, "directive", machine.pending.code)
     _put_int(state, "directive_arg", machine.pending.arg)
@@ -454,14 +457,18 @@ def decode_machine_snapshot(
     var state = _required_child(snapshot, "machine")
     var ctx_node = _required_child(snapshot, "ctx")
     var data = _decode_tree(_required_child(ctx_node, "data"))
-    var budget = _attr_int(state, "max_steps", 100000)
+    var limits = MachineLimits(
+        fuel=_attr_int(state, "fuel", 100000),
+        max_call_depth=_attr_int(state, "max_call_depth", 1000),
+        max_output_bytes=_attr_int(state, "max_output_bytes", 1048576),
+    )
     if max_steps >= 0:
-        budget = max_steps
-    var machine = Machine(program^, data, max_steps=budget)
+        limits.fuel = max_steps
+    var machine = Machine(program^, data, limits)
 
     machine.status = _attr_int(state, "status")
     machine.steps = _attr_int(state, "steps")
-    machine.max_steps = budget
+    machine.limits = limits
     machine.started = _attr_bool(state, "started")
     machine.pending = Directive(
         _attr_int(state, "directive"), _attr_int(state, "directive_arg")
@@ -501,9 +508,12 @@ def decode_machine_snapshot(
     for i in range(x_count(blobs)):
         machine.ctx.blobs.append(_decode_tree(x_child(blobs, i)))
     machine.ctx.output = List[String]()
+    machine.ctx.output_bytes = 0
     var output = _required_child(ctx_node, "output")
     for i in range(x_count(output)):
-        machine.ctx.output.append(x_child(output, i).text())
+        var line = x_child(output, i).text()
+        machine.ctx.output.append(line)
+        machine.ctx.output_bytes += line.byte_length()
 
     var stack_node = _required_child(snapshot, "stack")
     for i in range(x_count(stack_node)):

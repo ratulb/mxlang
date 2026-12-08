@@ -13,6 +13,7 @@ from mxlang import (
     Echo,
     EffectResult,
     Machine,
+    MachineLimits,
     Program,
     Value,
     embedding_authoring_registry,
@@ -62,7 +63,7 @@ def machine_of(
     max_steps: Int = 100000,
 ) raises -> Machine:
     var program = program_of(units, natives)
-    return Machine(program^, XMLform.parse(data_xml), max_steps=max_steps)
+    return Machine(program^, XMLform.parse(data_xml), limits=MachineLimits(fuel=max_steps))
 
 
 def restore(

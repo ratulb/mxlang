@@ -21,6 +21,7 @@ from mxlang import (
     Invokable,
     InvokableTable,
     Machine,
+    MachineLimits,
     NativeCtx,
     Program,
     Value,
@@ -110,7 +111,7 @@ def machine(
     if rules_xml.byte_length() > 0 and rules_xml != "<xrules/>":
         sources.append(XMLform.parse(rules_xml))
     var program = Program(sources^, embedding_authoring_registry().freeze())
-    return Machine(program^, XMLform.parse(data_xml), max_steps=max_steps)
+    return Machine(program^, XMLform.parse(data_xml), limits=MachineLimits(fuel=max_steps))
 
 
 def invoke_machine(

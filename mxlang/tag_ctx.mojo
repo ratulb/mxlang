@@ -8,6 +8,7 @@ from .effect import Effect
 from .effect_result import EffectResult
 from .capability import CAP_ALL
 from .invokables import InvokableTable
+from .limits import DEFAULT_MAX_OUTPUT_BYTES
 from .native_ctx import NativeCtx
 from .numbers import Value
 from .paths import PathStep, parse_path, split_root
@@ -80,6 +81,8 @@ struct TagCtx(Movable):
     var scopes: ScopeTable
     var blobs: List[XMLform]
     var output: List[String]
+    var output_bytes: Int
+    var max_output_bytes: Int
     var path_cache: List[PathCacheEntry]
     var ancestors: List[String]
 
@@ -93,6 +96,7 @@ struct TagCtx(Movable):
         steps: Int = 0,
         fuel: Int = 0,
         effect_seq: Int = 0,
+        max_output_bytes: Int = DEFAULT_MAX_OUTPUT_BYTES,
     ) raises:
         self.scope = scope
         self.steps = steps
@@ -126,6 +130,8 @@ struct TagCtx(Movable):
         self.scopes = ScopeTable()
         self.blobs = List[XMLform]()
         self.output = List[String]()
+        self.output_bytes = 0
+        self.max_output_bytes = max_output_bytes
         self.path_cache = List[PathCacheEntry]()
         self.ancestors = List[String]()
 
@@ -285,8 +291,11 @@ struct TagCtx(Movable):
         self.pending_effect = Optional[Effect]()
         return effect^
 
-    def emit(mut self, text: String):
+    def emit(mut self, text: String) raises:
+        if self.output_bytes + text.byte_length() > self.max_output_bytes:
+            raise Error("limit: output limit exceeded")
         self.output.append(text)
+        self.output_bytes += text.byte_length()
 
     def output_text(self) -> String:
         return String("").join(self.output)
