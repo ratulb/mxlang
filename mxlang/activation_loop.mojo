@@ -54,6 +54,7 @@ from .numbers import Value
 from .paths import (
     PathStep,
     get_path_steps,
+    graft_path,
     replace_path_contents_steps,
     replace_root_contents,
     split_root,
@@ -94,13 +95,17 @@ def target_read_path(mut ctx: TagCtx, path: String) raises -> Optional[XMLform]:
     return get_path_steps(ctx.data, ctx.cached_steps(path))
 
 
-def _write_doc(mut doc: XMLform, steps: List[PathStep], path: String, tree: XMLform) raises:
+def _write_doc(
+    mut doc: XMLform, steps: List[PathStep], path: String, rest: String, tree: XMLform
+) raises:
     if x_count(tree) == 0 and len(tree.attributeNames()) == 0:
         var box = XMLform("v")
         _ = box.setText(x_text(tree))
         replace_path_contents_steps(doc, steps, path, box)
+    elif rest.byte_length() == 0:
+        replace_root_contents(doc, tree)
     else:
-        replace_path_contents_steps(doc, steps, path, tree)
+        graft_path(doc, rest, tree)
 
 
 def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
@@ -110,13 +115,9 @@ def target_write_path(mut ctx: TagCtx, path: String, tree: XMLform) raises:
     if root == "$in" or root == "$msg":
         raise Error("static: root is read-only")
     if root == "$out":
-        if rest.byte_length() == 0:
-            replace_root_contents(ctx.out_doc, tree)
-            return
-        _write_doc(ctx.out_doc, ctx.cached_steps(rest), rest, tree)
+        _write_doc(ctx.out_doc, ctx.cached_steps(rest), rest, rest, tree)
         return
-    var steps = ctx.cached_steps(path)
-    _write_doc(ctx.data, steps, path, tree)
+    _write_doc(ctx.data, ctx.cached_steps(path), path, rest, tree)
 
 
 # ---- standard target ops for this slice ------------------------------------
