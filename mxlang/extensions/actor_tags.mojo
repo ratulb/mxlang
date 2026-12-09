@@ -1,6 +1,6 @@
 # `mxlang::extensions::ActorTags`: message provider tag set (extension, not kernel).
 #
-# `<SEND to= type= corr= from= into=>` emits a `message` effect request and
+# `<SEND to= type= corr= into=>` emits a `message` effect request and
 # places the delivery result on resume:
 #
 #   <SEND to="ui" type="request" corr="t1"><TEXT>hello</TEXT></SEND>
@@ -72,6 +72,7 @@ def actor_send_exec(
     _ = act
     _require_actor_send(ctx)
     var request = XMLform("message")
+    _ = request.setAttribute("kind", "tell")
     _ = request.setAttribute("to", x_attr(node, "to", ""))
     _ = request.setAttribute("type", x_attr(node, "type", "request"))
     var corr = x_attr(node, "corr", "")
