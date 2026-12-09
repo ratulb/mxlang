@@ -112,18 +112,6 @@ def main() raises:
     value_ack.resume_effect(EffectResult.from_value(Value.from_text("plain")))
     t.check("value result written", path_text(value_ack.data(), "ack") == "plain")
 
-    var from_machine = send_machine(
-        "<workflow name='msg' version='1'>"
-        "<SEND to='ui' from='body'/></workflow>",
-        "<data><body><line>one</line><line>two</line></body></data>",
-    )
-    from_machine.run()
-    var from_effect = from_machine.pending_effect.value().copy()
-    t.check(
-        "from payload keeps tree shape",
-        x_text(from_effect.payload.child(0).child(0)) == "one",
-    )
-
     var failed_machine = send_machine(
         "<workflow name='msg' version='1'>"
         "<SEND to='ui'><TEXT>x</TEXT></SEND></workflow>"
@@ -168,15 +156,15 @@ def main() raises:
         bad_to = String(e).find("missing 'to'") >= 0
     t.check("validate requires to", bad_to)
 
-    var bad_payload = False
+    var bad_from = False
     try:
         _ = send_machine(
             "<workflow name='msg' version='1'>"
             "<SEND to='ui' from='x'><TEXT>y</TEXT></SEND></workflow>"
         )
     except e:
-        bad_payload = String(e).find("cannot combine") >= 0
-    t.check("validate rejects from plus expression", bad_payload)
+        bad_from = String(e).find("from") >= 0
+    t.check("validate rejects author-set from", bad_from)
 
     var no_payload = False
     try:

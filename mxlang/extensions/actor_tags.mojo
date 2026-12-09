@@ -15,7 +15,6 @@ from ..capability import Capability, CapabilitySet
 from ..common import x_attr, x_child, x_count
 from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from ..op_spec import OpSpec
-from ..paths import replace_root_contents
 from ..registry import Registry
 from ..tag_ctx import TagCtx
 
@@ -61,11 +60,10 @@ def actor_send_validate(mut ctx: TagCtx, node: XMLform) raises:
     _ = ctx.effect_kind(MESSAGE_EFFECT)
     if x_attr(node, "to", "").byte_length() == 0:
         raise Error("static: SEND missing 'to'")
-    var has_from = x_attr(node, "from", "").byte_length() > 0
-    if has_from and x_count(node) > 0:
-        raise Error("static: SEND cannot combine from and expression")
-    if not has_from and x_count(node) != 1:
-        raise Error("static: SEND needs one expression or from")
+    if node.hasAttribute("from"):
+        raise Error("static: SEND no longer accepts 'from'; the host stamps it")
+    if x_count(node) != 1:
+        raise Error("static: SEND needs one expression")
 
 
 def actor_send_exec(
@@ -80,14 +78,7 @@ def actor_send_exec(
     if corr.byte_length() > 0:
         _ = request.setAttribute("corr", corr)
     var payload = request.addElement("payload")
-    var from_path = x_attr(node, "from", "")
-    if from_path.byte_length() > 0:
-        var found = ctx.read(from_path)
-        if not found:
-            raise Error("path: undefined path '" + from_path + "'")
-        replace_root_contents(payload, found.value())
-    else:
-        _ = payload.setText(ctx.eval(x_child(node, 0)).canonical())
+    _ = payload.setText(ctx.eval(x_child(node, 0)).canonical())
     ctx.emit(ctx.effect_kind(MESSAGE_EFFECT), request)
     return Directive(DIRECTIVE_YIELD)
 
@@ -129,8 +120,8 @@ struct ActorTags:
         reg.register_op(
             OpSpec(
                 "SEND",
-                "to type corr from into",
-                "E?",
+                "to type corr into",
+                "E",
                 validate=actor_send_validate,
                 exec=actor_send_exec,
                 resume=actor_send_resume,
