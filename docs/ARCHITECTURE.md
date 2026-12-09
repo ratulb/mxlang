@@ -357,9 +357,11 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
   Still missing from the target: capability names→bits, `EffectResult` named
   parts on resume, and full `OpSpec.validate` coverage. Snapshot round-trip is
   landed (`mxlang/snapshot.mojo`, `tests/test_snapshot.mojo`).
-- **`mxlang`** kernel cut over. `CAP_*` integer constants still live in the
-  native provider layer (`invokables.mojo`); capability name→bit mapping is
-  still design-only.
+- **`mxlang`** kernel cut over. Capability names are assigned dense bits at
+  registry freeze (`capability.mojo`, `registry.mojo`); native invokables carry
+  capability name lists (`invokables.mojo`).
+  Not cross-verified against `mxcore`; M1.5 not signed off for the current
+  heads; M2 not started.
   Not cross-verified against `mxcore`; M1.5 not signed off; M2 not started.
 - **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
   importing `mxlang`. `mxcore` evidence, not spec.

@@ -150,11 +150,12 @@ faults. There is no `<db>` request and no store in this repo.
 
 ### Capabilities
 
-`CAP_PURE`, `CAP_READ`, `CAP_WRITE`, `CAP_EXEC`, `CAP_NET`, `CAP_IPC`, and
-`CAP_ALL` gate `INVOKE_STATIC` at validation time. `NativeCtx(root)` confines
-filesystem natives to a root directory. See
-[`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) for how the flags work, where
-checks run, and how to extend the vocabulary.
+Capabilities are names (for example `pure`, `read`, `write`, `exec`). A
+registry collects declared/required names and `freeze()` assigns dense bits
+deterministically; policy is checked against the frozen assignment at
+validation/load and dispatch time. `INVOKE_STATIC` requires the invoked
+native's declared capabilities. `NativeCtx(root)` confines filesystem natives
+to a root directory. See [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 
 ## Rules and workflows
 
