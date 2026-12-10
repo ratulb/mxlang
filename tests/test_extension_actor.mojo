@@ -3,6 +3,7 @@ from mxtree import XMLform
 
 from mxlang import (
     CapabilitySet,
+    EFFECT_PART_TREE,
     EFFECT_PART_VALUE,
     STATUS_DONE,
     STATUS_EFFECT,
@@ -63,6 +64,14 @@ def actor_registry(allowed: CapabilitySet = all_capabilities()) raises -> Frozen
 
 def send_machine(source: String, data: String = "<data/>") raises -> Machine:
     return Machine(XMLform.parse(source), XMLform.parse(data), actor_registry())
+
+
+def tree_part(name: String, tree: XMLform) raises -> EffectPart:
+    var part = EffectPart()
+    part.name = name
+    part.kind = EFFECT_PART_TREE
+    part.tree = Optional[XMLform](tree.clone())
+    return part^
 
 
 def main() raises:
@@ -174,6 +183,68 @@ def main() raises:
     except e:
         no_payload = String(e).find("needs one expression") >= 0
     t.check("validate requires a payload", no_payload)
+
+    var ask = send_machine(
+        "<workflow name='msg' version='1'>"
+        "<ASK to='worker' type='reserve' timeout='5000' into='reply'>"
+        "<TEXT>42</TEXT></ASK></workflow>"
+    )
+    ask.run()
+    t.check("ask parks", ask.status == STATUS_EFFECT)
+    var ask_effect = ask.pending_effect.value().copy()
+    t.check("ask kind", x_attr(ask_effect.payload, "kind", "") == "ask")
+    t.check("ask timeout", x_attr(ask_effect.payload, "timeout", "") == "5000")
+    t.check("ask payload", x_text(ask_effect.payload.child(0)) == "42")
+    var replied = List[EffectPart]()
+    replied.append(value_part("status", "reply"))
+    replied.append(tree_part("reply", XMLform.parse("<reserved><id>9</id></reserved>")))
+    ask.resume_effect(EffectResult.from_parts(replied^))
+    t.check("ask resume done", ask.status == STATUS_DONE)
+    t.check("ask reply written", path_text(ask.data(), "reply/id") == "9")
+
+    var timed = send_machine(
+        "<workflow name='msg' version='1'>"
+        "<ASK to='worker' timeout='5000'><TEXT>x</TEXT></ASK></workflow>"
+    )
+    timed.run()
+    var timeout_part = List[EffectPart]()
+    timeout_part.append(value_part("status", "timeout"))
+    timed.resume_effect(EffectResult.from_parts(timeout_part^))
+    t.check("ask timeout faults", timed.status == STATUS_FAULTED)
+    t.check("ask timeout code", timed.fault_code() == "native")
+    t.check("ask timeout subcode", timed.fault.subcode == "timeout")
+
+    var remote = send_machine(
+        "<workflow name='msg' version='1'>"
+        "<ASK to='worker' timeout='5000'><TEXT>x</TEXT></ASK></workflow>"
+    )
+    remote.run()
+    var remote_part = List[EffectPart]()
+    remote_part.append(value_part("status", "fault"))
+    remote_part.append(tree_part("fault", XMLform.parse("<fault><message>boom</message></fault>")))
+    remote.resume_effect(EffectResult.from_parts(remote_part^))
+    t.check("remote fault code", remote.fault_code() == "native")
+    t.check("remote fault subcode", remote.fault.subcode == "remote")
+
+    var ask_no_timeout = False
+    try:
+        _ = send_machine(
+            "<workflow name='msg' version='1'>"
+            "<ASK to='ui'><TEXT>x</TEXT></ASK></workflow>"
+        )
+    except e:
+        ask_no_timeout = String(e).find("timeout") >= 0
+    t.check("validate requires timeout", ask_no_timeout)
+
+    var ask_bad_timeout = False
+    try:
+        _ = send_machine(
+            "<workflow name='msg' version='1'>"
+            "<ASK to='ui' timeout='soon'><TEXT>x</TEXT></ASK></workflow>"
+        )
+    except e:
+        ask_bad_timeout = String(e).find("positive millisecond") >= 0
+    t.check("validate rejects a bad timeout", ask_bad_timeout)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
