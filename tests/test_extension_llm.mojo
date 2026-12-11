@@ -1,0 +1,153 @@
+# <llm> provider tag: pure contract expands to an invoke effect.
+from mxtree import XMLform
+
+from mxlang import (
+    CapabilitySet,
+    Invokable,
+    NativeCtx,
+    STATUS_DONE,
+    STATUS_EFFECT,
+    STATUS_FAULTED,
+    EffectResult,
+    FrozenRegistry,
+    InvokableTable,
+    Machine,
+    all_capabilities,
+    capability_policy,
+    embedding_authoring_registry,
+    get_path,
+    native_spec,
+    x_attr,
+    x_text,
+)
+from mxlang.extensions import LlmTags
+
+
+struct FakeLlm(Invokable):
+    comptime NAME: StaticString = "Llm.call"
+    comptime CAPS: StaticString = "net"
+    comptime IS_EFFECT: Bool = True
+
+    @staticmethod
+    def invoke(input: XMLform, output: XMLform, ctx: NativeCtx) raises:
+        _ = input
+        _ = output
+        _ = ctx
+
+
+struct Tally:
+    var passed: Int
+    var failed: Int
+
+    def __init__(out self):
+        self.passed = 0
+        self.failed = 0
+
+    def check(mut self, name: String, cond: Bool):
+        if cond:
+            self.passed += 1
+            print("  ok    " + name)
+        else:
+            self.failed += 1
+            print("  FAIL  " + name)
+
+
+def path_text(data: XMLform, path: String) raises -> String:
+    var found = get_path(data, path)
+    if not found:
+        return String("")
+    return x_text(found.value())
+
+
+def llm_registry(
+    allowed: CapabilitySet = all_capabilities(),
+) raises -> FrozenRegistry:
+    var reg = embedding_authoring_registry()
+    LlmTags.register(reg)
+    reg.invokable = InvokableTable(native_spec[FakeLlm]())
+    reg.allowed_caps = allowed.copy()
+    return reg.freeze()
+
+
+def llm_machine(source: String, data: String = "<data/>") raises -> Machine:
+    return Machine(XMLform.parse(source), XMLform.parse(data), llm_registry())
+
+
+def child_text(node: XMLform, tag: String) -> String:
+    for child in node.children():
+        if child.tag() == tag:
+            return child.text()
+    return String("")
+
+
+def main() raises:
+    print("<llm> extension tag")
+    var t = Tally()
+
+    var m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<user><GET path='in/question'/></user>"
+        "</llm></workflow>",
+        "<data><in><question>hi?</question></in></data>",
+    )
+    m.run()
+    if m.status != STATUS_EFFECT:
+        print("status=" + String(m.status) + " fault=" + m.fault_code() + ": " + m.fault.message)
+    t.check("llm parks", m.status == STATUS_EFFECT)
+    var effect = m.pending_effect.value().copy()
+    t.check("invoke effect kind", effect.kind == llm_registry().effect_id("invoke"))
+    t.check("invoke name", x_attr(effect.payload, "name", "") == "Llm.call")
+    var body = child_text(effect.payload, "in")
+    var input = XMLform.parse(body)
+    t.check("input provider", child_text(input, "provider") == "auto")
+    t.check("input system", child_text(input, "system") == "be brief")
+    t.check("input user", child_text(input, "user") == "hi?")
+    t.check("no answer before resume", path_text(m.data(), "answer") == "")
+
+    m.resume_effect(
+        EffectResult.from_tree(
+            XMLform.parse(
+                "<completion backend='echo'><text>echo: hi?</text></completion>"
+            )
+        )
+    )
+    t.check("resume done", m.status == STATUS_DONE)
+    t.check("completion written", path_text(m.data(), "answer/text") == "echo: hi?")
+
+    var denied = Machine(
+        XMLform.parse(
+            "<workflow name='chat' version='1'>"
+            "<llm into='answer'><user><TEXT>q</TEXT></user></llm></workflow>"
+        ),
+        XMLform("data"),
+        llm_registry(capability_policy("pure,read")),
+    )
+    denied.run()
+    t.check("llm without net cap faults", denied.status == STATUS_FAULTED)
+    t.check("llm denied base code", denied.fault_code() == "denied")
+
+    var no_user = False
+    try:
+        _ = llm_machine(
+            "<workflow name='chat' version='1'>"
+            "<llm into='answer'><system><TEXT>s</TEXT></system></llm></workflow>"
+        )
+    except e:
+        no_user = String(e).find("needs <user>") >= 0
+    t.check("validate requires user", no_user)
+
+    var no_into = False
+    try:
+        _ = llm_machine(
+            "<workflow name='chat' version='1'>"
+            "<llm><user><TEXT>q</TEXT></user></llm></workflow>"
+        )
+    except e:
+        no_into = String(e).find("missing 'into'") >= 0
+    t.check("validate requires into", no_into)
+
+    print(String(t.passed) + " passed, " + String(t.failed) + " failed")
+    if t.failed > 0:
+        raise Error("llm extension tag: failures")

@@ -17,3 +17,12 @@ from .actor_tags import (
     ActorTags,
     actor_capabilities,
 )
+from .llm_tags import (
+    INVOKE_EFFECT,
+    LLM_NATIVE,
+    LLM_SUBCODE_PROVIDER,
+    LlmTags,
+    llm_exec,
+    llm_resume,
+    llm_validate,
+)

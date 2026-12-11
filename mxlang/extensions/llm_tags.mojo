@@ -1,0 +1,148 @@
+# `mxlang::extensions::LlmTags`: LLM provider tag set (extension, not kernel).
+#
+# `<llm into= provider= timeout=>` emits an `invoke` effect for the host
+# `Llm.call` native and binds the completion tree on resume:
+#
+#   <llm into="answer" provider="auto" timeout="60000">
+#     <system><GET path="$in/system"/></system>
+#     <user><GET path="$in/question"/></user>
+#   </llm>
+#
+# The provider owns its tag; execution (HTTP, fallback, credentials) is the
+# host native's job. No network, no config, no kernel edit: this file only
+# builds the request and reads the result through `TagCtx`, exactly like
+# `DbTags`/`ActorTags`.
+from mxtree import XMLform
+
+from ..activation import Activation
+from ..common import x_attr, x_child, x_count, x_tag, x_text
+from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
+from ..op_spec import OpSpec
+from ..registry import Registry
+from ..tag_ctx import TagCtx
+
+
+comptime LLM_NATIVE = "Llm.call"
+comptime INVOKE_EFFECT = "invoke"
+
+# Extension-owned fault subcode. The base code is always `native`.
+comptime LLM_SUBCODE_PROVIDER = "provider"
+
+
+def llm_fault(subcode: String, message: String) raises:
+    raise Error("native: " + subcode + ": " + message)
+
+
+def _child(node: XMLform, tag: String) raises -> Optional[XMLform]:
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) == tag:
+            return Optional[XMLform](child.copy())
+    return Optional[XMLform]()
+
+
+def _eval_wrapper(mut ctx: TagCtx, node: XMLform, tag: String) raises -> String:
+    var wrapper = _child(node, tag)
+    if not wrapper:
+        return String()
+    var inner = wrapper.value().copy()
+    if x_count(inner) == 1:
+        return ctx.eval(x_child(inner, 0)).canonical()
+    if x_count(inner) == 0:
+        return x_text(inner)
+    raise Error("static: <llm><" + tag + "> needs one expression")
+
+
+def _digits(text: String) -> Bool:
+    if text.byte_length() == 0:
+        return False
+    for c in text.codepoint_slices():
+        if c < "0" or c > "9":
+            return False
+    return True
+
+
+def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
+    _ = ctx.effect_kind(INVOKE_EFFECT)
+    if x_attr(node, "into", "").byte_length() == 0:
+        raise Error("static: llm missing 'into'")
+    var timeout = x_attr(node, "timeout", "")
+    if timeout.byte_length() > 0 and not _digits(timeout):
+        raise Error("static: llm 'timeout' must be a millisecond count")
+    if not _child(node, "user"):
+        raise Error("static: <llm> needs <user>")
+    for i in range(x_count(node)):
+        var tag = x_tag(x_child(node, i))
+        if tag != "system" and tag != "user":
+            raise Error("static: unexpected <" + tag + "> in <llm>")
+    try:
+        _ = ctx.bind_native(LLM_NATIVE)
+    except:
+        raise Error("static: unknown invokable 'Llm.call'")
+
+
+def llm_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var id = ctx.bind_native(LLM_NATIVE)
+    if not ctx.allowed_caps.allows_names(ctx.native_caps(id)):
+        raise Error("denied: invokable 'Llm.call' is not allowed")
+    var input = XMLform("request")
+    var provider = input.addElement("provider")
+    _ = provider.setText(x_attr(node, "provider", "auto"))
+    var timeout = x_attr(node, "timeout", "")
+    if timeout.byte_length() > 0:
+        var timeout_el = input.addElement("timeout")
+        _ = timeout_el.setText(timeout.copy())
+    var system = _eval_wrapper(ctx, node, "system")
+    if system.byte_length() > 0:
+        var system_el = input.addElement("system")
+        _ = system_el.setText(system.copy())
+    var user_el = input.addElement("user")
+    _ = user_el.setText(_eval_wrapper(ctx, node, "user"))
+    var request = XMLform("invoke")
+    _ = request.setAttribute("id", String(id))
+    _ = request.setAttribute("name", LLM_NATIVE)
+    var body = request.addElement("in")
+    _ = body.setText(input.toString())
+    ctx.emit(ctx.effect_kind(INVOKE_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def llm_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    var result = ctx.result()
+    var into = x_attr(node, "into", "")
+    if result.is_tree():
+        ctx.write(into, result.tree.value().copy())
+    else:
+        var box = XMLform("v")
+        _ = box.setText(result.value.canonical())
+        ctx.write(into, box)
+    return Directive(DIRECTIVE_DONE)
+
+
+struct LlmTags:
+    @staticmethod
+    def register(mut reg: Registry) raises:
+        reg.set_provider("llm", "1")
+        _ = reg.register_effect(INVOKE_EFFECT)
+        reg.register_op(
+            OpSpec(
+                "llm",
+                "into provider timeout",
+                "SYSTEM? USER",
+                validate=llm_validate,
+                exec=llm_exec,
+                resume=llm_resume,
+            )
+        )
+
+    @staticmethod
+    def registry() raises -> Registry:
+        var reg = Registry()
+        LlmTags.register(reg)
+        return reg^
