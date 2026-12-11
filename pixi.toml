@@ -54,7 +54,7 @@ check-no-forbidden-imports = "python3 tools/check_imports.py"
 check-kernel-seam = "python3 tools/check_kernel_seam.py"
 test-tasks = "mojo run -I . tools/task_runner.mojo"
 tasks-update = "mojo run -I . tools/task_runner.mojo --update"
-test = { depends-on = ["test-conformance", "test-capability", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-native-table", "test-generation", "test-xml-tags", "test-snapshot", "test-extension-registry", "test-extension-db", "test-extension-actor", "test-extension-faults-caps", "test-external-provider", "check-no-forbidden-imports", "check-kernel-seam"] }
+test = { depends-on = ["test-conformance", "test-capability", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-native-table", "test-generation", "test-xml-tags", "test-snapshot", "test-extension-registry", "test-extension-db", "test-extension-actor", "test-extension-llm", "test-extension-faults-caps", "test-external-provider", "check-no-forbidden-imports", "check-kernel-seam"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 bench-kernel = "mojo run -I . tools/bench_kernel.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
