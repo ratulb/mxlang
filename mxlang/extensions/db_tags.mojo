@@ -569,6 +569,7 @@ def db_append_validate(mut ctx: TagCtx, node: XMLform) raises:
     allowed.append("REF")
     allowed.append("EFFECT")
     allowed.append("ATTEMPT")
+    allowed.append("TRIGGER")
     _tx_validate(ctx, node, "APPEND_MSG", allowed^)
     _ = _wrapped(node, "DOC")
     _ = _wrapped(node, "CONV")
@@ -620,6 +621,9 @@ def db_append_exec(
     var attempt = _opt_eval_one(ctx, node, "ATTEMPT")
     if attempt:
         _add_text(request, "attempt", attempt.value())
+    var trigger = _opt_eval_one(ctx, node, "TRIGGER")
+    if trigger:
+        _add_text(request, "trigger_id", trigger.value())
     ctx.emit(ctx.effect_kind(DB_EFFECT), request)
     return Directive(DIRECTIVE_YIELD)
 
@@ -706,6 +710,47 @@ def db_chain_head_resume(
     return _page_resume(ctx, node)
 
 
+def db_resync_validate(mut ctx: TagCtx, node: XMLform) raises:
+    var allowed = List[String]()
+    allowed.append("DOC")
+    allowed.append("CONV")
+    allowed.append("NEXT_SEQ")
+    allowed.append("TRIGGER")
+    _tx_validate(ctx, node, "RESYNC", allowed^)
+    if x_attr(node, "into", "").byte_length() == 0:
+        raise Error("static: RESYNC missing 'into'")
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "CONV")
+    _ = _wrapped(node, "NEXT_SEQ")
+
+
+def db_resync_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_read(ctx)
+    var request = _db_request(
+        "resync_probe", _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
+    )
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
+    _add_text(
+        request, "next_seq", _eval_one(ctx, _wrapped(node, "NEXT_SEQ"), "NEXT_SEQ")
+    )
+    var trigger = _opt_eval_one(ctx, node, "TRIGGER")
+    if trigger:
+        _add_text(request, "trigger_id", trigger.value())
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_resync_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
 struct DbTags:
     @staticmethod
     def register(mut reg: Registry) raises:
@@ -776,7 +821,7 @@ struct DbTags:
             OpSpec(
                 "APPEND_MSG",
                 "into id",
-                "DOC CONV MSG_SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? CONTENT? REF? EFFECT? ATTEMPT?",
+                "DOC CONV MSG_SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? CONTENT? REF? EFFECT? ATTEMPT? TRIGGER?",
                 validate=db_append_validate,
                 exec=db_append_exec,
                 resume=db_append_resume,
@@ -800,6 +845,16 @@ struct DbTags:
                 validate=db_chain_head_validate,
                 exec=db_chain_head_exec,
                 resume=db_chain_head_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "RESYNC",
+                "into id",
+                "DOC CONV NEXT_SEQ TRIGGER?",
+                validate=db_resync_validate,
+                exec=db_resync_exec,
+                resume=db_resync_resume,
             )
         )
 

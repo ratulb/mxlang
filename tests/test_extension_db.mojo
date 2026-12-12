@@ -367,6 +367,7 @@ def main() raises:
             "<ROLE><TEXT>user</TEXT></ROLE>"
             "<CONTENT><TEXT>hello</TEXT></CONTENT>"
             "<EFFECT><TEXT>fx:1</TEXT></EFFECT><ATTEMPT><NUM>0</NUM></ATTEMPT>"
+            "<TRIGGER><TEXT>m-1</TEXT></TRIGGER>"
             "</APPEND_MSG></workflow>"
         ),
         XMLform("data"),
@@ -383,6 +384,7 @@ def main() raises:
     t.check("append text", x_text(app_effect.payload.child(4)) == "hello")
     t.check("append effect", x_text(app_effect.payload.child(5)) == "fx:1")
     t.check("append attempt", x_text(app_effect.payload.child(6)) == "0")
+    t.check("append trigger", x_text(app_effect.payload.child(7)) == "m-1")
     var app_parts = List[EffectPart]()
     app_parts.append(value_part("st", "inserted"))
     app.resume_effect(EffectResult.from_parts(app_parts^))
@@ -456,6 +458,36 @@ def main() raises:
     head_m.resume_effect(EffectResult.from_parts(head_parts^))
     t.check("chain_head done", head_m.status == STATUS_DONE)
     t.check("chain_head wrote head", path_text(head_m.data(), "head") == "sha256:x")
+
+    var resync_m = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<RESYNC into='rs'>"
+            "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<NEXT_SEQ><NUM>2</NUM></NEXT_SEQ>"
+            "<TRIGGER><TEXT>m-9</TEXT></TRIGGER>"
+            "</RESYNC></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    resync_m.run()
+    t.check("resync parks", resync_m.status == STATUS_EFFECT)
+    var resync_effect = resync_m.pending_effect.value().copy()
+    t.check("resync op", x_attr(resync_effect.payload, "op", "") == "resync_probe")
+    t.check("resync conv", x_text(resync_effect.payload.child(0)) == "c1")
+    t.check("resync next_seq", x_text(resync_effect.payload.child(1)) == "2")
+    t.check("resync trigger", x_text(resync_effect.payload.child(2)) == "m-9")
+    var resync_parts = List[EffectPart]()
+    resync_parts.append(value_part("rs/head_seq", "3"))
+    resync_parts.append(value_part("rs/foreign_ahead", "true"))
+    resync_m.resume_effect(EffectResult.from_parts(resync_parts^))
+    t.check("resync done", resync_m.status == STATUS_DONE)
+    t.check("resync wrote head", path_text(resync_m.data(), "rs/head_seq") == "3")
+    t.check(
+        "resync wrote foreign",
+        path_text(resync_m.data(), "rs/foreign_ahead") == "true",
+    )
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
