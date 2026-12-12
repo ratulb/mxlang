@@ -72,6 +72,23 @@ def _digits(text: String) -> Bool:
     return True
 
 
+def params_hash_of(
+    provider: String, system: String, conv: String, upto: String
+) -> String:
+    # P4 encoding (mirrored in mxcore host; keep byte-identical): fields
+    # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
+    # render_ver], each length-prefixed as "<bytes>:<field>", fnv1a of the
+    # concatenation. The last three are reserved slots, empty until step 3
+    # so the format never changes again.
+    var enc = String("2:v1")
+    enc += String(provider.byte_length()) + ":" + provider.copy()
+    enc += String(system.byte_length()) + ":" + system.copy()
+    enc += String(conv.byte_length()) + ":" + conv.copy()
+    enc += String(upto.byte_length()) + ":" + upto.copy()
+    enc += "0:0:0:"
+    return String(fnv1a(enc))
+
+
 def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
     _ = ctx.effect_kind(INVOKE_EFFECT)
     if x_attr(node, "into", "").byte_length() == 0:
@@ -133,16 +150,9 @@ def llm_exec(
         _ = chain_el.setText(chain.copy())
         var ph = input.addElement("params_hash")
         _ = ph.setText(
-            String(
-                fnv1a(
-                    x_attr(node, "provider", "auto")
-                    + "|"
-                    + system.copy()
-                    + "|"
-                    + conv.copy()
-                    + "|"
-                    + upto.copy()
-                )
+            params_hash_of(
+                x_attr(node, "provider", "auto"), system.copy(),
+                conv.copy(), upto.copy(),
             )
         )
     else:
