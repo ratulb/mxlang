@@ -75,7 +75,7 @@ def _digits(text: String) -> Bool:
 def params_hash_of(
     provider: String, system: String, conv: String, upto: String
 ) -> String:
-    # P4 encoding (mirrored in mxcore host; keep byte-identical): fields
+    # P4 encoding (mirrored by the host; keep byte-identical): fields
     # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
     # render_ver], each length-prefixed as "<bytes>:<field>", fnv1a of the
     # concatenation. The last three are reserved slots, empty until step 3
