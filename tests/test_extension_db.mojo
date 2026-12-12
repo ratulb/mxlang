@@ -333,6 +333,130 @@ def main() raises:
     t.check("txn done", txn.status == STATUS_DONE)
     t.check("txn keeps data children", path_text(txn.data(), "keep") == "1")
 
+    # Transcript tags (step 2): CONV_OPEN / APPEND_MSG / READ_RANGE / CHAIN_HEAD.
+    var conv = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<CONV_OPEN into='opened'>"
+            "<DOC><TEXT>conv</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<ACTOR><TEXT>chat@0</TEXT></ACTOR>"
+            "</CONV_OPEN></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    conv.run()
+    t.check("conv_open parks", conv.status == STATUS_EFFECT)
+    var conv_effect = conv.pending_effect.value().copy()
+    t.check("conv_open op", x_attr(conv_effect.payload, "op", "") == "conv_open")
+    t.check("conv_open doc", x_attr(conv_effect.payload, "doc", "") == "conv")
+    t.check("conv_open conv", x_text(conv_effect.payload.child(0)) == "c1")
+    t.check("conv_open actor", x_text(conv_effect.payload.child(1)) == "chat@0")
+    var conv_parts = List[EffectPart]()
+    conv_parts.append(value_part("opened", "true"))
+    conv.resume_effect(EffectResult.from_parts(conv_parts^))
+    t.check("conv_open done", conv.status == STATUS_DONE)
+    t.check("conv_open wrote opened", path_text(conv.data(), "opened") == "true")
+
+    var app = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<APPEND_MSG into='st'>"
+            "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<SEQ><NUM>0</NUM></SEQ><STEP><NUM>0</NUM></STEP>"
+            "<ROLE><TEXT>user</TEXT></ROLE>"
+            "<TEXT><TEXT>hello</TEXT></TEXT>"
+            "<EFFECT><TEXT>fx:1</TEXT></EFFECT><ATTEMPT><NUM>0</NUM></ATTEMPT>"
+            "</APPEND_MSG></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    app.run()
+    t.check("append parks", app.status == STATUS_EFFECT)
+    var app_effect = app.pending_effect.value().copy()
+    t.check("append op", x_attr(app_effect.payload, "op", "") == "append")
+    t.check("append doc", x_attr(app_effect.payload, "doc", "") == "msg")
+    t.check("append conv", x_text(app_effect.payload.child(0)) == "c1")
+    t.check("append seq", x_text(app_effect.payload.child(1)) == "0")
+    t.check("append role", x_text(app_effect.payload.child(3)) == "user")
+    t.check("append text", x_text(app_effect.payload.child(4)) == "hello")
+    t.check("append effect", x_text(app_effect.payload.child(5)) == "fx:1")
+    t.check("append attempt", x_text(app_effect.payload.child(6)) == "0")
+    var app_parts = List[EffectPart]()
+    app_parts.append(value_part("st", "inserted"))
+    app.resume_effect(EffectResult.from_parts(app_parts^))
+    t.check("append done", app.status == STATUS_DONE)
+    t.check("append wrote status", path_text(app.data(), "st") == "inserted")
+
+    var app_ref = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<APPEND_MSG into='st'>"
+            "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<SEQ><NUM>1</NUM></SEQ><STEP><NUM>0</NUM></STEP>"
+            "<ROLE><TEXT>assistant</TEXT></ROLE>"
+            "<REF><TEXT>sha256:abc</TEXT></REF>"
+            "</APPEND_MSG></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    app_ref.run()
+    t.check("append ref parks", app_ref.status == STATUS_EFFECT)
+    var aref_effect = app_ref.pending_effect.value().copy()
+    t.check("append ref child", x_text(aref_effect.payload.child(4)) == "sha256:abc")
+
+    var range_m = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<READ_RANGE into='rows'>"
+            "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<FROM><NUM>0</NUM></FROM><TO><NUM>3</NUM></TO>"
+            "</READ_RANGE></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    range_m.run()
+    t.check("read_range parks", range_m.status == STATUS_EFFECT)
+    var range_effect = range_m.pending_effect.value().copy()
+    t.check("read_range op", x_attr(range_effect.payload, "op", "") == "read_range")
+    t.check("read_range from", x_text(range_effect.payload.child(1)) == "0")
+    t.check("read_range to", x_text(range_effect.payload.child(2)) == "3")
+    var range_parts = List[EffectPart]()
+    range_parts.append(
+        tree_part(
+            "rows",
+            XMLform.parse("<transcript><row><seq>0</seq></row></transcript>"),
+        )
+    )
+    range_m.resume_effect(EffectResult.from_parts(range_parts^))
+    t.check("read_range done", range_m.status == STATUS_DONE)
+    t.check("read_range wrote rows", path_text(range_m.data(), "rows/row/seq") == "0")
+
+    var head_m = Machine(
+        XMLform.parse(
+            "<workflow name='db' version='1'>"
+            "<CHAIN_HEAD into='head'>"
+            "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
+            "<SEQ><NUM>1</NUM></SEQ>"
+            "</CHAIN_HEAD></workflow>"
+        ),
+        XMLform("data"),
+        db_registry(),
+    )
+    head_m.run()
+    t.check("chain_head parks", head_m.status == STATUS_EFFECT)
+    var head_effect = head_m.pending_effect.value().copy()
+    t.check("chain_head op", x_attr(head_effect.payload, "op", "") == "chain_head")
+    t.check("chain_head seq", x_text(head_effect.payload.child(1)) == "1")
+    var head_parts = List[EffectPart]()
+    head_parts.append(value_part("head", "sha256:x"))
+    head_m.resume_effect(EffectResult.from_parts(head_parts^))
+    t.check("chain_head done", head_m.status == STATUS_DONE)
+    t.check("chain_head wrote head", path_text(head_m.data(), "head") == "sha256:x")
+
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
         raise Error("test_extension_db failed")

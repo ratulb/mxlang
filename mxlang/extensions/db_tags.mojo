@@ -13,6 +13,10 @@
 #   <REFERRERS into= via=><DOC>expr</DOC><KEY>expr</KEY><LIMIT>expr</LIMIT><AFTER>?</REFERRERS>
 #   <PUT_DOCUMENT blind=><EXPECT_REV>expr</EXPECT_REV><DOC>expr</DOC><FROM/></PUT_DOCUMENT>
 #   <TXN><PUT><DOC/><EXPECT_REV/><FROM/></PUT><DEL><DOC/><KEY/><EXPECT_REV?/></DEL></TXN>
+#   <CONV_OPEN into=><DOC/><CONV/><ACTOR/><PARENT?/><FORK_SEQ?/></CONV_OPEN>
+#   <APPEND_MSG into=><DOC/><CONV/><SEQ/><STEP/><ROLE/>...<TEXT/>|<REF/>...</APPEND_MSG>
+#   <READ_RANGE into=><DOC/><CONV/><FROM/><TO/></READ_RANGE>
+#   <CHAIN_HEAD into=><DOC/><CONV/><SEQ/></CHAIN_HEAD>
 from mxtree import XMLform
 
 from ..activation import Activation
@@ -484,6 +488,218 @@ def db_txn_resume(
     return Directive(DIRECTIVE_DONE)
 
 
+# ---- Transcript: CONV_OPEN / APPEND_MSG / READ_RANGE / CHAIN_HEAD --------
+
+
+def _opt_eval_one(
+    mut ctx: TagCtx, node: XMLform, name: String
+) raises -> Optional[String]:
+    for i in range(x_count(node)):
+        var child = x_child(node, i)
+        if x_tag(child) == name:
+            return Optional[String](_eval_one(ctx, child, name))
+    return Optional[String]()
+
+
+def _tx_validate(
+    mut ctx: TagCtx, node: XMLform, tag: String, allowed: List[String]
+) raises:
+    _ = ctx.effect_kind(DB_EFFECT)
+    for i in range(x_count(node)):
+        var child_tag = x_tag(x_child(node, i))
+        var ok = False
+        for a in allowed:
+            if child_tag == a:
+                ok = True
+        if not ok:
+            raise Error("static: unexpected <" + child_tag + "> in <" + tag + ">")
+
+
+def db_conv_open_validate(mut ctx: TagCtx, node: XMLform) raises:
+    var allowed = List[String]()
+    allowed.append("DOC")
+    allowed.append("CONV")
+    allowed.append("ACTOR")
+    allowed.append("PARENT")
+    allowed.append("FORK_SEQ")
+    _tx_validate(ctx, node, "CONV_OPEN", allowed^)
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "CONV")
+    _ = _wrapped(node, "ACTOR")
+
+
+def db_conv_open_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_write(ctx)
+    var request = _db_request(
+        "conv_open", _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
+    )
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
+    _add_text(request, "actor", _eval_one(ctx, _wrapped(node, "ACTOR"), "ACTOR"))
+    var parent = _opt_eval_one(ctx, node, "PARENT")
+    if parent:
+        _add_text(request, "parent", parent.value())
+    var fork_seq = _opt_eval_one(ctx, node, "FORK_SEQ")
+    if fork_seq:
+        _add_text(request, "fork_seq", fork_seq.value())
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_conv_open_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
+def db_append_validate(mut ctx: TagCtx, node: XMLform) raises:
+    var allowed = List[String]()
+    allowed.append("DOC")
+    allowed.append("CONV")
+    allowed.append("SEQ")
+    allowed.append("STEP")
+    allowed.append("ROLE")
+    allowed.append("TOOL_CALL_ID")
+    allowed.append("TOOL_NAME")
+    allowed.append("TEXT")
+    allowed.append("REF")
+    allowed.append("EFFECT")
+    allowed.append("ATTEMPT")
+    _tx_validate(ctx, node, "APPEND_MSG", allowed^)
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "CONV")
+    _ = _wrapped(node, "SEQ")
+    _ = _wrapped(node, "STEP")
+    _ = _wrapped(node, "ROLE")
+    var contents = 0
+    for i in range(x_count(node)):
+        var tag = x_tag(x_child(node, i))
+        if tag == "TEXT" or tag == "REF":
+            contents += 1
+    if contents != 1:
+        raise Error("static: APPEND_MSG needs exactly one of <TEXT> or <REF>")
+
+
+def db_append_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_write(ctx)
+    var request = _db_request(
+        "append", _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
+    )
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
+    _add_text(request, "seq", _eval_one(ctx, _wrapped(node, "SEQ"), "SEQ"))
+    _add_text(request, "step", _eval_one(ctx, _wrapped(node, "STEP"), "STEP"))
+    _add_text(request, "role", _eval_one(ctx, _wrapped(node, "ROLE"), "ROLE"))
+    var tool_call_id = _opt_eval_one(ctx, node, "TOOL_CALL_ID")
+    if tool_call_id:
+        _add_text(request, "tool_call_id", tool_call_id.value())
+    var tool_name = _opt_eval_one(ctx, node, "TOOL_NAME")
+    if tool_name:
+        _add_text(request, "tool_name", tool_name.value())
+    var text = _opt_eval_one(ctx, node, "TEXT")
+    if text:
+        _add_text(request, "content_text", text.value())
+    else:
+        var bref = _opt_eval_one(ctx, node, "REF")
+        if bref:
+            _add_text(request, "content_ref", bref.value())
+    var effect = _opt_eval_one(ctx, node, "EFFECT")
+    if effect:
+        _add_text(request, "effect_id", effect.value())
+    var attempt = _opt_eval_one(ctx, node, "ATTEMPT")
+    if attempt:
+        _add_text(request, "attempt", attempt.value())
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_append_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
+def db_read_range_validate(mut ctx: TagCtx, node: XMLform) raises:
+    var allowed = List[String]()
+    allowed.append("DOC")
+    allowed.append("CONV")
+    allowed.append("FROM")
+    allowed.append("TO")
+    _tx_validate(ctx, node, "READ_RANGE", allowed^)
+    if x_attr(node, "into", "").byte_length() == 0:
+        raise Error("static: READ_RANGE missing 'into'")
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "CONV")
+    _ = _wrapped(node, "FROM")
+    _ = _wrapped(node, "TO")
+
+
+def db_read_range_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_read(ctx)
+    var request = _db_request(
+        "read_range", _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
+    )
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
+    _add_text(request, "from", _eval_one(ctx, _wrapped(node, "FROM"), "FROM"))
+    _add_text(request, "to", _eval_one(ctx, _wrapped(node, "TO"), "TO"))
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_read_range_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
+def db_chain_head_validate(mut ctx: TagCtx, node: XMLform) raises:
+    var allowed = List[String]()
+    allowed.append("DOC")
+    allowed.append("CONV")
+    allowed.append("SEQ")
+    _tx_validate(ctx, node, "CHAIN_HEAD", allowed^)
+    if x_attr(node, "into", "").byte_length() == 0:
+        raise Error("static: CHAIN_HEAD missing 'into'")
+    _ = _wrapped(node, "DOC")
+    _ = _wrapped(node, "CONV")
+    _ = _wrapped(node, "SEQ")
+
+
+def db_chain_head_exec(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    _require_db_read(ctx)
+    var request = _db_request(
+        "chain_head", _eval_one(ctx, _wrapped(node, "DOC"), "DOC")
+    )
+    _ = request.setAttribute("into", x_attr(node, "into", ""))
+    _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
+    _add_text(request, "seq", _eval_one(ctx, _wrapped(node, "SEQ"), "SEQ"))
+    ctx.emit(ctx.effect_kind(DB_EFFECT), request)
+    return Directive(DIRECTIVE_YIELD)
+
+
+def db_chain_head_resume(
+    mut ctx: TagCtx, mut act: Activation, node: XMLform
+) raises -> Directive:
+    _ = act
+    return _page_resume(ctx, node)
+
+
 struct DbTags:
     @staticmethod
     def register(mut reg: Registry) raises:
@@ -538,6 +754,46 @@ struct DbTags:
                 validate=db_txn_validate,
                 exec=db_txn_exec,
                 resume=db_txn_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "CONV_OPEN",
+                "into id",
+                "DOC CONV ACTOR PARENT? FORK_SEQ?",
+                validate=db_conv_open_validate,
+                exec=db_conv_open_exec,
+                resume=db_conv_open_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "APPEND_MSG",
+                "into id",
+                "DOC CONV SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? TEXT? REF? EFFECT? ATTEMPT?",
+                validate=db_append_validate,
+                exec=db_append_exec,
+                resume=db_append_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "READ_RANGE",
+                "into id",
+                "DOC CONV FROM TO",
+                validate=db_read_range_validate,
+                exec=db_read_range_exec,
+                resume=db_read_range_resume,
+            )
+        )
+        reg.register_op(
+            OpSpec(
+                "CHAIN_HEAD",
+                "into id",
+                "DOC CONV SEQ",
+                validate=db_chain_head_validate,
+                exec=db_chain_head_exec,
+                resume=db_chain_head_resume,
             )
         )
 
