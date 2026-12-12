@@ -15,6 +15,7 @@ from mxlang import (
     all_capabilities,
     capability_policy,
     embedding_authoring_registry,
+    fnv1a,
     get_path,
     native_spec,
     x_attr,
@@ -147,6 +148,40 @@ def main() raises:
     except e:
         no_into = String(e).find("missing 'into'") >= 0
     t.check("validate requires into", no_into)
+
+    var conv_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>3</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "</llm></workflow>"
+    )
+    conv_m.run()
+    t.check("llm conv parks", conv_m.status == STATUS_EFFECT)
+    var conv_req = conv_m.pending_effect.value().payload.copy()
+    var conv_in = XMLform.parse(child_text(conv_req, "in"))
+    t.check("conv request conv", child_text(conv_in, "conv") == "c1")
+    t.check("conv request upto", child_text(conv_in, "upto") == "3")
+    t.check("conv request chain", child_text(conv_in, "chain") == "sha256:head")
+    t.check("conv request no user", child_text(conv_in, "user") == "")
+    t.check(
+        "conv request params_hash",
+        child_text(conv_in, "params_hash") == fnv1a("auto|be brief|c1|3"),
+    )
+
+    var both = False
+    try:
+        _ = llm_machine(
+            "<workflow name='chat' version='1'>"
+            "<llm into='answer'><conv><TEXT>c1</TEXT></conv>"
+            "<upto><NUM>0</NUM></upto><chain><TEXT>h</TEXT></chain>"
+            "<user><TEXT>q</TEXT></user></llm></workflow>"
+        )
+    except e:
+        both = String(e).find("forbids <user>") >= 0
+    t.check("validate conv forbids user", both)
 
     print(String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

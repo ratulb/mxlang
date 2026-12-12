@@ -8,6 +8,16 @@
 #     <user><GET path="$in/question"/></user>
 #   </llm>
 #
+# Transcript mode (step 2) replaces <user> with a cursor into the
+# append-only transcript log; the driver materializes messages at
+# dispatch and verifies the chain/params pins. The tag stays pure:
+#
+#   <llm into="answer">
+#     <conv><GET path="conv_id"/></conv>
+#     <upto><GET path="next_seq"/></upto>
+#     <chain><GET path="head"/></chain>
+#   </llm>
+#
 # The provider owns its tag; execution (HTTP, fallback, credentials) is the
 # host native's job. No network, no config, no kernel edit: this file only
 # builds the request and reads the result through `TagCtx`, exactly like
@@ -15,7 +25,7 @@
 from mxtree import XMLform
 
 from ..activation import Activation
-from ..common import x_attr, x_child, x_count, x_tag, x_text
+from ..common import fnv1a, x_attr, x_child, x_count, x_tag, x_text
 from ..directive import DIRECTIVE_DONE, DIRECTIVE_YIELD, Directive
 from ..op_spec import OpSpec
 from ..registry import Registry
@@ -69,11 +79,21 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
     var timeout = x_attr(node, "timeout", "")
     if timeout.byte_length() > 0 and not _digits(timeout):
         raise Error("static: llm 'timeout' must be a millisecond count")
-    if not _child(node, "user"):
+    var has_user = _child(node, "user")
+    var has_conv = _child(node, "conv")
+    if has_conv:
+        if has_user:
+            raise Error("static: <llm> conv mode forbids <user>")
+        if not _child(node, "upto") or not _child(node, "chain"):
+            raise Error("static: <llm> conv mode needs <upto> and <chain>")
+    elif not has_user:
         raise Error("static: <llm> needs <user>")
     for i in range(x_count(node)):
         var tag = x_tag(x_child(node, i))
-        if tag != "system" and tag != "user":
+        if (
+            tag != "system" and tag != "user" and tag != "conv"
+            and tag != "upto" and tag != "chain"
+        ):
             raise Error("static: unexpected <" + tag + "> in <llm>")
     try:
         _ = ctx.bind_native(LLM_NATIVE)
@@ -99,8 +119,35 @@ def llm_exec(
     if system.byte_length() > 0:
         var system_el = input.addElement("system")
         _ = system_el.setText(system.copy())
-    var user_el = input.addElement("user")
-    _ = user_el.setText(_eval_wrapper(ctx, node, "user"))
+    var conv = _eval_wrapper(ctx, node, "conv")
+    if conv.byte_length() > 0:
+        # Transcript mode (step 2): the driver materializes messages from
+        # the append-only log at dispatch; the tag only pins the cursor.
+        var upto = _eval_wrapper(ctx, node, "upto")
+        var chain = _eval_wrapper(ctx, node, "chain")
+        var conv_el = input.addElement("conv")
+        _ = conv_el.setText(conv.copy())
+        var upto_el = input.addElement("upto")
+        _ = upto_el.setText(upto.copy())
+        var chain_el = input.addElement("chain")
+        _ = chain_el.setText(chain.copy())
+        var ph = input.addElement("params_hash")
+        _ = ph.setText(
+            String(
+                fnv1a(
+                    x_attr(node, "provider", "auto")
+                    + "|"
+                    + system.copy()
+                    + "|"
+                    + conv.copy()
+                    + "|"
+                    + upto.copy()
+                )
+            )
+        )
+    else:
+        var user_el = input.addElement("user")
+        _ = user_el.setText(_eval_wrapper(ctx, node, "user"))
     var request = XMLform("invoke")
     _ = request.setAttribute("id", String(id))
     _ = request.setAttribute("name", LLM_NATIVE)
@@ -134,7 +181,7 @@ struct LlmTags:
             OpSpec(
                 "llm",
                 "into provider timeout",
-                "SYSTEM? USER",
+                "SYSTEM? CONV? UPTO? CHAIN? USER?",
                 validate=llm_validate,
                 exec=llm_exec,
                 resume=llm_resume,
