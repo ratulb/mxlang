@@ -14,7 +14,7 @@
 #   <PUT_DOCUMENT blind=><EXPECT_REV>expr</EXPECT_REV><DOC>expr</DOC><FROM/></PUT_DOCUMENT>
 #   <TXN><PUT><DOC/><EXPECT_REV/><FROM/></PUT><DEL><DOC/><KEY/><EXPECT_REV?/></DEL></TXN>
 #   <CONV_OPEN into=><DOC/><CONV/><ACTOR/><PARENT?/><FORK_SEQ?/></CONV_OPEN>
-#   <APPEND_MSG into=><DOC/><CONV/><SEQ/><STEP/><ROLE/>...<TEXT/>|<REF/>...</APPEND_MSG>
+#   <APPEND_MSG into=><DOC/><CONV/><MSG_SEQ/><STEP/><ROLE/>...<CONTENT/>|<REF/>...</APPEND_MSG>
 #   <READ_RANGE into=><DOC/><CONV/><FROM/><TO/></READ_RANGE>
 #   <CHAIN_HEAD into=><DOC/><CONV/><SEQ/></CHAIN_HEAD>
 from mxtree import XMLform
@@ -560,28 +560,30 @@ def db_append_validate(mut ctx: TagCtx, node: XMLform) raises:
     var allowed = List[String]()
     allowed.append("DOC")
     allowed.append("CONV")
-    allowed.append("SEQ")
+    allowed.append("MSG_SEQ")
     allowed.append("STEP")
     allowed.append("ROLE")
     allowed.append("TOOL_CALL_ID")
     allowed.append("TOOL_NAME")
-    allowed.append("TEXT")
+    allowed.append("CONTENT")
     allowed.append("REF")
     allowed.append("EFFECT")
     allowed.append("ATTEMPT")
     _tx_validate(ctx, node, "APPEND_MSG", allowed^)
     _ = _wrapped(node, "DOC")
     _ = _wrapped(node, "CONV")
-    _ = _wrapped(node, "SEQ")
+    _ = _wrapped(node, "MSG_SEQ")
     _ = _wrapped(node, "STEP")
     _ = _wrapped(node, "ROLE")
     var contents = 0
     for i in range(x_count(node)):
         var tag = x_tag(x_child(node, i))
-        if tag == "TEXT" or tag == "REF":
+        if tag == "CONTENT" or tag == "REF":
             contents += 1
     if contents != 1:
-        raise Error("static: APPEND_MSG needs exactly one of <TEXT> or <REF>")
+        raise Error(
+            "static: APPEND_MSG needs exactly one of <CONTENT> or <REF>"
+        )
 
 
 def db_append_exec(
@@ -594,7 +596,9 @@ def db_append_exec(
     )
     _ = request.setAttribute("into", x_attr(node, "into", ""))
     _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
-    _add_text(request, "seq", _eval_one(ctx, _wrapped(node, "SEQ"), "SEQ"))
+    _add_text(
+        request, "seq", _eval_one(ctx, _wrapped(node, "MSG_SEQ"), "MSG_SEQ")
+    )
     _add_text(request, "step", _eval_one(ctx, _wrapped(node, "STEP"), "STEP"))
     _add_text(request, "role", _eval_one(ctx, _wrapped(node, "ROLE"), "ROLE"))
     var tool_call_id = _opt_eval_one(ctx, node, "TOOL_CALL_ID")
@@ -603,7 +607,7 @@ def db_append_exec(
     var tool_name = _opt_eval_one(ctx, node, "TOOL_NAME")
     if tool_name:
         _add_text(request, "tool_name", tool_name.value())
-    var text = _opt_eval_one(ctx, node, "TEXT")
+    var text = _opt_eval_one(ctx, node, "CONTENT")
     if text:
         _add_text(request, "content_text", text.value())
     else:
@@ -669,13 +673,13 @@ def db_chain_head_validate(mut ctx: TagCtx, node: XMLform) raises:
     var allowed = List[String]()
     allowed.append("DOC")
     allowed.append("CONV")
-    allowed.append("SEQ")
+    allowed.append("MSG_SEQ")
     _tx_validate(ctx, node, "CHAIN_HEAD", allowed^)
     if x_attr(node, "into", "").byte_length() == 0:
         raise Error("static: CHAIN_HEAD missing 'into'")
     _ = _wrapped(node, "DOC")
     _ = _wrapped(node, "CONV")
-    _ = _wrapped(node, "SEQ")
+    _ = _wrapped(node, "MSG_SEQ")
 
 
 def db_chain_head_exec(
@@ -688,7 +692,9 @@ def db_chain_head_exec(
     )
     _ = request.setAttribute("into", x_attr(node, "into", ""))
     _add_text(request, "conv", _eval_one(ctx, _wrapped(node, "CONV"), "CONV"))
-    _add_text(request, "seq", _eval_one(ctx, _wrapped(node, "SEQ"), "SEQ"))
+    _add_text(
+        request, "seq", _eval_one(ctx, _wrapped(node, "MSG_SEQ"), "MSG_SEQ")
+    )
     ctx.emit(ctx.effect_kind(DB_EFFECT), request)
     return Directive(DIRECTIVE_YIELD)
 
@@ -770,7 +776,7 @@ struct DbTags:
             OpSpec(
                 "APPEND_MSG",
                 "into id",
-                "DOC CONV SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? TEXT? REF? EFFECT? ATTEMPT?",
+                "DOC CONV MSG_SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? CONTENT? REF? EFFECT? ATTEMPT?",
                 validate=db_append_validate,
                 exec=db_append_exec,
                 resume=db_append_resume,
@@ -790,7 +796,7 @@ struct DbTags:
             OpSpec(
                 "CHAIN_HEAD",
                 "into id",
-                "DOC CONV SEQ",
+                "DOC CONV MSG_SEQ",
                 validate=db_chain_head_validate,
                 exec=db_chain_head_exec,
                 resume=db_chain_head_resume,

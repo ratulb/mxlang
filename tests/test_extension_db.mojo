@@ -363,9 +363,9 @@ def main() raises:
             "<workflow name='db' version='1'>"
             "<APPEND_MSG into='st'>"
             "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
-            "<SEQ><NUM>0</NUM></SEQ><STEP><NUM>0</NUM></STEP>"
+            "<MSG_SEQ><NUM>0</NUM></MSG_SEQ><STEP><NUM>0</NUM></STEP>"
             "<ROLE><TEXT>user</TEXT></ROLE>"
-            "<TEXT><TEXT>hello</TEXT></TEXT>"
+            "<CONTENT><TEXT>hello</TEXT></CONTENT>"
             "<EFFECT><TEXT>fx:1</TEXT></EFFECT><ATTEMPT><NUM>0</NUM></ATTEMPT>"
             "</APPEND_MSG></workflow>"
         ),
@@ -394,7 +394,7 @@ def main() raises:
             "<workflow name='db' version='1'>"
             "<APPEND_MSG into='st'>"
             "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
-            "<SEQ><NUM>1</NUM></SEQ><STEP><NUM>0</NUM></STEP>"
+            "<MSG_SEQ><NUM>1</NUM></MSG_SEQ><STEP><NUM>0</NUM></STEP>"
             "<ROLE><TEXT>assistant</TEXT></ROLE>"
             "<REF><TEXT>sha256:abc</TEXT></REF>"
             "</APPEND_MSG></workflow>"
@@ -440,7 +440,7 @@ def main() raises:
             "<workflow name='db' version='1'>"
             "<CHAIN_HEAD into='head'>"
             "<DOC><TEXT>msg</TEXT></DOC><CONV><TEXT>c1</TEXT></CONV>"
-            "<SEQ><NUM>1</NUM></SEQ>"
+            "<MSG_SEQ><NUM>1</NUM></MSG_SEQ>"
             "</CHAIN_HEAD></workflow>"
         ),
         XMLform("data"),
