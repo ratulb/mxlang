@@ -825,7 +825,7 @@ struct DbTags:
             OpSpec(
                 "APPEND_MSG",
                 "into id",
-                "DOC CONV MSG_SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? CONTENT? REF? EFFECT? ATTEMPT? TRIGGER?",
+                "DOC CONV MSG_SEQ STEP ROLE TOOL_CALL_ID? TOOL_NAME? CONTENT? REF? EFFECT? ATTEMPT? TRIGGER? ERROR_CODE?",
                 validate=db_append_validate,
                 exec=db_append_exec,
                 resume=db_append_resume,
