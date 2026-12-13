@@ -73,19 +73,29 @@ def _digits(text: String) -> Bool:
 
 
 def params_hash_of(
-    provider: String, system: String, conv: String, upto: String
+    provider: String,
+    system: String,
+    conv: String,
+    upto: String,
+    toolset_version: String = "",
+    allowed_tools: String = "",
+    render_ver: String = "1",
 ) -> String:
     # P4 encoding (mirrored by the host; keep byte-identical): fields
     # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
     # render_ver], each length-prefixed as "<bytes>:<field>", fnv1a of the
-    # concatenation. The last three are reserved slots, empty until step 3
-    # so the format never changes again.
+    # concatenation. Step 3b-3: render_ver folded in ("1" = §7 neutral
+    # materialization rules) so a rules change changes the pin;
+    # toolset_version/allowed_tools stay empty until the 3c step turn
+    # supplies them from frozen actor state.
     var enc = String("2:v1")
     enc += String(provider.byte_length()) + ":" + provider.copy()
     enc += String(system.byte_length()) + ":" + system.copy()
     enc += String(conv.byte_length()) + ":" + conv.copy()
     enc += String(upto.byte_length()) + ":" + upto.copy()
-    enc += "0:0:0:"
+    enc += String(toolset_version.byte_length()) + ":" + toolset_version.copy()
+    enc += String(allowed_tools.byte_length()) + ":" + allowed_tools.copy()
+    enc += String(render_ver.byte_length()) + ":" + render_ver.copy()
     return String(fnv1a(enc))
 
 

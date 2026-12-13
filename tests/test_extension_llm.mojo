@@ -168,7 +168,7 @@ def main() raises:
     t.check("conv request no user", child_text(conv_in, "user") == "")
     t.check(
         "conv request params_hash",
-        child_text(conv_in, "params_hash") == "13655497074373745976",
+        child_text(conv_in, "params_hash") == "8936892149395498612",
     )
 
     var both = False
