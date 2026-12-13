@@ -120,6 +120,7 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
         if (
             tag != "system" and tag != "user" and tag != "conv"
             and tag != "upto" and tag != "chain"
+            and tag != "toolset_version" and tag != "allowed_tools"
         ):
             raise Error("static: unexpected <" + tag + "> in <llm>")
     try:
@@ -158,11 +159,20 @@ def llm_exec(
         _ = upto_el.setText(upto.copy())
         var chain_el = input.addElement("chain")
         _ = chain_el.setText(chain.copy())
+        var toolset_version = _eval_wrapper(ctx, node, "toolset_version")
+        var allowed_tools = _eval_wrapper(ctx, node, "allowed_tools")
+        if toolset_version.byte_length() > 0:
+            var tv_el = input.addElement("toolset_version")
+            _ = tv_el.setText(toolset_version.copy())
+        if allowed_tools.byte_length() > 0:
+            var at_el = input.addElement("allowed_tools")
+            _ = at_el.setText(allowed_tools.copy())
         var ph = input.addElement("params_hash")
         _ = ph.setText(
             params_hash_of(
                 x_attr(node, "provider", "auto"), system.copy(),
                 conv.copy(), upto.copy(),
+                toolset_version.copy(), allowed_tools.copy(),
             )
         )
     else:

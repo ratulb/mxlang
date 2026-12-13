@@ -171,6 +171,33 @@ def main() raises:
         child_text(conv_in, "params_hash") == "8936892149395498612",
     )
 
+    var tools_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>3</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "<toolset_version><TEXT>sha256:v1</TEXT></toolset_version>"
+        "<allowed_tools><TEXT>read_file</TEXT></allowed_tools>"
+        "</llm></workflow>"
+    )
+    tools_m.run()
+    var tools_req = tools_m.pending_effect.value().payload.copy()
+    var tools_in = XMLform.parse(child_text(tools_req, "in"))
+    t.check(
+        "conv request carries toolset_version",
+        child_text(tools_in, "toolset_version") == "sha256:v1",
+    )
+    t.check(
+        "conv request carries allowed_tools",
+        child_text(tools_in, "allowed_tools") == "read_file",
+    )
+    t.check(
+        "toolset slots change params_hash",
+        child_text(tools_in, "params_hash") != "8936892149395498612",
+    )
+
     var both = False
     try:
         _ = llm_machine(
