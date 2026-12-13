@@ -21,7 +21,7 @@ from mxlang import (
     x_attr,
     x_text,
 )
-from mxlang.extensions import LlmTags
+from mxlang.extensions import LlmTags, ToolInvokeTags
 
 
 struct FakeLlm(Invokable):
@@ -209,6 +209,37 @@ def main() raises:
     except e:
         both = String(e).find("forbids <user>") >= 0
     t.check("validate conv forbids user", both)
+
+    # INVOKE_TOOL: dynamic name + JSON args text park as a tool invoke.
+    var tool_reg = embedding_authoring_registry()
+    ToolInvokeTags.register(tool_reg)
+    tool_reg.invokable = InvokableTable(native_spec[FakeLlm]())
+    tool_reg.allowed_caps = all_capabilities()
+    var tool_m = Machine(
+        XMLform.parse(
+            "<workflow name='t' version='1'>"
+            "<INVOKE_TOOL into='out'>"
+            "<NAME><TEXT>get_x</TEXT></NAME>"
+            "<ARGS><GET path='in/args'/></ARGS>"
+            "</INVOKE_TOOL></workflow>"
+        ),
+        XMLform.parse('<data><in><args>{"a":1}</args></in></data>'),
+        tool_reg.freeze(),
+    )
+    tool_m.run()
+    t.check("invoke_tool parks", tool_m.status == STATUS_EFFECT)
+    var tool_req = tool_m.pending_effect.value().payload.copy()
+    t.check("invoke_tool name attr", x_attr(tool_req, "name", "") == "get_x")
+    t.check("invoke_tool tool marker", x_attr(tool_req, "tool", "") == "1")
+    t.check(
+        "invoke_tool args text",
+        child_text(tool_req, "in") == '{"a":1}',
+    )
+    tool_m.resume_effect(
+        EffectResult.from_tree(XMLform.parse("<result>ok</result>"))
+    )
+    t.check("invoke_tool resume done", tool_m.status == STATUS_DONE)
+    t.check("invoke_tool result written", path_text(tool_m.data(), "out") == "ok")
 
     print(String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:
