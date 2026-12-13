@@ -570,6 +570,7 @@ def db_append_validate(mut ctx: TagCtx, node: XMLform) raises:
     allowed.append("EFFECT")
     allowed.append("ATTEMPT")
     allowed.append("TRIGGER")
+    allowed.append("ERROR_CODE")
     _tx_validate(ctx, node, "APPEND_MSG", allowed^)
     _ = _wrapped(node, "DOC")
     _ = _wrapped(node, "CONV")
@@ -624,6 +625,9 @@ def db_append_exec(
     var trigger = _opt_eval_one(ctx, node, "TRIGGER")
     if trigger:
         _add_text(request, "trigger_id", trigger.value())
+    var error_code = _opt_eval_one(ctx, node, "ERROR_CODE")
+    if error_code:
+        _add_text(request, "error_code", error_code.value())
     ctx.emit(ctx.effect_kind(DB_EFFECT), request)
     return Directive(DIRECTIVE_YIELD)
 
