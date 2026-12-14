@@ -21,7 +21,7 @@ from mxlang import (
     x_attr,
     x_text,
 )
-from mxlang.extensions import LlmTags
+from mxlang.extensions import LlmTags, ToolInvokeTags
 
 
 struct FakeLlm(Invokable):
@@ -168,7 +168,34 @@ def main() raises:
     t.check("conv request no user", child_text(conv_in, "user") == "")
     t.check(
         "conv request params_hash",
-        child_text(conv_in, "params_hash") == "13655497074373745976",
+        child_text(conv_in, "params_hash") == "8936892149395498612",
+    )
+
+    var tools_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>3</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "<toolset_version><TEXT>sha256:v1</TEXT></toolset_version>"
+        "<allowed_tools><TEXT>read_file</TEXT></allowed_tools>"
+        "</llm></workflow>"
+    )
+    tools_m.run()
+    var tools_req = tools_m.pending_effect.value().payload.copy()
+    var tools_in = XMLform.parse(child_text(tools_req, "in"))
+    t.check(
+        "conv request carries toolset_version",
+        child_text(tools_in, "toolset_version") == "sha256:v1",
+    )
+    t.check(
+        "conv request carries allowed_tools",
+        child_text(tools_in, "allowed_tools") == "read_file",
+    )
+    t.check(
+        "toolset slots change params_hash",
+        child_text(tools_in, "params_hash") != "8936892149395498612",
     )
 
     var both = False
@@ -182,6 +209,37 @@ def main() raises:
     except e:
         both = String(e).find("forbids <user>") >= 0
     t.check("validate conv forbids user", both)
+
+    # INVOKE_TOOL: dynamic name + JSON args text park as a tool invoke.
+    var tool_reg = embedding_authoring_registry()
+    ToolInvokeTags.register(tool_reg)
+    tool_reg.invokable = InvokableTable(native_spec[FakeLlm]())
+    tool_reg.allowed_caps = all_capabilities()
+    var tool_m = Machine(
+        XMLform.parse(
+            "<workflow name='t' version='1'>"
+            "<INVOKE_TOOL into='out'>"
+            "<NAME><TEXT>get_x</TEXT></NAME>"
+            "<ARGS><GET path='in/args'/></ARGS>"
+            "</INVOKE_TOOL></workflow>"
+        ),
+        XMLform.parse('<data><in><args>{"a":1}</args></in></data>'),
+        tool_reg.freeze(),
+    )
+    tool_m.run()
+    t.check("invoke_tool parks", tool_m.status == STATUS_EFFECT)
+    var tool_req = tool_m.pending_effect.value().payload.copy()
+    t.check("invoke_tool name attr", x_attr(tool_req, "name", "") == "get_x")
+    t.check("invoke_tool tool marker", x_attr(tool_req, "tool", "") == "1")
+    t.check(
+        "invoke_tool args text",
+        child_text(tool_req, "in") == '{"a":1}',
+    )
+    tool_m.resume_effect(
+        EffectResult.from_tree(XMLform.parse("<result>ok</result>"))
+    )
+    t.check("invoke_tool resume done", tool_m.status == STATUS_DONE)
+    t.check("invoke_tool result written", path_text(tool_m.data(), "out") == "ok")
 
     print(String(t.passed) + " passed, " + String(t.failed) + " failed")
     if t.failed > 0:

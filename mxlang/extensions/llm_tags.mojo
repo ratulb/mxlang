@@ -73,19 +73,29 @@ def _digits(text: String) -> Bool:
 
 
 def params_hash_of(
-    provider: String, system: String, conv: String, upto: String
+    provider: String,
+    system: String,
+    conv: String,
+    upto: String,
+    toolset_version: String = "",
+    allowed_tools: String = "",
+    render_ver: String = "1",
 ) -> String:
     # P4 encoding (mirrored by the host; keep byte-identical): fields
     # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
     # render_ver], each length-prefixed as "<bytes>:<field>", fnv1a of the
-    # concatenation. The last three are reserved slots, empty until step 3
-    # so the format never changes again.
+    # concatenation. Step 3b-3: render_ver folded in ("1" = §7 neutral
+    # materialization rules) so a rules change changes the pin;
+    # toolset_version/allowed_tools stay empty until the 3c step turn
+    # supplies them from frozen actor state.
     var enc = String("2:v1")
     enc += String(provider.byte_length()) + ":" + provider.copy()
     enc += String(system.byte_length()) + ":" + system.copy()
     enc += String(conv.byte_length()) + ":" + conv.copy()
     enc += String(upto.byte_length()) + ":" + upto.copy()
-    enc += "0:0:0:"
+    enc += String(toolset_version.byte_length()) + ":" + toolset_version.copy()
+    enc += String(allowed_tools.byte_length()) + ":" + allowed_tools.copy()
+    enc += String(render_ver.byte_length()) + ":" + render_ver.copy()
     return String(fnv1a(enc))
 
 
@@ -110,6 +120,7 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
         if (
             tag != "system" and tag != "user" and tag != "conv"
             and tag != "upto" and tag != "chain"
+            and tag != "toolset_version" and tag != "allowed_tools"
         ):
             raise Error("static: unexpected <" + tag + "> in <llm>")
     try:
@@ -148,11 +159,20 @@ def llm_exec(
         _ = upto_el.setText(upto.copy())
         var chain_el = input.addElement("chain")
         _ = chain_el.setText(chain.copy())
+        var toolset_version = _eval_wrapper(ctx, node, "toolset_version")
+        var allowed_tools = _eval_wrapper(ctx, node, "allowed_tools")
+        if toolset_version.byte_length() > 0:
+            var tv_el = input.addElement("toolset_version")
+            _ = tv_el.setText(toolset_version.copy())
+        if allowed_tools.byte_length() > 0:
+            var at_el = input.addElement("allowed_tools")
+            _ = at_el.setText(allowed_tools.copy())
         var ph = input.addElement("params_hash")
         _ = ph.setText(
             params_hash_of(
                 x_attr(node, "provider", "auto"), system.copy(),
                 conv.copy(), upto.copy(),
+                toolset_version.copy(), allowed_tools.copy(),
             )
         )
     else:
