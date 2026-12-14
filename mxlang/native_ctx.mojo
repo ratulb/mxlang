@@ -5,11 +5,23 @@ struct NativeCtx(Copyable, Movable):
     var root: String
     var prefix: String
     var max_read_bytes: Int
+    # Egress policy carried for network natives (e.g. the <llm> bridge):
+    # when egress_restricted, only endpoint names in egress may be used.
+    # Policy itself is deployer data (service manifest); the driver
+    # freezes the permitted set here at boot.
+    var egress_restricted: Bool
+    var egress: List[String]
 
     def __init__(out self, root: String, max_read_bytes: Int = 16 * 1024 * 1024) raises:
         self.root = realpath(root)
         self.prefix = self.root + "/"
         self.max_read_bytes = max_read_bytes
+        self.egress_restricted = False
+        self.egress = List[String]()
+
+    def set_egress(mut self, restricted: Bool, names: List[String]):
+        self.egress_restricted = restricted
+        self.egress = names.copy()
 
     def _check_lexical(self, rel: String) raises:
         if rel.byte_length() == 0:
