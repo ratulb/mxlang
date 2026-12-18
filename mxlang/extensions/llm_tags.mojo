@@ -80,14 +80,17 @@ def params_hash_of(
     toolset_version: String = "",
     allowed_tools: String = "",
     render_ver: String = "1",
+    tool_choice: String = "",
 ) -> String:
     # P4 encoding (mirrored by the host; keep byte-identical): fields
     # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
-    # render_ver], each length-prefixed as "<bytes>:<field>", fnv1a of the
-    # concatenation. Step 3b-3: render_ver folded in ("1" = §7 neutral
-    # materialization rules) so a rules change changes the pin;
+    # render_ver, tool_choice], each length-prefixed as "<bytes>:<field>",
+    # fnv1a of the concatenation. Step 3b-3: render_ver folded in ("1" =
+    # §7 neutral materialization rules) so a rules change changes the pin;
     # toolset_version/allowed_tools stay empty until the 3c step turn
-    # supplies them from frozen actor state.
+    # supplies them from frozen actor state. tool_choice (round 9) is
+    # folded in too: a forced tool on a later step must not replay as a
+    # free choice (or vice versa) under the same pin.
     var enc = String("2:v1")
     enc += String(provider.byte_length()) + ":" + provider.copy()
     enc += String(system.byte_length()) + ":" + system.copy()
@@ -96,6 +99,7 @@ def params_hash_of(
     enc += String(toolset_version.byte_length()) + ":" + toolset_version.copy()
     enc += String(allowed_tools.byte_length()) + ":" + allowed_tools.copy()
     enc += String(render_ver.byte_length()) + ":" + render_ver.copy()
+    enc += String(tool_choice.byte_length()) + ":" + tool_choice.copy()
     return String(fnv1a(enc))
 
 
@@ -121,6 +125,7 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
             tag != "system" and tag != "user" and tag != "conv"
             and tag != "upto" and tag != "chain"
             and tag != "toolset_version" and tag != "allowed_tools"
+            and tag != "tool_choice"
         ):
             raise Error("static: unexpected <" + tag + "> in <llm>")
     try:
@@ -167,12 +172,19 @@ def llm_exec(
         if allowed_tools.byte_length() > 0:
             var at_el = input.addElement("allowed_tools")
             _ = at_el.setText(allowed_tools.copy())
+        # Forced tool for this step (round 9), e.g. submit_report on the
+        # last step: an expression child so a workflow can decide it.
+        var tool_choice = _eval_wrapper(ctx, node, "tool_choice")
+        if tool_choice.byte_length() > 0:
+            var tc_el = input.addElement("tool_choice")
+            _ = tc_el.setText(tool_choice.copy())
         var ph = input.addElement("params_hash")
         _ = ph.setText(
             params_hash_of(
                 x_attr(node, "provider", "auto"), system.copy(),
                 conv.copy(), upto.copy(),
                 toolset_version.copy(), allowed_tools.copy(),
+                tool_choice=tool_choice.copy(),
             )
         )
     else:
@@ -211,7 +223,7 @@ struct LlmTags:
             OpSpec(
                 "llm",
                 "into provider timeout",
-                "SYSTEM? CONV? UPTO? CHAIN? USER?",
+                "SYSTEM? CONV? UPTO? CHAIN? USER? TOOL_CHOICE?",
                 validate=llm_validate,
                 exec=llm_exec,
                 resume=llm_resume,

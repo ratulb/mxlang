@@ -168,7 +168,7 @@ def main() raises:
     t.check("conv request no user", child_text(conv_in, "user") == "")
     t.check(
         "conv request params_hash",
-        child_text(conv_in, "params_hash") == "8936892149395498612",
+        child_text(conv_in, "params_hash") == "4530260250464269378",
     )
 
     var tools_m = llm_machine(
@@ -195,7 +195,31 @@ def main() raises:
     )
     t.check(
         "toolset slots change params_hash",
-        child_text(tools_in, "params_hash") != "8936892149395498612",
+        child_text(tools_in, "params_hash") != "4530260250464269378",
+    )
+
+    # Round 9: a forced tool_choice is part of the pin - a forced call
+    # can never replay as a free choice (or a different forced tool).
+    var forced_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>3</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "<tool_choice><TEXT>submit_report</TEXT></tool_choice>"
+        "</llm></workflow>"
+    )
+    forced_m.run()
+    var forced_req = forced_m.pending_effect.value().payload.copy()
+    var forced_in = XMLform.parse(child_text(forced_req, "in"))
+    t.check(
+        "conv request carries tool_choice",
+        child_text(forced_in, "tool_choice") == "submit_report",
+    )
+    t.check(
+        "tool_choice changes params_hash",
+        child_text(forced_in, "params_hash") == "11256488713690839833",
     )
 
     var both = False
