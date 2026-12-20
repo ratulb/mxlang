@@ -190,7 +190,7 @@ def main() raises:
             db_registry(),
         )
     except e:
-        bad_into = String(e).find("missing 'into'") >= 0
+        bad_into = "missing 'into'" in String(e)
     t.check("validate requires into", bad_into)
 
     var bad_key = False
@@ -205,7 +205,7 @@ def main() raises:
             db_registry(),
         )
     except e:
-        bad_key = String(e).find("needs <KEY>") >= 0
+        bad_key = "needs <KEY>" in String(e)
     t.check("validate requires KEY", bad_key)
 
     var bad_missing = False
@@ -221,7 +221,7 @@ def main() raises:
             db_registry(),
         )
     except e:
-        bad_missing = String(e).find("bad 'missing'") >= 0
+        bad_missing = "bad 'missing'" in String(e)
     t.check("validate rejects bad missing", bad_missing)
 
     var scan = Machine(

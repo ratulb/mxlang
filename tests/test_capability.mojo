@@ -79,7 +79,7 @@ def main() raises:
     try:
         _ = freeze_capabilities(caps, capability_policy("teleport"))
     except e:
-        unknown = String(e).find("unknown 'teleport'") >= 0
+        unknown = "unknown 'teleport'" in String(e)
     t.check("unknown policy name fails closed", unknown)
 
     var extended = standard_capabilities()

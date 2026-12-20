@@ -38,7 +38,7 @@ def main() raises:
     try:
         _ = dup.freeze()
     except e:
-        dup_rejected = String(e).find("duplicate") >= 0
+        dup_rejected = "duplicate" in String(e)
     t.check("duplicate tag hard error", dup_rejected)
 
     var unit = Unit(XMLform("ROOT"), 0)

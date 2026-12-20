@@ -56,7 +56,7 @@ def main() raises:
     try:
         _ = bind(unit, num.nodeId())
     except e:
-        rejected = String(e).find("non-op") >= 0
+        rejected = "non-op" in String(e)
     t.check("bind rejects unbound node", rejected)
 
     var before = unit.binding.copy()

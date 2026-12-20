@@ -77,7 +77,7 @@ def main() raises:
     try:
         program.set_entry(9, 0)
     except e:
-        rejected = String(e).find("bad entry unit") >= 0
+        rejected = "bad entry unit" in String(e)
     t.check("bad entry unit rejected", rejected)
 
     var dup_sources = List[XMLform]()
@@ -88,7 +88,7 @@ def main() raises:
     try:
         _ = units_of(dup_sources^)
     except e:
-        dup_rejected = String(e).find("duplicate") >= 0
+        dup_rejected = "duplicate" in String(e)
     t.check("duplicate symbol rejected", dup_rejected)
 
     var nonop_sources = List[XMLform]()
@@ -99,7 +99,7 @@ def main() raises:
     try:
         nonop_program.set_entry(0, nonop_node.nodeId())
     except e:
-        nonop_rejected = String(e).find("non-op") >= 0
+        nonop_rejected = "non-op" in String(e)
     t.check("non-op entry rejected", nonop_rejected)
 
     t.check("kind_op untouched for unbound root", nonop_program.units[0].kind_op >= 0)
@@ -123,7 +123,7 @@ def main() raises:
     try:
         _ = Program(bad_sources^, bad_reg.freeze())
     except e:
-        validate_rejected = String(e).find("bad node") >= 0
+        validate_rejected = "bad node" in String(e)
     t.check("tag validate runs at load", validate_rejected)
 
 
@@ -133,7 +133,7 @@ def main() raises:
     try:
         _ = Program(bad_num_sources^, target_registry())
     except e:
-        bad_num_rejected = String(e).find("invalid NUM") >= 0
+        bad_num_rejected = "invalid NUM" in String(e)
     t.check("standard NUM validate runs", bad_num_rejected)
 
     var bad_set_sources = List[XMLform]()
@@ -142,7 +142,7 @@ def main() raises:
     try:
         _ = Program(bad_set_sources^, target_registry())
     except e:
-        bad_set_rejected = String(e).find("SET missing") >= 0
+        bad_set_rejected = "SET missing" in String(e)
     t.check("standard SET validate runs", bad_set_rejected)
 
 

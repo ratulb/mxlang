@@ -162,7 +162,7 @@ def main() raises:
             "<SEND><TEXT>x</TEXT></SEND></workflow>"
         )
     except e:
-        bad_to = String(e).find("missing 'to'") >= 0
+        bad_to = "missing 'to'" in String(e)
     t.check("validate requires to", bad_to)
 
     var bad_from = False
@@ -172,7 +172,7 @@ def main() raises:
             "<SEND to='ui' from='x'><TEXT>y</TEXT></SEND></workflow>"
         )
     except e:
-        bad_from = String(e).find("from") >= 0
+        bad_from = "from" in String(e)
     t.check("validate rejects author-set from", bad_from)
 
     var no_payload = False
@@ -181,7 +181,7 @@ def main() raises:
             "<workflow name='msg' version='1'><SEND to='ui'/></workflow>"
         )
     except e:
-        no_payload = String(e).find("needs one expression") >= 0
+        no_payload = "needs one expression" in String(e)
     t.check("validate requires a payload", no_payload)
 
     var ask = send_machine(
@@ -233,7 +233,7 @@ def main() raises:
             "<ASK to='ui'><TEXT>x</TEXT></ASK></workflow>"
         )
     except e:
-        ask_no_timeout = String(e).find("timeout") >= 0
+        ask_no_timeout = "timeout" in String(e)
     t.check("validate requires timeout", ask_no_timeout)
 
     var ask_bad_timeout = False
@@ -243,7 +243,7 @@ def main() raises:
             "<ASK to='ui' timeout='soon'><TEXT>x</TEXT></ASK></workflow>"
         )
     except e:
-        ask_bad_timeout = String(e).find("positive millisecond") >= 0
+        ask_bad_timeout = "positive millisecond" in String(e)
     t.check("validate rejects a bad timeout", ask_bad_timeout)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

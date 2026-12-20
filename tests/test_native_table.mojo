@@ -98,14 +98,14 @@ def main() raises:
     try:
         _ = single.bind("Nope")
     except e:
-        unknown = String(e).find("unknown name") >= 0
+        unknown = "unknown name" in String(e)
     t.check("unknown name rejected", unknown)
 
     var bad_id = False
     try:
         _ = single.caps(9)
     except e:
-        bad_id = String(e).find("unknown id") >= 0
+        bad_id = "unknown id" in String(e)
     t.check("unknown id rejected", bad_id)
 
     var invoke_table = InvokableTable(native_spec[XmlParse]())
@@ -156,7 +156,7 @@ def main() raises:
     try:
         _ = dup.freeze()
     except e:
-        duplicate = String(e).find("duplicate native name") >= 0
+        duplicate = "duplicate native name" in String(e)
     t.check("duplicate native rejected at freeze", duplicate)
 
     var dup_mixed = Registry(
@@ -167,7 +167,7 @@ def main() raises:
     try:
         _ = dup_mixed.freeze()
     except e:
-        mixed_duplicate = String(e).find("duplicate native name") >= 0
+        mixed_duplicate = "duplicate native name" in String(e)
     t.check("duplicate across providers rejected", mixed_duplicate)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

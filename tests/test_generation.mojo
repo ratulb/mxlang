@@ -138,7 +138,7 @@ def main() raises:
     try:
         _ = Machine(bad^, XMLform("data"))
     except e:
-        bad_rejected = String(e).find("fingerprint mismatch") >= 0
+        bad_rejected = "fingerprint mismatch" in String(e)
     t.check("op fingerprint mismatch fails closed", bad_rejected)
 
     var bad_native = program_of("<SEQ/>")
@@ -147,7 +147,7 @@ def main() raises:
     try:
         _ = Machine(bad_native^, XMLform("data"))
     except e:
-        native_rejected = String(e).find("fingerprint mismatch") >= 0
+        native_rejected = "fingerprint mismatch" in String(e)
     t.check("native fingerprint mismatch fails closed", native_rejected)
 
     var bad_effect = program_of("<SEQ/>")
@@ -156,7 +156,7 @@ def main() raises:
     try:
         _ = Machine(bad_effect^, XMLform("data"))
     except e:
-        effect_rejected = String(e).find("fingerprint mismatch") >= 0
+        effect_rejected = "fingerprint mismatch" in String(e)
     t.check("effect fingerprint mismatch fails closed", effect_rejected)
 
     var bad_hash = program_of("<SEQ/>")
@@ -165,7 +165,7 @@ def main() raises:
     try:
         _ = Machine(bad_hash^, XMLform("data"))
     except e:
-        hash_rejected = String(e).find("content hash mismatch") >= 0
+        hash_rejected = "content hash mismatch" in String(e)
     t.check("content hash mismatch fails closed", hash_rejected)
 
     # A Machine pins one CodeHandle: run never replaces code or generation.

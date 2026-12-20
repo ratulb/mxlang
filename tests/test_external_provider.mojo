@@ -116,7 +116,7 @@ def main() raises:
     try:
         bad_machine.run()
     except e:
-        unknown = String(e).find("unknown tag") >= 0
+        unknown = "unknown tag" in String(e)
     t.check("without provider tag faults as unknown", unknown or bad_machine.status == STATUS_FAULTED)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

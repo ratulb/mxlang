@@ -136,7 +136,7 @@ def main() raises:
             "<llm into='answer'><system><TEXT>s</TEXT></system></llm></workflow>"
         )
     except e:
-        no_user = String(e).find("needs <user>") >= 0
+        no_user = "needs <user>" in String(e)
     t.check("validate requires user", no_user)
 
     var no_into = False
@@ -146,7 +146,7 @@ def main() raises:
             "<llm><user><TEXT>q</TEXT></user></llm></workflow>"
         )
     except e:
-        no_into = String(e).find("missing 'into'") >= 0
+        no_into = "missing 'into'" in String(e)
     t.check("validate requires into", no_into)
 
     var conv_m = llm_machine(
@@ -231,7 +231,7 @@ def main() raises:
             "<user><TEXT>q</TEXT></user></llm></workflow>"
         )
     except e:
-        both = String(e).find("forbids <user>") >= 0
+        both = "forbids <user>" in String(e)
     t.check("validate conv forbids user", both)
 
     # INVOKE_TOOL: dynamic name + JSON args text park as a tool invoke.

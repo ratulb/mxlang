@@ -174,7 +174,7 @@ def fault_detail(message: String) -> String:
     var at_parts = body.split(String(" at "))
     if len(at_parts) > 1:
         var suffix = at_parts[len(at_parts) - 1].copy()
-        if suffix.find(String(":")) >= 0:
+        if String(":") in suffix:
             var _tmp = at_parts[0]
             var _new = String(_tmp)
             body = _new

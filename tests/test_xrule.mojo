@@ -110,7 +110,7 @@ def main() raises:
     try:
         _ = Program(s4^, embedding_registry())
     except e:
-        dup_rejected = String(e).find("duplicate") >= 0
+        dup_rejected = "duplicate" in String(e)
     t.check("duplicate xrule rejected", dup_rejected)
 
     var s5 = List[XMLform]()

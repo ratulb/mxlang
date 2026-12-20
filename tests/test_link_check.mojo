@@ -35,7 +35,7 @@ def main() raises:
     try:
         link_check(dup)
     except e:
-        dup_rejected = String(e).find("duplicate global") >= 0
+        dup_rejected = "duplicate global" in String(e)
     t.check("duplicate global hard error", dup_rejected)
 
     var missing = List[Callable]()
@@ -44,7 +44,7 @@ def main() raises:
     try:
         link_check(missing)
     except e:
-        missing_rejected = String(e).find("target missing") >= 0
+        missing_rejected = "target missing" in String(e)
     t.check("target missing hard error", missing_rejected)
 
     var empty_name = List[Callable]()

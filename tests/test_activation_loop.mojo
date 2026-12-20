@@ -439,7 +439,7 @@ def main() raises:
     )
     m16.run()
     t.check("get missing faults", m16.status == STATUS_FAULTED)
-    t.check("get missing message", m16.fault.message.find("undefined path") >= 0)
+    t.check("get missing message", "undefined path" in m16.fault.message)
 
 
     var m17 = Machine(
@@ -488,7 +488,7 @@ def main() raises:
     )
     m18.run()
     t.check("div by zero faults", m18.status == STATUS_FAULTED)
-    t.check("div by zero message", m18.fault.message.find("division by zero") >= 0)
+    t.check("div by zero message", "division by zero" in m18.fault.message)
 
 
     var m19 = Machine(
@@ -581,7 +581,7 @@ def main() raises:
             target_registry(),
         )
     except e:
-        bare_break_static = String(e).find("outside a loop") >= 0
+        bare_break_static = "outside a loop" in String(e)
     t.check("bare break is a static fault", bare_break_static)
 
 
@@ -798,7 +798,7 @@ def main() raises:
             target_registry(),
         )
     except e:
-        bad_catch_static = String(e).find("uncatchable CATCH code") >= 0
+        bad_catch_static = "uncatchable CATCH code" in String(e)
     t.check("uncatchable CATCH is static", bad_catch_static)
 
     var m37 = Machine(

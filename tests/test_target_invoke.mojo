@@ -76,7 +76,7 @@ def main() raises:
             reg_denied.freeze(),
         )
     except e:
-        denied = String(e).find("capabilities") >= 0
+        denied = "capabilities" in String(e)
     t.check("capability denied at load", denied)
 
     var reg_effect = target_authoring_registry()
@@ -111,7 +111,7 @@ def main() raises:
             reg_missing.freeze(),
         )
     except e:
-        missing_into = String(e).find("missing 'into'") >= 0
+        missing_into = "missing 'into'" in String(e)
     t.check("missing into rejected", missing_into)
 
     print("total " + String(t.passed) + " passed, " + String(t.failed) + " failed")

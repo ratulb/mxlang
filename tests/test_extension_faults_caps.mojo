@@ -94,7 +94,7 @@ def main() raises:
     t.check("faulting tag parks first", caught.status == STATUS_EFFECT)
     resume_not_found(caught)
     t.check("matching subcode catches", caught.status == STATUS_DONE)
-    t.check("catch body ran", caught.data().toString().find("caught") >= 0)
+    t.check("catch body ran", "caught" in caught.data().toString())
 
     var wrong = try_get("code='native' subcode='transient'")
     wrong.run()
@@ -112,7 +112,7 @@ def main() raises:
     try:
         _ = try_get("code='missing'")
     except e:
-        subcode_as_code_static = String(e).find("uncatchable CATCH code") >= 0
+        subcode_as_code_static = "uncatchable CATCH code" in String(e)
     t.check("subcode is not a base code", subcode_as_code_static)
 
     var standard = standard_capabilities()

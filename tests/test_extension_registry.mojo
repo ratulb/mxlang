@@ -151,7 +151,7 @@ def main() raises:
     try:
         _ = dup_tag.freeze()
     except e:
-        duplicate_tag = String(e).find("duplicate mxlang::OpSpec tag 'ALPHA'") >= 0
+        duplicate_tag = "duplicate mxlang::OpSpec tag 'ALPHA'" in String(e)
     t.check("duplicate op tag rejected at freeze", duplicate_tag)
 
     var side_one = _registry_with_op("ONE")
@@ -163,7 +163,7 @@ def main() raises:
     try:
         _ = dup_native.freeze()
     except e:
-        duplicate_native = String(e).find("duplicate native name 'Ping'") >= 0
+        duplicate_native = "duplicate native name 'Ping'" in String(e)
     t.check("duplicate native name rejected at freeze", duplicate_native)
 
     var left = Registry(InvokableTable(native_spec[Ping]()), all_capabilities())
@@ -172,7 +172,7 @@ def main() raises:
     try:
         _ = merge_registries(left, right)
     except e:
-        duplicate_invokable = String(e).find("duplicate native name 'Ping'") >= 0
+        duplicate_invokable = "duplicate native name 'Ping'" in String(e)
     t.check("duplicate native rejected while merging", duplicate_invokable)
 
     var narrow = Registry()
@@ -199,7 +199,7 @@ def main() raises:
     try:
         duplicate_decl.register_capability(Capability("read"))
     except e:
-        duplicate_cap = String(e).find("duplicate 'read'") >= 0
+        duplicate_cap = "duplicate 'read'" in String(e)
     t.check("duplicate capability declaration rejected", duplicate_cap)
 
     var unknown_reg = Registry()
@@ -208,7 +208,7 @@ def main() raises:
         unknown_reg.register_native[Ping]()
         _ = unknown_reg.freeze()
     except e:
-        unknown_native = String(e).find("unknown 'pure'") >= 0
+        unknown_native = "unknown 'pure'" in String(e)
     t.check("unknown native capability fails closed", unknown_native)
 
     var extensions = merge_registries(DbTags.registry(), ActorTags.registry())
