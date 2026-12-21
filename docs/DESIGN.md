@@ -22,7 +22,7 @@ A **small, standalone, pure, tag-driven program runtime**:
 - output result or `Fault`;
 - **`mxtree` only**;
 - no hidden I/O;
-- no database, actor, service, persistence, HTTP, LLM, or `mxcore` inside `mxlang`;
+- no database, actor, service, persistence, HTTP, LLM, or `mxloom` inside `mxlang`;
 - no `mxwork`; no `mxdb-mongo`.
 
 `mxlang` is **not actors**. `mxlang` is **not persistence**. `mxlang` is **not SQL**. `mxlang` is **not service assembly**. Providers and hosts do those outside.
@@ -30,10 +30,10 @@ A **small, standalone, pure, tag-driven program runtime**:
 ### Status vocabulary
 
 - **Current `mxlang`:** target kernel cut over; evidence, not contract.
-- **Current `mxcore` MVP:** shipped `mxcore`; evidence, not specification.
+- **Current `mxloom` MVP:** shipped `mxloom`; evidence, not specification.
 - **Target:** `mxcore/docs/VISION.md` v0.5.4.
 - **Design draft:** this file.
-- **Not verified:** target shape not yet proven by a recorded performance baseline or provider proof; the suite, guard, and snapshot round-trip are green, and the conformance corpus is not yet cross-verified against `mxcore`.
+- **Not verified:** target shape not yet proven by a recorded performance baseline or provider proof; the suite, guard, and snapshot round-trip are green, and the conformance corpus is not yet cross-verified against `mxloom`.
 
 ### Current `mxlang` is the target kernel (cut over)
 
@@ -41,12 +41,12 @@ A **small, standalone, pure, tag-driven program runtime**:
 native tables) and `Machine` (Activations, directives, scopes, effect parking,
 fuel, faults). `Effect{kind,payload,seq}` is slim. `Workflow` and `XRule` are
 provider tag sets; `embedding_registry()` composes them. `SEND` and graph mode
-are removed (`mxactors` owns `SEND`).
+are removed (`mxloom` owns `SEND`).
 
 Not yet landed (do not claim them): `EffectResult` named parts on resume,
 full `OpSpec.validate` coverage, host `EffectSink` integration, the default
 entry policy (unique callable→workflow), and full M1.5 conformance against
-`mxcore`. Snapshot round-trip is landed (`mxlang/snapshot.mojo`,
+`mxloom`. Snapshot round-trip is landed (`mxlang/snapshot.mojo`,
 `tests/test_snapshot.mojo`).
 
 Names in VISION §12.2 are landed only where code and tests show them. Verify
@@ -84,8 +84,8 @@ Reject my own simplifications unless later adopted explicitly:
 4. **No central re-implementation.** `match` on `Directive.code`, not on tag name.
 5. **Noop pass-through.** If an operation doesn't apply, noop. No artificial central logic.
 6. **Ownership ≠ no contract.** Uniform **`OpSpec`**, **`Directive`**, **`Activation`**, **`Effect`**, **`Fault`**, **`Unit`**, **`Program`**, facts bag, frozen tables, fingerprints, scope, limits are still needed.
-7. **`mxlang` pure.** `mxactors`, `mxdb`, `mxdb-pg`, `mxpersist`, `mxcore`, `mx-http` are providers/hosts outside.
-8. **`mxactors` is a provider; `mxlang` is not actors.** `mxdb` is a provider; `mxlang` has no `mxlang.db`.
+7. **`mxlang` pure.** `mxloom`, `mxdb`, `mxdb-pg`, `mxpersist`, `mx-http` are providers/hosts outside.
+8. **`mxloom` is a provider; `mxlang` is not actors.** `mxdb` is a provider; `mxlang` has no `mxlang.db`.
 
 ---
 
@@ -101,7 +101,7 @@ The kernel owns only:
 
 Everything else is a **tag** or **provider**.
 
-**Not kernel:** `IF`, `SET`, `GET`, `CALL`, `TRY`, `RETURN`, `BREAK`, `CONTINUE`, `FINALLY`, `workflow`, `xrules`, `xrule`, `GET_DOCUMENT`, `SEND`, unit kinds, DB, actors, persistence, HTTP, LLM, `mxcore`, `mxdb-pg`, `mxpersist`, `mx-http`.
+**Not kernel:** `IF`, `SET`, `GET`, `CALL`, `TRY`, `RETURN`, `BREAK`, `CONTINUE`, `FINALLY`, `workflow`, `xrules`, `xrule`, `GET_DOCUMENT`, `SEND`, unit kinds, DB, actors, persistence, HTTP, LLM, `mxloom`, `mxdb-pg`, `mxpersist`, `mx-http`.
 
 ### Kernel invariants
 
@@ -500,11 +500,11 @@ Effect { kind, payload, seq }
 
 Slim. `kind` dense id. `payload` request tree. `seq` order. **No `into`,`scope`,`generation`,`effect_id`.** Issuing tag `resume` places result. Kernel graft/write helpers. No hidden I/O. `STATUS_EFFECT`. `EffectResult`/`EffectPart` carriers. No callbacks; no trait objects.
 
-DB provider tags emit `<db>`. `mxactors` provider `SEND`/`REPLY`/`EMIT`. `INVOKE_STATIC` standard generic effect call. `mxlang` performs no I/O.
+DB provider tags emit `<db>`. `mxloom` provider `SEND`/`REPLY`/`EMIT`. `INVOKE_STATIC` standard generic effect call. `mxlang` performs no I/O.
 
 ### `EffectSink`
 
-Host/actors `submit`+`poll`. Not `mxlang`. Folds actor/message/db/native/LLM effect executors. `mxactors` scheduler coordinates; doesn’t reimplement tags. `mxdb`/`mxdb-pg` executes `<db>`. `mxcore` assembly. No long if/else.
+Host/actors `submit`+`poll`. Not `mxlang`. Folds actor/message/db/native/LLM effect executors. `mxloom` scheduler coordinates; doesn’t reimplement tags. `mxdb`/`mxdb-pg` executes `<db>`. `mxloom` assembly. No long if/else.
 
 ### `Fault`
 
@@ -557,7 +557,7 @@ Pure host fn. `native_table`; `native_fingerprint`; inline; fuel by input size; 
 
 ## 15. Provider model
 
-Provider returns `OpSpec`s + effect kinds; merges; freezes. Hard duplicate. No kernel edit. No `Machine` edit. No grammar edit. No `check:Int`. No context. `validate` facts bag; runtime effects. `mxactors` provider; `mxdb` provider; `mxdb-pg`; `mxpersist`; `mxcore` assembly. No `mxlang.db/std`. `mxdb-mongo` deferred. No cycles; nothing depends on `mxcore`.
+Provider returns `OpSpec`s + effect kinds; merges; freezes. Hard duplicate. No kernel edit. No `Machine` edit. No grammar edit. No `check:Int`. No context. `validate` facts bag; runtime effects. `mxloom` provider; `mxdb` provider; `mxdb-pg`; `mxpersist`; `mxloom` assembly. No `mxlang.db/std`. `mxdb-mongo` deferred. No cycles; nothing depends on `mxloom`.
 
 ---
 
@@ -588,7 +588,7 @@ Provider returns `OpSpec`s + effect kinds; merges; freezes. Hard duplicate. No k
 
 ## 17. `mxlang` source changes (later; not in this doc)
 
-`program.mojo`, `registry.mojo`, `frames.mojo`, `machine.mojo`, `grammar.mojo`, `checks.mojo`, `builtins.mojo`, `effect_result.mojo`, `fault.mojo`, `native_ctx.mojo`, `natives.mojo`, `invokables.mojo`, `binding.mojo`, `edit.mojo`, `ops_*`, `tools/mxrun`. No `src/`. No `mxactors` in `mxlang`. No `mxdb` in `mxlang`.
+`program.mojo`, `registry.mojo`, `frames.mojo`, `machine.mojo`, `grammar.mojo`, `checks.mojo`, `builtins.mojo`, `effect_result.mojo`, `fault.mojo`, `native_ctx.mojo`, `natives.mojo`, `invokables.mojo`, `binding.mojo`, `edit.mojo`, `ops_*`, `tools/mxrun`. No `src/`. No `mxloom` in `mxlang`. No `mxdb` in `mxlang`.
 
 ---
 
@@ -615,10 +615,10 @@ Provider returns `OpSpec`s + effect kinds; merges; freezes. Hard duplicate. No k
 - noop/absent measurement.
 - leaf rule; unwind; `FINALLY`; `CATCH subcode=`.
 - `op==bind`; fingerprint; snapshot round-trip; no `Machine.edit`.
-- no kernel-edit provider; `GET_DOCUMENT` no `DocStore`; `mxactors` provider.
+- no kernel-edit provider; `GET_DOCUMENT` no `DocStore`; `mxloom` provider.
 - duplicate error; no `main=`; no privileged root; no `check:Int`; no kernel `CAP_*`.
 - fuel suspend/resume.
-- import guard no `mojobox`,`mxcore`,`mxdb*`,`mxactors`,`mxpersist`,`mx_http`.
+- import guard no `mojobox`,`mxloom`,`mxdb*`,`mxloom`,`mxpersist`,`mx_http`.
 - no unmeasured perf claims.
 
 **No `mxlang` code changes in this document.**

@@ -3,22 +3,22 @@
 ## Standalone and branch policy
 
 - `mxlang` is on `main`; its **only** dependency is `mxtree` on `main`.
-  Never add `mxcore`, `mojobox`, `mx-http`, `mxdb-pg`, `mxpersist`, `mxactors`,
+  Never add `mxloom`, `mojobox`, `mx-http`, `mxdb-pg`, `mxpersist`,
   or any other repo as a dependency or import.
-- Reference repos are checked out on `<repo_name>_vision`: `mxcore` →
+- Reference repos are checked out on `<repo_name>_vision`: `mxloom` →
   `mxcore_vision`, `mojobox` → `mojobox_vision`, `mx-http` → `mx-http_vision`,
   `mxdb-pg` → `mxdb-pg_vision`. Read them for reference only; they are not
   dependencies.
 - The driving document is `/home/ubuntu/mxcore/docs/VISION.md`. During the
-  `mxlang` revamp, writes to `mxcore` are limited to
+  `mxlang` revamp, writes to `mxloom` are limited to
   `/home/ubuntu/mxcore/AGENTS.md` and `/home/ubuntu/mxcore/docs/VISION.md`;
-  do not touch any other `mxcore` file.
+  do not touch any other `mxloom` file.
 - When `mxtree` changes: commit/push its `main`, bump the pinned rev in
   `pixi.toml`, and regenerate `pixi.lock`. When `mxlang` changes: commit/push
   its `main`. Do not claim a test green from an unpinned checkout.
 
 ## Commands
-- Work from the repo root; requires pixi/Mojo >= 1.2.0. Library code is source-imported with `-I .`; there is no package build step.
+- Work from the repo root; requires pixi/Mojo >= 1.3.0. Library code is source-imported with `-I .`; there is no package build step.
 - `pixi run test` = 11 test suites + import guard: `test-core`, `test-graph`, `test-conformance`, `test-op-spec-registry`, `test-callable`, `test-bind`, `test-link-check`, `test-program-symbols`, `test-machine-directive`, `test-tag-ctx`, `test-link-unit`, `check-no-forbidden-imports`. `pixi run precompile` writes gitignored `dist/mxlang.mojoc`.
 - Focused: `pixi run test-core|test-graph|test-conformance|test-op-spec-registry|test-callable|test-bind|test-link-check|test-program-symbols|test-machine-directive|test-tag-ctx|mxrun`.
 - `pixi run mxrun program.xml [--data d.xml] [--rules r.xml] [--trace] [--allow pure,read,write,exec,net,ipc,none,all] [--root DIR]` prints one `<RESPONSE>` XML envelope on stdout and exits non-zero on failure.
@@ -54,11 +54,11 @@
 - Dependency workflow: when `mxtree` changes, commit/push its `main`, then bump the rev in `pixi.toml` and regenerate `pixi.lock`.
 
 ## Agent implementation guardrails (read before changing `mxlang`)
-See `mxcore/docs/VISION.md` §8.1 + §0.2 + §2.1.3–§2.1.7. `docs/VISION.md` in the `mxcore` repo is the single source; current code still uses `Doc`,`Frame`,transitional `Control`,wide `Effect`,kernel `CAP_*`,`check:Int`,`Machine.edit`, but target `Unit`,`Activation`,`Directive`,`UnwindStack`,`TagCtx`,`OpSpec`,`Callable`,`bind`,`link_check` contracts already exist beside the legacy loop.
+See `mxcore/docs/VISION.md` §8.1 + §0.2 + §2.1.3–§2.1.7. `docs/VISION.md` in the `mxloom` repo is the single source; current code still uses `Doc`,`Frame`,transitional `Control`,wide `Effect`,kernel `CAP_*`,`check:Int`,`Machine.edit`, but target `Unit`,`Activation`,`Directive`,`UnwindStack`,`TagCtx`,`OpSpec`,`Callable`,`bind`,`link_check` contracts already exist beside the legacy loop.
 
 - Kernel = loop + `Activation` + scope + effect parking + fuel + faults. No `if tag=="X"`; no kind names; no hidden I/O; `mxlang` pure; effects for side effects.
 - Tag owns `validate`/`enter`/`resume`/`unwind` + `exec`/`eval`. Returns `Directive` (`DONE`/`PUSH`/`STAY`/`YIELD`/`HALT`/`RAISE`/`PASS`). No `Machine`/grammar edit for a provider. No `Machine.edit`, no `Machine.before/after`, no `exit`, no `check:Int`.
 - **`before`/`after`:** currently `OpSpec.before/after` `Hook->None` around `spec.stmt`. Target drops them; reintroduce only narrowly (VISION §2.1.7): `->None`, `before→exec→after`, own-scope, no effects, no `Directive` override, no cross-tag ordering. No `Machine.before/after`. Tracing → `EffectSink`/effects, not kernel hooks.
 - `Program`/`Unit`; `Registry`→frozen op table + `op_fingerprint`/`native_fingerprint`; no `check:Int`/`Registry.checks`; no `Dialect`/`TagSpec`; no `main=`; no `Compiled`; no `Task`; `mxlang` NOT actors.
 - Slim `Effect{kind,payload,seq}`; no `into/scope/generation/effect_id`. Fixed base faults + subcodes + `CATCH subcode=`. Caps names→bits; no kernel `CAP_*`.
-- `mxactors` is a provider; no kernel changes. `mxlang` not actors. Snapshots store content hash + node ids. No spaghetti; `match`/tables. Oracle-first; proof-gated; `mxlang check`/tests. **`mxlang/spikes/` are Track-B proof, not normative semantics.**
+- `mxloom` is a provider; no kernel changes. `mxlang` not actors. Snapshots store content hash + node ids. No spaghetti; `match`/tables. Oracle-first; proof-gated; `mxlang check`/tests. **`mxlang/spikes/` are Track-B proof, not normative semantics.**

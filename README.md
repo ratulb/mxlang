@@ -15,16 +15,16 @@ native tables) and `Machine` (Activations, directives, scopes, effect parking,
 fuel, faults) are the engine; `Effect{kind,payload,seq}` is slim. `Workflow`
 and `XRule` are provider tag sets composed by `embedding_registry()`. The
 legacy `Frame`/`Control` engine, graph mode, the rules document, and `SEND`
-(owned by `mxactors`) are removed.
+(owned by `mxloom`) are removed.
 
 `pixi run test` runs 19 test suites plus the import guard (649 passed, 0 failed
 at the latest slice); `pixi run test-tasks` runs the 27-case task corpus. This
-repo is not cross-verified against `mxcore`; `mxcore/docs/VISION.md` is the
+repo is not cross-verified against `mxloom`; `mxcore/docs/VISION.md` is the
 normative target.
 
 ## Quick start
 
-Requires Mojo ≥ 1.2.0 and [pixi](https://pixi.sh).
+Requires Mojo ≥ 1.3.0 and [pixi](https://pixi.sh).
 
 ```bash
 git clone https://github.com/ratulb/mxlang

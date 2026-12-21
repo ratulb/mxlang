@@ -26,12 +26,12 @@ Three independent concerns are kept separate:
 mxtree        data: XMLform, typed JSON, XML, canonical XML
 mxlang        pure kernel + standard tag set + Effect; depends only on mxtree
 providers     OpSpecs + effect kinds added before freeze; no kernel edit
-              (mxdb = DB provider; mxactors = actor provider; LLM = EffectSink)
-mxcore        assembly: scheduler, service, host, router; NOT interpreter/persistence/SQL
+              (mxdb = DB provider; mxloom = actor provider; LLM = EffectSink)
+mxloom        assembly: scheduler, service, host, router; NOT interpreter/persistence/SQL
 ```
 
 Dependency direction is always downward. **The kernel never imports a provider,
-`mxcore`, `mxdb*`, `mxactors`, `mxpersist`, or `mx_http`.** No hidden I/O. No
+`mxloom`, `mxdb*`, `mxpersist`, or `mx_http`.** No hidden I/O. No
 `mxlang.db`/`mxlang.std` package split in v1; no `mxwork`; `mxdb-mongo`
 deferred.
 
@@ -245,7 +245,7 @@ not `mxlang`. `mxlang` imports no `DocStore`.
 - DB provider tags `GET_DOCUMENT`/`PUT_DOCUMENT`/`SCAN`/`REFERRERS`/`TXN` emit
   `<db>`; **`mxdb`, not `mxlang.db`.** Provider proof: no context handle;
   `GET_DOCUMENT` never touches `DocStore`.
-- `SEND`/`REPLY`/`EMIT` = **`mxactors` provider**; `mxlang` standard tags don't
+- `SEND`/`REPLY`/`EMIT` = **`mxloom` provider**; `mxlang` standard tags don't
   know actors.
 - `INVOKE_STATIC` standard generic effect call. `mxlang` performs no I/O.
 
@@ -277,7 +277,7 @@ mechanism; no `AnyProvider`.
 
 **Fuel** = observable behavior: one unit per statement, per loop iteration, per
 call entry. `Machine.run(fuel)` sets budget; `SUSPENDED + budget`; resumable.
-Budget tests assert suspend-and-resume equivalence. `mxrun`/`mxcore` add
+Budget tests assert suspend-and-resume equivalence. `mxrun`/`mxloom` add
 limits. No unmeasured perf claims; measured baseline. 
 
 **Snapshots.** Store **unit content hash + node ids**, not op ids/bit positions/
@@ -294,9 +294,9 @@ A **provider** returns `OpSpec`s + effect kinds, merges before freeze; **no
 kernel change**, no `Machine` edit, no grammar edit, no `check:Int`, no
 context handle. `validate` gets load facts via facts bag; runtime via effects.
 Hard duplicate error. No runtime plugin discovery. No `Dialect`. No `TagSpec`.
-`mxactors` is a provider; `mxlang` not actors. `mxdb` DB provider; `mxdb-pg`
-implementation; `mxpersist` contracts; `mxcore` assembly. `mxdb-mongo`
-deferred. No `mxwork`. No cycles; nothing depends on `mxcore`.
+`mxloom` is a provider; `mxlang` not actors. `mxdb` DB provider; `mxdb-pg`
+implementation; `mxpersist` contracts; `mxloom` assembly. `mxdb-mongo`
+deferred. No `mxwork`. No cycles; nothing depends on `mxloom`.
 
 **Workflow, XRule, and XmlTags are providers.** `Workflow` registers
 `workflow`/`task`/`next` and owns the task table, entry, and jump unwind;
@@ -316,7 +316,7 @@ deferred. No `mxwork`. No cycles; nothing depends on `mxcore`.
 | `TagSpec` | `OpSpec` |
 | `Module`, `Image` | `Unit` (program source); `Program` (linked image); **no `Module`** |
 | `Document` (program source), `DocumentKind` | `Unit` + registered `kind`; `Document`=data only; **no `DocumentKind`** |
-| `mxlang.kernel`/`mxlang.std`/`mxlang.db` | `mxlang` pure; `mxdb`/`mxactors` providers; `mxcore` assembly; no `mxlang.db` |
+| `mxlang.kernel`/`mxlang.std`/`mxlang.db` | `mxlang` pure; `mxdb` provider; `mxloom` assembly; no `mxlang.db` |
 | `task kind="..."`, generic `<task>`, `Task` | callable unification; `workflow`/`xrule`/provider kinds; **no `Task`** |
 | `Signal` (wide) / `StepResult` | `Directive {code,arg}`; **no `Signal`** |
 | `Frame`, `FrameRule`, `add_frame`, `FR_*`, `StepResult` | `Activation` (7 ints); `UnwindStack`; no `FrameRule` |
@@ -343,7 +343,7 @@ in target,`Machine.edit`,`Machine.before/after`,`exit`,`FrameRule`,`FR_*`,
 `SIG_*`,`CTL_*`,`_push_*`,`_advance_*`,`_finish_*`,`control_kind`,
 `frame_rule`,kernel `CAP_*`,`Effect.into/scope/generation/effect_id`,
 `InvokableTable` runtime,`mxlang.db`,`mxlang.std`,`mxlang.kernel`,
-`requires=`(v1),`mxwork`,`mxdb-mongo`,`mxstore`,`mxschema`. `mxcore` not
+`requires=`(v1),`mxwork`,`mxdb-mongo`,`mxstore`,`mxschema`. `mxloom` not
 interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 
 ---
@@ -360,13 +360,13 @@ interpreter/persistence/SQL. `mxlang` not actors. `mxdb-mongo` deferred.
 - **`mxlang`** kernel cut over. Capability names are assigned dense bits at
   registry freeze (`capability.mojo`, `registry.mojo`); native invokables carry
   capability name lists (`invokables.mojo`).
-  Not cross-verified against `mxcore`; M1.5 not signed off for the current
+  Not cross-verified against `mxloom`; M1.5 not signed off for the current
   heads; M2 not started.
-  Not cross-verified against `mxcore`; M1.5 not signed off; M2 not started.
-- **`mxcore`** shipped MVP bundling `mxcore.core`; still pins `mojobox`; not
-  importing `mxlang`. `mxcore` evidence, not spec.
-- **`mxactors`,`mxdb`,`mxpersist`** not built/split yet. `mxdb-pg`,`mx-http`
-  shipped. `mxdb-mongo` deferred. No `mxwork`.
+  Not cross-verified against `mxloom`; M1.5 not signed off; M2 not started.
+- **`mxloom`** assembles `mxlang`/`mxtree`/`mxpersist`/`mx-http`/`mxdb-pg`.
+  `mxloom` behavior is evidence, not spec.
+- **`mxdb`** not built/split yet (its work lives in `mxdb-pg`).
+  `mxpersist`,`mxdb-pg`,`mx-http` shipped. `mxdb-mongo` deferred. No `mxwork`.
 - **`mxlang/spikes/`** (`spike_kernel`,`spike_registry`,`spike_frame_cost`)
   run; **Track-B proof, not normative semantics**; not the M1.5 baseline.
 - **This doc** is non-normative; **VISION §0.2/§2/§8.1/§12/§13** authoritative.
