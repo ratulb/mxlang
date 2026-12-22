@@ -34,21 +34,44 @@ struct NativeCtx(Copyable, Movable):
 
     def _confine(self, full: String) raises -> String:
         if full != self.root and not full.startswith(self.prefix):
-            raise Error("denied: sandbox escape")
+            raise Error(
+                "denied: sandbox escape (path must stay inside '"
+                + self.root
+                + "')"
+            )
+        return String(full)
+
+    def _absolute(self, rel: String) raises -> String:
+        """Confined canonical form of an absolute path. Real logs print
+        absolute paths, so they are accepted when they resolve inside
+        the root; anything else names the root in the error."""
+        var full = realpath(rel)
+        if full != self.root and not full.startswith(self.prefix):
+            raise Error(
+                "denied: '"
+                + rel
+                + "' is outside root '"
+                + self.root
+                + "'"
+            )
         return String(full)
 
     def resolve_existing(self, rel: String) raises -> String:
+        if rel.startswith("/"):
+            return self._absolute(rel)
         self._check_lexical(rel)
         var candidate = join(self.root, rel)
         return self._confine(realpath(candidate))
 
     def resolve_writable(self, rel: String) raises -> String:
-        self._check_lexical(rel)
+        var absolute = rel.startswith("/")
+        if not absolute:
+            self._check_lexical(rel)
         var parts = rel.split("/")
         var child = parts[len(parts) - 1]
         if child.byte_length() == 0:
             raise Error("denied: bad path")
-        var parent = self.root
+        var parent = String("/") if absolute else self.root
         for i in range(len(parts) - 1):
             if parts[i].byte_length() == 0:
                 continue
@@ -60,6 +83,11 @@ struct NativeCtx(Copyable, Movable):
         return String(target)
 
     def exists(self, rel: String) raises -> Bool:
+        if rel.startswith("/"):
+            if not exists(rel):
+                return False
+            _ = self._absolute(rel)
+            return True
         self._check_lexical(rel)
         var candidate = join(self.root, rel)
         if not exists(candidate):
