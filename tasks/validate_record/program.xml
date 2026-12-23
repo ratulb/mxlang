@@ -11,20 +11,19 @@
         <TEXT>invalid:name</TEXT>
       </SET>
     </THEN>
-  </IF>
-  <IF>
-    <LE>
-      <GET path="age"/>
-      <NUM>0</NUM>
-    </LE>
-    <THEN>
-      <SET path="report">
-        <CONCAT>
-          <GET path="report"/>
-          <TEXT>:age</TEXT>
-        </CONCAT>
-      </SET>
-    </THEN>
+    <ELSE>
+      <IF>
+        <LE>
+          <GET path="age"/>
+          <NUM>0</NUM>
+        </LE>
+        <THEN>
+          <SET path="report">
+            <TEXT>invalid:age</TEXT>
+          </SET>
+        </THEN>
+      </IF>
+    </ELSE>
   </IF>
   <PRINT>
     <GET path="report"/>
@@ -33,4 +32,3 @@
     <GET path="report"/>
   </RETURN>
 </workflow>
-

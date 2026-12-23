@@ -4,12 +4,12 @@ list_max
 group_by_tag
 dedupe_items
 sort_items
-top_n
+above_count
 slugify_title
 word_count
 csv_line_to_elements
 template_fill
-trim_and_normalize
+trim_and_upper
 filter_orders
 rename_field
 merge_documents

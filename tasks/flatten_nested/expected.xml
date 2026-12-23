@@ -1,3 +1,8 @@
 <expected status="SUCCESS">
-  <result><item>a</item><item>b</item><item>c</item><item>d</item></result>
+  <result>
+    <item>a</item>
+    <item>b</item>
+    <item>c</item>
+    <item>d</item>
+  </result>
 </expected>

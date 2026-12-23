@@ -20,15 +20,15 @@ Report whether a record has a name and a positive age.
 ## Program
 
 ```xml
-<workflow name='validate' version='1'><SET path='report'><TEXT>valid</TEXT></SET><IF><NOT><EXISTS path='name'/></NOT><THEN><SET path='report'><TEXT>invalid:name</TEXT></SET></THEN></IF><IF><LE><GET path='age'/><NUM>0</NUM></LE><THEN><SET path='report'><CONCAT><GET path='report'/><TEXT>:age</TEXT></CONCAT></SET></THEN></IF><PRINT><GET path='report'/></PRINT><RETURN><GET path='report'/></RETURN></workflow>
+<workflow name='validate' version='1'><SET path='report'><TEXT>valid</TEXT></SET><IF><NOT><EXISTS path='name'/></NOT><THEN><SET path='report'><TEXT>invalid:name</TEXT></SET></THEN><ELSE><IF><LE><GET path='age'/><NUM>0</NUM></LE><THEN><SET path='report'><TEXT>invalid:age</TEXT></SET></THEN></IF></ELSE></IF><PRINT><GET path='report'/></PRINT><RETURN><GET path='report'/></RETURN></workflow>
 ```
 
 
 ## Program walkthrough
 
 1. `report` starts as `valid`.
-2. If `name` does not exist, append `:name`.
-3. If `age <= 0`, append `:age`.
+2. If `name` does not exist, set it to `invalid:name`.
+3. Otherwise, if `age <= 0`, set it to `invalid:age`.
 4. `PRINT` writes the report to the output buffer.
 5. `RETURN` returns the report.
 
@@ -42,7 +42,7 @@ that state and/or `$out`. The final `<RETURN>` makes `$out` the task result.
 
 ```xml
 <expected status="SUCCESS">
-  <result>valid:age</result>
+  <result>invalid:age</result>
 </expected>
 ```
 
@@ -52,7 +52,7 @@ that state and/or `$out`. The final `<RETURN>` makes `$out` the task result.
 - `EXISTS` tests for an element.
 - `NOT` inverts a boolean.
 - `LE` performs a numeric comparison.
-- `CONCAT` appends diagnostic text.
+- `ELSE` runs only when the name check passed.
 
 ## Run
 

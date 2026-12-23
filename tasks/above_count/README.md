@@ -1,4 +1,4 @@
-# Top values above the count
+# Values above the count
 
 ## Intent
 

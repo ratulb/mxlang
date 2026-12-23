@@ -1,4 +1,4 @@
-# Trim and normalize case
+# Trim and uppercase
 
 ## Intent
 
