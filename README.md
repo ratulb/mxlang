@@ -19,7 +19,8 @@ around:
 
 A workflow is a block of statements (or a graph of `<task>` blocks joined by
 `<next to="..."/>`), and `<xrules>` are reusable functions with named
-parameters and recursion:
+parameters and recursion (see [`docs/DESIGN.md`](docs/DESIGN.md) for the
+syntax rules):
 
 ```xml
 <workflow name="hello" version="1">
