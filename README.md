@@ -9,11 +9,11 @@ this runtime; none of them leak back into it.
 
 `mxlang` runs the workflow language: XML documents go in, and the only way out
 is an explicit effect request that the caller resolves. No sockets, no files
-unless a native asks for them, no hidden state. The promise the design is built
-around:
+unless a native asks for them, no hidden state.
 
-> Run my program. Tell me exactly what you're doing. Stop at the boundary and
-> ask before touching the outside world.
+> The interpreter runs your program and reports every step. It never touches
+> the outside world on its own - it parks an effect and waits for you to
+> resolve it.
 
 ## A program in thirty seconds
 
