@@ -1,70 +1,64 @@
 # mxlang
 
-**A pure, standalone Mojo interpreter for `Workflow` + `XRules` + `Effect`.**
+**The interpreter at the base of the mx stack.**
 
-`mxlang` executes the workflow language and nothing else: no actors, no
-services, no scheduler, no persistence, no database statements, and no hidden
-I/O. A document goes in, a machine steps it, and effects are explicit requests
-that the caller resolves. The tree/XML/JSON primitives come from
-[`mxtree`](https://github.com/ratulb/mxtree); this repo owns only interpretation.
+Two small pieces carry everything above them: [`mxtree`](https://github.com/ratulb/mxtree)
+owns the XML, JSON and canonical-form primitives, and `mxlang` owns
+interpretation. Actors, services, persistence and hosts are assembled on top of
+this runtime; none of them leak back into it.
 
-## Status
+`mxlang` runs the workflow language: XML documents go in, and the only way out
+is an explicit effect request that the caller resolves. No sockets, no files
+unless a native asks for them, no hidden state. The promise the design is built
+around:
 
-The target kernel has cut over. `Program` (units, symbols, entry, frozen op/
-native tables) and `Machine` (Activations, directives, scopes, effect parking,
-fuel, faults) are the engine; `Effect{kind,payload,seq}` is slim. `Workflow`
-and `XRule` are provider tag sets composed by `embedding_registry()`. The
-legacy `Frame`/`Control` engine, graph mode, the rules document, and `SEND`
-(owned by `mxloom`) are removed.
+> Run my program. Tell me exactly what you're doing. Stop at the boundary and
+> ask before touching the outside world.
 
-`pixi run test` runs 19 test suites plus the import guard (649 passed, 0 failed
-at the latest slice); `pixi run test-tasks` runs the 27-case task corpus. This
-repo is not cross-verified against `mxloom`; `mxcore/docs/VISION.md` is the
-normative target.
+## A program in thirty seconds
 
-## Quick start
-
-Requires Mojo ≥ 1.3.0 and [pixi](https://pixi.sh).
-
-```bash
-git clone https://github.com/ratulb/mxlang
-cd mxlang
-pixi install
-pixi run test
-```
-
-Run a workflow:
-
-```bash
-pixi run mxrun examples/hello.xml --data examples/hello_data.xml
-pixi run mxrun examples/gcd.xml --data examples/gcd_data.xml --rules examples/gcd_rules.xml
-```
-
-The runner prints one `<RESPONSE>` envelope on stdout:
+A workflow is a block of statements (or a graph of `<task>` blocks joined by
+`<next to="..."/>`), and `<xrules>` are reusable functions with named
+parameters and recursion:
 
 ```xml
-<RESPONSE status="SUCCESS" corr="">
-  <meta steps="13" expr="31"/>
-  <payload>
-    <result>6</result>
-  </payload>
-</RESPONSE>
+<workflow name="hello" version="1">
+  <SET path="greeting"><TEXT>hello</TEXT></SET>
+  <PRINT><CONCAT><GET path="greeting"/><TEXT>, </TEXT><GET path="name"/></CONCAT></PRINT>
+  <RETURN><GET path="greeting"/></RETURN>
+</workflow>
 ```
 
-## What is in scope
+Run against `<data><name>world</name></data>` and the payload is
+`hello, world`.
 
-| In scope | Out of scope |
-|---|---|
-| Parse and validate `<workflow>` / `<xrules>` | Actors, mailboxes, scheduling |
-| Execute statements, expressions, rules, graph nodes | Services and manifests |
-| Faults, `TRY`/`CATCH`/`FINALLY`, fuel, limits | Persistence and stores |
-| Explicit `<invoke>` effects and `EffectResult` | DB statements (`GET_DOCUMENT`, `PUT_DOCUMENT`, `SCAN`, `REFERRERS`, `TXN`) |
-| In-process native invokables (`Xml.*`, `Json.*`, `Fs.*`, `Env.Get`, `Rand.Int`, `Echo`) | Networking and hosts |
+```xml
+<xrules>
+  <xrule name="gcd" params="a b">
+    <IF>
+      <EQ><GET path="b"/><NUM>0</NUM></EQ>
+      <THEN><RETURN><GET path="a"/></RETURN></THEN>
+      <ELSE>
+        <CALL rule="gcd" into="r">
+          <ARG name="a"><GET path="b"/></ARG>
+          <ARG name="b"><MOD><GET path="a"/><GET path="b"/></MOD></ARG>
+        </CALL>
+        <RETURN><GET path="r"/></RETURN>
+      </ELSE>
+    </IF>
+  </xrule>
+</xrules>
+```
+
+`<xrule>` declarations may appear anywhere in a unit, including inside a task
+body; they are callable globally. `SEND` belongs to the actor provider, not the
+kernel.
 
 ## The machine
 
-`Machine` pins one immutable `Program`, owns a data document, and keeps a
-small VM state. It never performs I/O itself.
+`Machine` pins one immutable `Program` (units, symbols, entry point, frozen
+op/native tables), owns a data document, and keeps a small VM state. It never
+performs I/O itself.
 
 ```mojo
 from mxtree import XMLform
@@ -91,30 +85,23 @@ def main() raises:
     print(machine.steps)
 ```
 
-Run it:
-
-```bash
-pixi run mojo run -I . snippet.mojo
-```
-
 `Machine.run()` steps until completion, a fault, or an effect. A fault is kept
 in `machine.fault`; an effect is kept in `machine.pending_effect`. Read the
 pending request and call `machine.resume_effect(EffectResult)` or
 `machine.resume_fault(code, message)`.
 
-### Fuel and limits
-
-Limits are a `MachineLimits` value given at construction
-(`Machine(program, data, limits=MachineLimits(...))`): `fuel` (kernel steps),
-`max_call_depth` (activation stack), and `max_output_bytes` (emitted output).
-Fuel exhaustion stops the machine as `STATUS_SUSPENDED` with a `budget` fault;
-`run_slice(fuel)` tops up the budget and resumes it. Depth and output overflow
-fault as `depth` and `limit`.
+Limits are a `MachineLimits` value given at construction:
+`Machine(program, data, limits=MachineLimits(...))` with `fuel` (kernel
+steps), `max_call_depth` (activation stack) and `max_output_bytes` (emitted
+output). Fuel exhaustion stops the machine as `STATUS_SUSPENDED` with a
+`budget` fault; `run_slice(fuel)` tops up the budget and resumes it. Depth and
+output overflow fault as `depth` and `limit`.
 
 ## Effects
 
 Effects are the only way out of the interpreter. `<INVOKE_STATIC>` parks the
-machine with an `invoke` request; the caller resolves it with an `EffectResult`:
+machine with an `invoke` request; the caller resolves it with an
+`EffectResult`:
 
 ```mojo
 from mxtree import XMLform
@@ -146,44 +133,30 @@ def main() raises:
 
 `tools/mxrun.mojo` shows a complete in-process resolver: it dispatches the
 built-in invokable table, checks capabilities, and turns native errors into
-faults. There is no `<db>` request and no store in this repo.
+faults.
 
 ### Capabilities
 
-Capabilities are names (for example `pure`, `read`, `write`, `exec`). A
-registry collects declared/required names and `freeze()` assigns dense bits
+Capabilities are names (`pure`, `read`, `write`, `exec`, ...). A registry
+collects declared and required names and `freeze()` assigns dense bits
 deterministically; policy is checked against the frozen assignment at
-validation/load and dispatch time. `INVOKE_STATIC` requires the invoked
-native's declared capabilities. `NativeCtx(root)` confines filesystem natives
-to a root directory. See [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
+validation/load and at dispatch time. `INVOKE_STATIC` requires the invoked
+native's declared capabilities, and `NativeCtx(root)` confines filesystem
+natives to a root directory. See [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 
-## Rules and workflows
+The built-in natives are `Xml.parse`, `Xml.serialize`, `Json.parse`,
+`Json.stringify`, `Fs.read`, `Fs.write`, `Fs.exists`, `Env.get`, `Rand.int`
+and `Echo`.
 
-`XRules` are reusable functions with named parameters and recursion:
+## Extensions
 
-```xml
-<xrules>
-  <xrule name="gcd" params="a b">
-    <IF>
-      <EQ><GET path="b"/><NUM>0</NUM></EQ>
-      <THEN><RETURN><GET path="a"/></RETURN></THEN>
-      <ELSE>
-        <CALL rule="gcd" into="r">
-          <ARG name="a"><GET path="b"/></ARG>
-          <ARG name="b"><MOD><GET path="a"/><GET path="b"/></MOD></ARG>
-        </CALL>
-        <RETURN><GET path="r"/></RETURN>
-      </ELSE>
-    </IF>
-  </xrule>
-</xrules>
-```
-
-`<xrule>` declarations may appear anywhere in a unit, including inside a task
-body; they are callable globally. A workflow is either a block of statements or
-a graph of named `<task>` blocks joined by `<next to="..."/>` (see
-[`docs/DESIGN.md`](docs/DESIGN.md) §23). `SEND` belongs to the actor provider,
-not `mxlang`.
+The kernel knows nothing about databases, actors or LLM providers. Those live
+in `mxlang/extensions/` as independent provider tag sets - `<db>` statements,
+actor `<SEND>`, LLM invoke and tool invoke - each contributing its own tags,
+capability bits and fault subcodes to a `Registry`. The composition root merges
+them and freezes once. Nothing is global: providers are plain values built on
+demand. That is the extension mechanism proven against the kernel without
+changing it.
 
 ## XML views
 
@@ -204,53 +177,80 @@ operations over an element: `CHILDREN`, `DESCENDANTS`, `PARENTS`, `SELECT`,
 The final view is written as a carrier element under `into`; a terminal writes
 joined text instead.
 
-## Layout
+## Quick start
 
+Requires Mojo >= 1.3.0 and [pixi](https://pixi.sh).
+
+```bash
+git clone https://github.com/ratulb/mxlang
+cd mxlang
+pixi install
+pixi run test
 ```
-mxlang/            the interpreter package
-  activation_loop.mojo  Machine kernel loop
-  program.mojo      Program: units, symbols, entry, frozen tables
-  std_statements.mojo  standard statement tag set
-  target_exprs.mojo    standard expression tag set
-  workflow.mojo     Workflow provider (workflow/task/next)
-  xrule.mojo        XRule provider (xrule)
-  xml_tags.mojo     XML view pipeline provider
-  seq.mojo          shared sequence handlers
-  scope.mojo        scope table
-  op_spec.mojo      OpSpec contract
-  registry.mojo     Registry + FrozenRegistry
-  tag_ctx.mojo      TagCtx
-  unit.mojo         Unit, Symbol
-  activation.mojo   Activation
-  directive.mojo    Directive
-  unwind.mojo       UnwindStack
-  effect.mojo       Effect
-  natives.mojo      built-in invokables
-tasks/             27-case task corpus
-tests/             19 test suites + import guard
-tools/             mxrun, task runner, kernel benchmark
-examples/          runnable workflows and demos
+
+Run a workflow:
+
+```bash
+pixi run mxrun examples/hello.xml --data examples/hello_data.xml
+pixi run mxrun examples/gcd.xml --data examples/gcd_data.xml --rules examples/gcd_rules.xml
+```
+
+The runner prints one `<RESPONSE>` envelope on stdout:
+
+```xml
+<RESPONSE status="SUCCESS" corr="">
+  <meta steps="4"/>
+  <payload>
+    <result>hello</result>
+    <output>hello, world</output>
+  </payload>
+</RESPONSE>
 ```
 
 ## Tests
 
 ```bash
 pixi run test          # every suite + import guard
-pixi run test-tasks    # 27-case task corpus
+pixi run test-tasks    # the task corpus in tasks/
 pixi run test-snapshot # snapshot encode/decode round-trip
 pixi run bench-kernel  # step-throughput baseline
 pixi run precompile    # dist/mxlang.mojoc
 ```
 
-The suite covers values and arithmetic, paths, control flow, callables and
-scopes, validation and linking, faults and unwinding, effects, native tables,
-capabilities, XML views, program pinning, and snapshot round-trip.
+Test files are standalone `mojo run` programs with hand-written checks. New
+suites must be added to `pixi.toml`; the task corpus is MANIFEST-driven
+(`tasks/README.md`).
+
+## Layout
+
+```
+mxlang/                the interpreter package
+  activation_loop.mojo   Machine kernel loop
+  program.mojo           Program: units, symbols, entry, frozen tables
+  registry.mojo          Registry + FrozenRegistry
+  op_spec.mojo           OpSpec contract
+  standard.mojo          standard tag set + embedding_registry()
+  std_statements.mojo    standard statement tags
+  target_exprs.mojo      standard expression tags
+  workflow.mojo          Workflow provider (workflow/task/next)
+  xrule.mojo             XRule provider (xrule)
+  xml_tags.mojo          XML view pipeline provider
+  extensions/            provider tag sets outside the kernel (db, actor, llm, tool)
+  natives.mojo           built-in invokables
+  capability.mojo        capability names + policy
+  native_ctx.mojo        NativeCtx(root) sandbox
+  snapshot.mojo          durable machine snapshots
+tasks/                 task corpus (MANIFEST-driven)
+tests/                 test suites + import/kernel-seam guards
+tools/                 mxrun, task runner, kernel benchmark
+examples/              runnable workflows and demos
+```
 
 ## Dependencies
 
 `mxtree` is pinned in `pixi.toml` by git revision. It supplies `XMLform`,
-`Limits`, `data_limits`, `parse_json`, and `stringify_json`. The interpreter has
-no other Mojo dependency.
+`Limits`, `data_limits`, `parse_json`, and `stringify_json`. The interpreter
+has no other Mojo dependency.
 
 ## License
 
