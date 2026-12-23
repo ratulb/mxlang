@@ -91,6 +91,13 @@ in `machine.fault`; an effect is kept in `machine.pending_effect`. Read the
 pending request and call `machine.resume_effect(EffectResult)` or
 `machine.resume_fault(code, message)`.
 
+Code can be swapped between generations, but only at a boundary: a new
+`Program` is a new immutable generation, and a machine keeps the generation it
+pinned until it finishes (the shared handle keeps old code alive). Nothing
+mutates installed code mid-step - the host swaps by building a new `Program`
+and starting a new machine, and restoring a snapshot against changed code
+fails closed on the content hash and fingerprints.
+
 Limits are a `MachineLimits` value given at construction:
 `Machine(program, data, limits=MachineLimits(...))` with `fuel` (kernel
 steps), `max_call_depth` (activation stack) and `max_output_bytes` (emitted
