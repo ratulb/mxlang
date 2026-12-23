@@ -1,10 +1,11 @@
 # `mxlang::XRule`: the xrule provider tag set (target kernel).
 #
 # `<xrule name=... params=...>` is a callable declaration and may appear
-# anywhere in a unit, mixed with statements and expressions. There is no
-# `<xrules>` wrapper. `XRule` owns parameter validation and symbol collection;
-# the kernel knows none of it. A declaration encountered on an execution path is
-# a no-op; the same node runs its body only when `CALL` enters it.
+# anywhere in a unit, mixed with statements and expressions. `<xrules>` is an
+# optional container, typically the root of a standalone rules unit. `XRule`
+# owns parameter validation and symbol collection; the kernel knows none of
+# it. A declaration encountered on an execution path is a no-op; the same
+# node runs its body only when `CALL` enters it.
 from mxtree import XMLform
 
 from .activation import Activation

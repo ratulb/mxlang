@@ -6,6 +6,32 @@ between the kernel, the tags it dispatches to, and the providers that extend
 it. It describes the design as it stands; exact Mojo layouts are
 implementation details and the code is the final word.
 
+**Status:** pre-1.0. Section 13 is normative for behavior; exact tag spellings
+may still change.
+
+**Why this shape.** A program that can only leave through an explicit effect
+can be paused at any effect, saved as data, restored elsewhere, and replayed
+from recorded effect results. Everything below - the five-thing kernel, tags
+that own their behavior, frozen tables, content-hashed snapshots - exists to
+keep that property true.
+
+## Contents
+
+1. Scope
+2. Ownership: tags own behavior, the kernel coordinates
+3. The kernel
+4. The tag contract
+5. Program structure
+6. Activation and the unwind stack
+7. Loading a program
+8. The machine loop
+9. Effects, faults, capabilities
+10. Natives
+11. Snapshots
+12. Providers and extensions
+13. Workflow and xrule syntax
+14. Glossary
+
 ## 1. Scope
 
 `mxlang` is a small, standalone, pure, tag-driven program runtime:
@@ -28,6 +54,20 @@ Three layers share the work:
 | kernel | the loop, activations, scope, effect parking, fuel and faults |
 | tags | everything language-specific: statements, expressions, control flow, workflow and xrule structure |
 | providers | additional tag sets and effect kinds registered before the tables are frozen |
+
+Non-goals: no I/O in the kernel, no concurrency inside the kernel, no runtime
+plugin discovery, no `Machine.edit`, no `Dialect` or `TagSpec`, and no per-tag
+branches in the kernel.
+
+### What a host can rely on
+
+| Guarantee | Where it comes from | Test |
+|---|---|---|
+| No I/O or hidden global state in the interpreter | kernel invariants | `check-no-forbidden-imports`, `check-kernel-seam` |
+| A parked machine round-trips through a snapshot to the same observable state | section 11 | `tests/test_snapshot.mojo` |
+| Restore fails closed on any version, entry, fingerprint, content-hash or op mismatch | section 11 | `tests/test_snapshot.mojo` (fail-closed cases) |
+| Capability bits depend only on the declared names, not declaration order | section 5 | `tests/test_capability.mojo` |
+| The workflow language behaves as documented in section 13 | section 13 | `pixi run test-tasks` |
 
 ## 2. Ownership: tags own behavior, the kernel coordinates
 
@@ -168,7 +208,8 @@ Unit { tree, content_hash, kind, label, symbols, binding, kind_op }
 
 A `Symbol{name, kind, unit, node}` names something a unit defines. The
 `Program` collects them into a global callable table (`List[Callable]`).
-`workflow`, `xrules`, `xrule` and provider kinds are one callable family.
+`workflow`, the XRule unit (an `xrules` root or bare `xrule` declarations) and
+provider kinds are one callable family.
 Names are global: duplicates are a hard `link_check` error, a local and a
 global name may not collide, and there is no shadowing.
 
@@ -300,7 +341,9 @@ carry results back.
 
 ### `EffectSink`
 
-The sink lives on the host side, not in `mxlang`: the host submits effects and polls for results. In `mxloom` the scheduler and its DB/actor/HTTP executors fill that role. `mxlang` itself performs no I/O.
+The sink lives on the host side, not in `mxlang`: the host submits effects and
+polls for results. In a host such as `mxloom` the scheduler and its
+DB/actor/HTTP executors fill that role. `mxlang` itself performs no I/O.
 
 ### `Fault`
 
@@ -324,12 +367,13 @@ There are no kernel `CAP_*` constants - only names and their frozen bits.
 
 ## 10. Natives
 
-A native is a pure host function registered in the frozen `native_table` with
-a fingerprint. Pure natives run inline and charge fuel by input size. Anything
-that does I/O or is nondeterministic is an effect instead: `INVOKE_STATIC`
-parks the machine with an `invoke` request that the host resolves. The
-invokable table belongs to the host; the interpreter only knows the frozen
-native table.
+A native is a host function registered in the frozen `native_table` with a
+fingerprint. Pure natives - `Xml.parse`, `Xml.serialize`, `Json.parse`,
+`Json.stringify` - run inline and charge fuel by input size. Natives that
+reach the host - `Fs.read`, `Fs.write`, `Fs.exists`, `Env.get`, `Rand.int`,
+`Echo` - are effect invokables: `INVOKE_STATIC` parks the machine with an
+`invoke` request that the host resolves through its invokable table. The
+interpreter only knows the frozen native table.
 
 ## 11. Snapshots
 
@@ -348,7 +392,7 @@ The extensions in `mxlang/extensions/` are the working proof: `<db>`
 statements, actor `<SEND>`, LLM invoke and tool invoke are independent
 provider tag sets, each with its own tags, capability bits and fault
 subcodes. They are plain values built on demand and merged by the composition
-root - nothing is global. `mxloom` provides actors, `mxdb`/`mxdb-pg` provides
+root - nothing is global. `mxloom` provides actors, `mxdb-pg` provides
 database execution, and neither is a dependency of `mxlang`.
 
 ## 13. Workflow and xrule syntax
@@ -396,7 +440,8 @@ Declarations (`<xrule>`) may appear in either shape.
 
 ### `xrule`
 
-- There is no `<xrules>` wrapper. `<xrule name=... params=...>` may appear
+- `<xrules>` is an optional container, typically the root of a standalone
+  rules unit. It is not required: `<xrule name=... params=...>` may appear
   anywhere in a unit, including inside a task body, mixed with statements and
   expressions.
 - `<xrule>` is a declaration: on an execution path it is a no-op. Its body

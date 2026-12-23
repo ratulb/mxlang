@@ -1,15 +1,26 @@
 # mxlang
 
-**The interpreter at the base of the mx stack.**
+**A workflow interpreter that can stop, be saved, and continue somewhere
+else.**
 
-Two small pieces carry everything above them: [`mxtree`](https://github.com/ratulb/mxtree)
-owns the XML, JSON and canonical-form primitives, and `mxlang` owns
-interpretation. Actors, services, persistence and hosts are assembled on top of
-this runtime; none of them leak back into it.
+`mxlang` runs programs written as XML. It does no I/O of its own: the only way
+out of a running program is an explicit *effect* request, which the interpreter
+parks and the caller resolves. That one rule gives you three properties:
 
-`mxlang` runs the workflow language: XML documents go in, and the only way out
-is an explicit effect request that the caller resolves. No sockets, no files
-unless a native asks for them, no hidden state.
+- **Resumable.** A machine parked on an effect can be encoded to a snapshot,
+  restored in another process against an equivalent program, and continued.
+  Restore fails closed if the code, tag tables or fingerprints changed.
+- **Replayable.** Everything the outside world contributes arrives as an effect
+  result, so a host that records those results is designed to be able to feed
+  them back and get the same run again.
+- **Bounded.** Fuel, call depth and output size are limits you set when you
+  build the machine. Running out suspends it with a typed `budget` fault; it
+  never hangs the host.
+
+It is the interpreter at the base of a small stack.
+[`mxtree`](https://github.com/ratulb/mxtree) supplies the XML, JSON and
+canonical-form primitives underneath; actors, services, persistence and hosts
+are assembled on top, and none of them leak back into this package.
 
 > The interpreter runs your program and reports every step. It never touches
 > the outside world on its own - it parks an effect and waits for you to
@@ -18,9 +29,8 @@ unless a native asks for them, no hidden state.
 ## A program in thirty seconds
 
 A workflow is a block of statements (or a graph of `<task>` blocks joined by
-`<next to="..."/>`), and `<xrules>` are reusable functions with named
-parameters and recursion (see [`docs/DESIGN.md`](docs/DESIGN.md) for the
-syntax rules):
+`<next to="..."/>`). Reusable functions are `<xrule>`s with named parameters,
+recursion included.
 
 ```xml
 <workflow name="hello" version="1">
@@ -30,8 +40,7 @@ syntax rules):
 </workflow>
 ```
 
-Run against `<data><name>world</name></data>` and the payload is
-`hello, world`.
+Run against `<data><name>world</name></data>`, the output is `hello, world`.
 
 ```xml
 <xrules>
@@ -51,15 +60,15 @@ Run against `<data><name>world</name></data>` and the payload is
 </xrules>
 ```
 
-`<xrule>` declarations may appear anywhere in a unit, including inside a task
-body; they are callable globally. `SEND` belongs to the actor provider, not the
-kernel.
+`<xrules>` is an optional container - typically the root of a standalone rules
+unit - and `<xrule>` declarations may appear anywhere in a unit, including
+inside a task body; they are callable globally. The full syntax rules are in
+[`docs/DESIGN.md`](docs/DESIGN.md#13-workflow-and-xrule-syntax).
 
 ## The machine
 
 `Machine` pins one immutable `Program` (units, symbols, entry point, frozen
-op/native tables), owns a data document, and keeps a small VM state. It never
-performs I/O itself.
+op/native tables), owns a data document, and keeps a small VM state.
 
 ```mojo
 from mxtree import XMLform
@@ -87,74 +96,87 @@ def main() raises:
 ```
 
 `Machine.run()` steps until completion, a fault, or an effect. A fault is kept
-in `machine.fault`; an effect is kept in `machine.pending_effect`. Read the
-pending request and call `machine.resume_effect(EffectResult)` or
-`machine.resume_fault(code, message)`.
+in `machine.fault`; an effect in `machine.pending_effect`.
 
-Code can be swapped between generations, but only at a boundary: a new
-`Program` is a new immutable generation, and a machine keeps the generation it
-pinned until it finishes (the shared handle keeps old code alive). Nothing
-mutates installed code mid-step - the host swaps by building a new `Program`
-and starting a new machine, and restoring a snapshot against changed code
-fails closed on the content hash and fingerprints.
+Code is replaced only at a boundary. A new `Program` is a new immutable
+generation; a running machine keeps the one it pinned (the shared handle keeps
+old code alive until its last user releases it). There is no edit mid-step.
 
-Limits are a `MachineLimits` value given at construction:
-`Machine(program, data, limits=MachineLimits(...))` with `fuel` (kernel
-steps), `max_call_depth` (activation stack) and `max_output_bytes` (emitted
-output). Fuel exhaustion stops the machine as `STATUS_SUSPENDED` with a
-`budget` fault; `run_slice(fuel)` tops up the budget and resumes it. Depth and
-output overflow fault as `depth` and `limit`.
+### Limits
 
-## Effects
+`Machine(program, data, limits=MachineLimits(...))` takes `fuel` (kernel
+steps), `max_call_depth` and `max_output_bytes`. Fuel exhaustion stops the
+machine as `STATUS_SUSPENDED` with a `budget` fault; `run_slice(fuel)` tops the
+budget up and resumes it. Depth and output overflow fault as `depth` and
+`limit`.
 
-Effects are the only way out of the interpreter. `<INVOKE_STATIC>` parks the
-machine with an `invoke` request; the caller resolves it with an
-`EffectResult`:
+## Stop, save, continue
+
+`<INVOKE_STATIC>` is how a program asks for something outside itself. The
+machine parks with a pending request; you decide what happens next. Because
+nothing else is in flight, the parked state can be written out and restored
+elsewhere:
 
 ```mojo
 from mxtree import XMLform
 from mxlang import (
-    Machine,
-    EffectResult,
-    Program,
-    Value,
-    STATUS_EFFECT,
-    STATUS_RUNNING,
-    embedding_registry,
+    STATUS_DONE, STATUS_EFFECT, Echo, EffectResult, Machine, Program, Value,
+    embedding_authoring_registry,
 )
+from mxlang.snapshot import decode_machine_snapshot, encode_machine_snapshot
+
+def build() raises -> Program:
+    var sources = List[XMLform]()
+    sources.append(XMLform.parse(
+        "<workflow name='order' version='1'>"
+        "<SET path='x'><NUM>10</NUM></SET>"
+        "<INVOKE_STATIC name='Echo' into='r'><TEXT>&lt;p&gt;hi&lt;/p&gt;</TEXT></INVOKE_STATIC>"
+        "<SET path='y'><GET path='r'/></SET>"
+        "</workflow>"
+    ))
+    var registry = embedding_authoring_registry()
+    registry.register_native[Echo]()
+    return Program(sources^, registry.freeze())
 
 def main() raises:
-    var sources = List[XMLform]()
-    sources.append(XMLform.parse("<workflow name='e' version='1'/>"))
-    var program = Program(sources^, embedding_registry())
+    # Process one: run until the program needs the outside world.
+    var program = build()
     var machine = Machine(program^, XMLform.parse("<data/>"))
-    while machine.status == STATUS_RUNNING or machine.status == STATUS_EFFECT:
-        if machine.status == STATUS_EFFECT:
-            var request = machine.pending_effect.value().payload
-            _ = request
-            # Look at request, decide what to do, then resume:
-            machine.resume_effect(EffectResult.from_value(Value.from_text("done")))
-        else:
-            machine.run()
-    print(machine.status)
+    machine.run()
+    print(machine.status == STATUS_EFFECT)            # True: parked
+    var saved = encode_machine_snapshot(machine).toString()
+
+    # Process two, later: rebuild the same program, restore, resolve, finish.
+    var restored = decode_machine_snapshot(build(), XMLform.parse(saved))
+    restored.resume_effect(EffectResult.from_value(Value.from_text("done")))
+    print(restored.status == STATUS_DONE)             # True
+    print(restored.data().toString())
 ```
 
-`tools/mxrun.mojo` shows a complete in-process resolver: it dispatches the
+Change the program between the two steps and `decode_machine_snapshot` raises
+instead of resuming: snapshots record content hashes and node ids, never op
+ids, so restore rebinds the code and fails closed on any mismatch.
+
+## Effects and natives
+
+`tools/mxrun.mojo` is a complete in-process resolver: it dispatches the
 built-in invokable table, checks capabilities, and turns native errors into
 faults.
+
+Pure natives - `Xml.parse`, `Xml.serialize`, `Json.parse`, `Json.stringify` -
+run inline. Natives that reach the host - `Fs.read`, `Fs.write`, `Fs.exists`,
+`Env.get`, `Rand.int`, `Echo` - park the machine as effects, which the host
+resolves through its invokable table.
 
 ### Capabilities
 
 Capabilities are names (`pure`, `read`, `write`, `exec`, ...). A registry
 collects declared and required names and `freeze()` assigns dense bits
-deterministically; policy is checked against the frozen assignment at
-validation/load and at dispatch time. `INVOKE_STATIC` requires the invoked
-native's declared capabilities, and `NativeCtx(root)` confines filesystem
-natives to a root directory. See [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
-
-The built-in natives are `Xml.parse`, `Xml.serialize`, `Json.parse`,
-`Json.stringify`, `Fs.read`, `Fs.write`, `Fs.exists`, `Env.get`, `Rand.int`
-and `Echo`.
+deterministically; policy is checked against the frozen assignment at load and
+at dispatch. `INVOKE_STATIC` requires the invoked native's declared
+capabilities, and `NativeCtx(root)` confines filesystem natives to a root
+directory (an absolute path is accepted only if it resolves inside the root).
+See [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md).
 
 ## Extensions
 
@@ -162,9 +184,7 @@ The kernel knows nothing about databases, actors or LLM providers. Those live
 in `mxlang/extensions/` as independent provider tag sets - `<db>` statements,
 actor `<SEND>`, LLM invoke and tool invoke - each contributing its own tags,
 capability bits and fault subcodes to a `Registry`. The composition root merges
-them and freezes once. Nothing is global: providers are plain values built on
-demand. That is the extension mechanism proven against the kernel without
-changing it.
+them and freezes once. Nothing is global.
 
 ## XML views
 
@@ -187,7 +207,7 @@ joined text instead.
 
 ## Quick start
 
-Requires Mojo >= 1.3.0 and [pixi](https://pixi.sh).
+Requires Mojo >= 1.3.0 and [pixi](https://pixi.sh) (tested with pixi 0.87.0).
 
 ```bash
 git clone https://github.com/ratulb/mxlang
@@ -229,6 +249,19 @@ Test files are standalone `mojo run` programs with hand-written checks. New
 suites must be added to `pixi.toml`; the task corpus is MANIFEST-driven
 (`tasks/README.md`).
 
+## Status
+
+Pre-1.0. The interpreter is exercised by the suites above and by the runtime
+built on it, but the API and the exact tag spellings may still change, and
+there are no releases yet. It is a library for hosts that own their effects,
+not a standalone service.
+
+## Docs
+
+- [`docs/DESIGN.md`](docs/DESIGN.md) - how the interpreter is put together and
+  the contracts it honors.
+- [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) - the capability model.
+
 ## Layout
 
 ```
@@ -241,7 +274,7 @@ mxlang/                the interpreter package
   std_statements.mojo    standard statement tags
   target_exprs.mojo      standard expression tags
   workflow.mojo          Workflow provider (workflow/task/next)
-  xrule.mojo             XRule provider (xrule)
+  xrule.mojo             XRule provider (xrules/xrule)
   xml_tags.mojo          XML view pipeline provider
   extensions/            provider tag sets outside the kernel (db, actor, llm, tool)
   natives.mojo           built-in invokables
@@ -262,4 +295,4 @@ has no other Mojo dependency.
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
