@@ -64,7 +64,7 @@ policy that names one, is a hard error at freeze.
 - **Effect emission:** a tag or native that needs a capability checks the
   machine's frozen policy before parking an effect.
 - **Scheduler:** behavior, endpoint, invoke, and DB grants are checked against
-  the actor's allowed set (`mxcore/mxcore/actors.mojo`).
+  the actor's allowed set (`mxloom/actors.mojo`).
 - **Host boundary:** the service manifest, DB schema/document grants, and HTTP
   peer identity are checked again where I/O actually happens.
 
@@ -131,7 +131,7 @@ rebuilt from names on every boot, so no old bit value is ever reinterpreted.
 If a future store needs a mask, it must store names or a versioned,
 deterministic mapping.
 
-## Current limits and direction
+## Limits
 
 - Names are global and reserved; a host either supports a name or rejects it
   explicitly.
