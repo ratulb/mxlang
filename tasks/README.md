@@ -1,6 +1,6 @@
 # Task corpus primer
 
-This directory contains small, self-contained programs in the mxcore XML
+This directory contains small, self-contained programs in the mxlang XML
 workflow language. Each subdirectory is one task with `program.xml`,
 `input.xml`, optional `rules.xml`, and `expected.xml`.
 

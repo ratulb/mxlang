@@ -5,3 +5,4 @@ dist/
 *.bin
 build/
 tests/golden/sandbox_probe.txt
+.env
