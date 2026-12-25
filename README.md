@@ -238,7 +238,7 @@ The runner prints one `<RESPONSE>` envelope on stdout:
 ## Tests
 
 ```bash
-pixi run test          # every suite + import guard
+pixi run test          # every suite + import/kernel-seam guards
 pixi run test-tasks    # the task corpus in tasks/
 pixi run test-snapshot # snapshot encode/decode round-trip
 pixi run bench-kernel  # step-throughput baseline
@@ -282,8 +282,8 @@ mxlang/                the interpreter package
   native_ctx.mojo        NativeCtx(root) sandbox
   snapshot.mojo          durable machine snapshots
 tasks/                 task corpus (MANIFEST-driven)
-tests/                 test suites + import/kernel-seam guards
-tools/                 mxrun, task runner, kernel benchmark
+tests/                 test suites
+tools/                 mxrun, task runner, kernel benchmark, import/kernel-seam guards
 examples/              runnable workflows and demos
 ```
 
