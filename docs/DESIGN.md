@@ -44,8 +44,10 @@ keep that property true.
 It is not a service, an actor system, a database client, or a persistence
 layer. Providers and hosts supply those around it: `mxloom` assembles actors
 and services, `mxdb-pg` executes database effects, `mx-http` moves bytes, and
-`mxpersist` defines the storage contracts. Inside `mxlang` there are no actor,
-database, or persistence symbols - only interpretation.
+`mxpersist` defines the storage contracts. In the kernel there are no actor,
+database, or persistence symbols - only interpretation; the extension tag sets
+under `mxlang/extensions/` name them, and the kernel-seam guard
+(`check-kernel-seam`) keeps them out of the kernel.
 
 Three layers share the work:
 
@@ -140,8 +142,8 @@ ordering.
 
 A tag that does not implement an operation behaves as the correct noop for
 that phase: success for `validate`, `DONE` for `exec`, `enter` and `resume`,
-and `PASS` for `unwind`. A noop `eval` never fabricates a value - `eval` is
-simply not called outside expression position.
+and `PASS` for `unwind`. The default noop `eval` returns an empty `Value`;
+`eval` is simply not called outside expression position.
 
 ### `Directive`
 
@@ -180,8 +182,9 @@ Inside `FINALLY`:
 - a fault replaces the in-flight unwind;
 - `FINALLY` still runs in every case.
 
-`CATCH` matches on `code=` or `subcode=`. A fault is attributed to the
-innermost `PUSH` node.
+`CATCH` matches on `code=` or `subcode=`. The machine records the fault's
+code, subcode and step (`Fault` also carries node/tag/line fields, populated
+by `make_fault` for embedders rather than by the loop's error path).
 
 ## 5. Program structure
 
@@ -210,8 +213,9 @@ A `Symbol{name, kind, unit, node}` names something a unit defines. The
 `Program` collects them into a global callable table (`List[Callable]`).
 `workflow`, the XRule unit (an `xrules` root or bare `xrule` declarations) and
 provider kinds are one callable family.
-Names are global: duplicates are a hard `link_check` error, a local and a
-global name may not collide, and there is no shadowing.
+Callable names are global across the program: duplicates are a hard
+`link_check` error. Value scopes are separate: they are lexical chains, so an
+inner binding shadows outer ones during lookup.
 
 ### `Program`
 
@@ -234,13 +238,17 @@ root of the first unit.
 effect kinds, capabilities and native callables. Providers add to it; then
 `freeze()` produces the immutable `FrozenRegistry`:
 
-1. normalize and sort;
-2. reject duplicate tags, unit kinds, effect kinds and capabilities;
-3. assign dense op ids;
-4. assign capability bits in sorted name order;
-5. build `op_table` and `op_entries`;
-6. build `native_table`;
-7. compute `op_fingerprint`, `native_fingerprint`, `effect_fingerprint`.
+1. normalize and sort the op specs by tag (positions in the sorted table are
+   the dense op ids);
+2. reject duplicate tags; effect names union instead (a name is the effect
+   identity, so re-registering one returns the existing id);
+3. assign capability bits in sorted name order (a duplicate declaration
+   within one set is a hard error; the same name declared by two providers
+   is still one global name, one bit);
+4. build `op_table` and `op_entries`;
+5. build `native_table` (duplicate native names are rejected), checking each
+   native's capabilities are declared;
+6. compute `op_fingerprint`, `native_fingerprint`, `effect_fingerprint`.
 
 `FrozenRegistry` carries `op_table`, `op_entries`, `native_table`, the three
 fingerprints, the frozen capability assignment (`allowed_caps`), the effect
@@ -272,8 +280,8 @@ Activation { op, node, unit, cursor, s0, s1, s2, scope }
 node id in `unit`, `cursor` is the child index, `s0..s2` are integer scratch
 owned by the tag, and `scope` is a handle into the scope table. The record is
 fixed size and contains no strings, values or faults. A provider that needs
-more integer state uses the blob escape hatch keyed by activation rather than
-widening the kernel record.
+more state than `s0..s2` uses the `TagCtx` blob escape hatch - a blob index
+held in activation scratch - rather than widening the kernel record.
 
 The kernel also owns the in-flight unwind:
 
@@ -289,12 +297,15 @@ not tag-specific.
 Loading is a fixed pipeline with no central special cases:
 
 1. **Parse** each source once into `XMLform`.
-2. **Resolve references** - callables, task names, unit kinds, globals,
-   `CALL` targets, native invokables.
-3. **Validate** each construct with its tag's `validate`.
-4. **Link check** - arity, parameter names, target existence, duplicate
-   symbols, local/global collisions.
-5. **Bind** each node to its frozen op id and each callable to a global symbol.
+2. **Bind** each node to its frozen op id (`link_and_validate` per unit).
+3. **Validate** each construct with its tag's `validate` (native invokables
+   are bound and capability-checked here, at `INVOKE_STATIC` validation).
+4. **Collect symbols** - named unit roots plus each frozen `symbol_sources`
+   hook (for example the whole-tree `xrule` collector); task names are a
+   workflow-runtime concern, resolved when the workflow is entered.
+5. **Link check** - duplicate global callable names and symbol target
+   integrity. (`CALL` target existence and `xrule` parameter binding are
+   checked when the construct is entered, not here.)
 6. **Select the entry** - an explicit argument, or the default policy.
 
 The registry is frozen before binding. Unknown tags, malformed attributes and
@@ -305,10 +316,11 @@ missing references are static faults - there is no runtime fallback.
 One step:
 
 1. peek the current activation;
-2. if it is starting, call `enter`;
+2. a newly reached node starts with `exec`; an `exec` that answers `STAY`
+   opens an activation, and `enter` then runs to start it;
 3. if a child or effect finished, call `resume`;
-4. apply the returned `Directive`;
-5. charge fuel and check limits;
+4. charge one unit of fuel for the step and check limits;
+5. apply the returned `Directive`;
 6. on `RAISE`, run the unwind;
 7. an uncaught `Fault` ends the run.
 
@@ -352,10 +364,11 @@ Fault { code, subcode, message, detail, line, col, tag, node, step }
 ```
 
 Base codes are fixed: `type`, `arith`, `path`, `native`, `user`, `static`,
-`budget`, `limit`, `state`, `denied`, `rule`, `depth`. Base codes are
-catchable; `CATCH` matches `code=` or `subcode=`. Extensions own their
-subcodes, never new base codes. There is no fault-kind registry and no silent
-failure.
+`budget`, `limit`, `state`, `denied`, `rule`, `depth`. Five of them are
+catchable - `type`, `arith`, `path`, `native`, `user`; a `CATCH` naming any
+other base code fails validation as uncatchable. `CATCH` matches `code=` or
+`subcode=`. Extensions own their subcodes, never new base codes. There is no
+fault-kind registry and no silent failure.
 
 ### Capabilities
 
@@ -369,7 +382,7 @@ There are no kernel `CAP_*` constants - only names and their frozen bits.
 
 A native is a host function registered in the frozen `native_table` with a
 fingerprint. Pure natives - `Xml.parse`, `Xml.serialize`, `Json.parse`,
-`Json.stringify` - run inline and charge fuel by input size. Natives that
+`Json.stringify` - run inline (charged as part of the invoking step). Natives that
 reach the host - `Fs.read`, `Fs.write`, `Fs.exists`, `Env.get`, `Rand.int`,
 `Echo` - are effect invokables: `INVOKE_STATIC` parks the machine with an
 `invoke` request that the host resolves through its invokable table. The
@@ -377,16 +390,19 @@ interpreter only knows the frozen native table.
 
 ## 11. Snapshots
 
-A snapshot stores each unit's content hash plus node ids - never op ids, bit
-positions or hook identity. Restore rebinds the program, verifies the
-fingerprints, decodes the unwind stack and reconstructs the scope table. It
-fails closed on any mismatch. There is no `Machine.edit`.
+A snapshot stores one program identity hash over the unit content hashes,
+the three fingerprints, the entry and the global symbols, plus activations
+by unit and node id - never op ids, bit positions or hook identity. Restore
+rebinds the program, verifies the version, entry, fingerprints and content
+hash, decodes the unwind stack and reconstructs the scope table. It fails
+closed on any mismatch. There is no `Machine.edit`.
 
 ## 12. Providers and extensions
 
 A provider contributes `OpSpec` rows and effect kinds to the registry, which
-merges them with hard duplicate checks and freezes once. Extending the
-language never touches the kernel, the machine or the grammar.
+merges them and freezes once (duplicate tags and native names fail closed;
+effect names and capability names union - one global name, one identity).
+Extending the language never touches the kernel, the machine or the grammar.
 
 The extensions in `mxlang/extensions/` are the working proof: `<db>`
 statements, actor `<SEND>`, LLM invoke and tool invoke are independent
@@ -410,14 +426,14 @@ tag sets. Behaviour is normative; exact spellings may still evolve.
 
 ### Workflow shapes
 
-Two shapes, never mixed:
+Two shapes, decided by whether any task exists:
 
 - **Block workflow** (no tasks): executable children are statements.
-- **Task graph** (any task): executable top-level children are tasks only and
-  the entry selects a task.
+- **Task graph** (any task): only tasks execute and the entry selects a task;
+  other top-level executable children are skipped, not run, and not an error.
 
-Executable statements and tasks in the same workflow are a static error.
-Declarations (`<xrule>`) may appear in either shape.
+Declarations (`<xrule>`) may appear in either shape and are still collected
+as symbols.
 
 ### Entry
 
