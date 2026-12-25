@@ -75,8 +75,8 @@ I/O at the next.
 
 - **`mxlang`** owns the vocabulary: names, the set type, the deterministic
   assignment, and the predicate (`mxlang/capability.mojo`).
-- **The assembly host** (`mxhost`, `mxrun`, tests) owns policy: which
-  capabilities are granted in this run or for this service.
+- **The assembly host** (`tools/mxrun.mojo`, tests, and embedding hosts)
+  owns policy: which capabilities are granted in this run or for this service.
 - **Extensions** declare extra names. For example, a DB extension declares
   `db-read` and `db-write`.
 - **`mx-http`** owns transport identity (bearer tokens, node names). The host
