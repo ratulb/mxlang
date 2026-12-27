@@ -22,8 +22,10 @@ It is the interpreter at the base of a small stack.
 canonical-form primitives underneath; actors, services, persistence and hosts
 are assembled on top, and none of them leak back into this package. One such
 host is [`mxloom`](https://github.com/ratulb/mxloom), which builds its actor
-runtime on `mxlang` — but everything in this README is about `mxlang` itself:
-how to run it, write programs for it, and embed it in a host of your own.
+runtime for agentic workflows on `mxlang` — where a program, its data and
+its messages are all the same shape, `XMLform` trees from `mxtree` — but
+everything in this README is about `mxlang` itself: how to run it, write
+programs for it, and embed it in a host of your own.
 
 > The interpreter runs your program and reports every step. It never touches
 > the outside world on its own — it parks an effect and waits for you to
