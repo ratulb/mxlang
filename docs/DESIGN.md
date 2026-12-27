@@ -12,20 +12,20 @@ keep that property true.
 
 ## Contents
 
-1. Scope
-2. Ownership: tags own behavior, the kernel coordinates
-3. The kernel
-4. The tag contract
-5. Program structure
-6. Activation and the unwind stack
-7. Loading a program
-8. The machine loop
-9. Effects, faults, capabilities
-10. Natives
-11. Snapshots
-12. Providers and extensions
-13. Workflow and xrule syntax
-14. Glossary
+1. [Scope](#1-scope)
+2. [Ownership: tags own behavior, the kernel coordinates](#2-ownership-tags-own-behavior-the-kernel-coordinates)
+3. [The kernel](#3-the-kernel)
+4. [The tag contract](#4-the-tag-contract)
+5. [Program structure](#5-program-structure)
+6. [Activation and the unwind stack](#6-activation-and-the-unwind-stack)
+7. [Loading a program](#7-loading-a-program)
+8. [The machine loop](#8-the-machine-loop)
+9. [Effects, faults, capabilities](#9-effects-faults-capabilities)
+10. [Natives](#10-natives)
+11. [Snapshots](#11-snapshots)
+12. [Providers and extensions](#12-providers-and-extensions)
+13. [Workflow and xrule syntax](#13-workflow-and-xrule-syntax)
+14. [Glossary](#14-glossary)
 
 **How to read this document.** Sections 1-4: concepts. Sections 5-8: loading
 and execution. Sections 9-12: host contracts (effects, faults, natives,
