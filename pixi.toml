@@ -53,9 +53,11 @@ test-extension-faults-caps = "mojo run -I . tests/test_extension_faults_caps.moj
 test-external-provider = "mojo run -I . tests/test_external_provider.mojo"
 check-no-forbidden-imports = "python3 tools/check_imports.py"
 check-kernel-seam = "python3 tools/check_kernel_seam.py"
+check-tag-reference = "python3 tools/check_tag_reference.py"
+gen-tag-reference = "mojo run -I . tools/gen_tag_reference.mojo"
 test-tasks = "mojo run -I . tools/task_runner.mojo"
 tasks-update = "mojo run -I . tools/task_runner.mojo --update"
-test = { depends-on = ["test-conformance", "test-capability", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-native-table", "test-native-ctx", "test-generation", "test-xml-tags", "test-snapshot", "test-extension-registry", "test-extension-db", "test-extension-actor", "test-extension-llm", "test-extension-faults-caps", "test-external-provider", "check-no-forbidden-imports", "check-kernel-seam"] }
+test = { depends-on = ["test-conformance", "test-capability", "test-language", "test-op-spec-registry", "test-callable", "test-bind", "test-link-check", "test-tag-ctx", "test-link-unit", "test-activation-loop", "test-program", "test-scope", "test-workflow", "test-xrule", "test-target-invoke", "test-native-table", "test-native-ctx", "test-generation", "test-xml-tags", "test-snapshot", "test-extension-registry", "test-extension-db", "test-extension-actor", "test-extension-llm", "test-extension-faults-caps", "test-external-provider", "check-no-forbidden-imports", "check-kernel-seam", "check-tag-reference"] }
 mxrun = "mojo run -I . tools/mxrun.mojo"
 bench-kernel = "mojo run -I . tools/bench_kernel.mojo"
 precompile = "mkdir -p dist && mojo precompile mxlang -o dist/mxlang.mojoc"
