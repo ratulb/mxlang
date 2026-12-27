@@ -21,21 +21,14 @@ It is the interpreter at the base of a small stack.
 [`mxtree`](https://github.com/ratulb/mxtree) supplies the XML, JSON and
 canonical-form primitives underneath; actors, services, persistence and hosts
 are assembled on top, and none of them leak back into this package. One such
-host is [`mxloom`](https://github.com/ratulb/mxloom), which builds its actor
+host is `mxloom`, which builds its actor
 runtime for agentic workflows on `mxlang` — where a program, its data and
 its messages are all the same shape, `XMLform` trees from `mxtree` — but
 everything in this README is about `mxlang` itself: how to run it, write
 programs for it, and embed it in a host of your own.
 
-> The interpreter runs your program and reports every step. It never touches
-> the outside world on its own — it parks an effect and waits for you to
-> resolve it.
-
-If you just want to run a workflow, read the next
-two sections and the Quick start. If you want to *write* workflows, continue
-to "Writing a workflow." If you want to *embed* the interpreter or *extend*
-the language, read "The machine" onward. Readers in a hurry can follow the
-reading map at the end, which says what to skip.
+Run it first in the Quick start; "Writing a workflow" below covers the
+language, and "The machine" the interpreter underneath.
 
 `mxlang` is a library for hosts that own their
 effects, not a standalone service: there is no server to deploy, no database
@@ -126,8 +119,7 @@ rules unit — and `<xrule>` declarations may appear anywhere in a unit,
 including inside a task body; they are callable globally. The full syntax
 rules are in [`docs/DESIGN.md`](docs/DESIGN.md#13-workflow-and-xrule-syntax).
 
-**If you only want to run workflows**, you have everything you need to start:
-make it bigger with the next sections when you are ready.
+**If you only want to run workflows**, you have everything you need to start.
 
 ## Quick start
 
@@ -167,9 +159,9 @@ language, then the machine underneath it.
 
 ## Writing a workflow
 
-If the thirty-second tour whetted your appetite, this section is the
-five-minute version of the language. [`tasks/README.md`](tasks/README.md) is
-the fuller primer, and `DESIGN.md §13` is normative where they differ.
+This section is the five-minute version of the language.
+[`tasks/README.md`](tasks/README.md) is the fuller primer, and `DESIGN.md §13`
+is normative where they differ.
 
 ### Reading the hello program, tag by tag
 
@@ -370,7 +362,7 @@ def main() raises:
     var restored = decode_machine_snapshot(build(), XMLform.parse(saved))
     restored.resume_effect(EffectResult.from_value(Value.from_text("done")))
     print(restored.status == STATUS_DONE)             # True
-    print(restored.data().toString())
+    print(restored.data().toString())             # <data><x>10</x><r>done</r><y>done</y></data>
 ```
 
 Change the program between the two steps and `decode_machine_snapshot`
@@ -378,6 +370,11 @@ raises instead of resuming: snapshots identify the program by content
 hashes and node ids, restore rebinds the code from a freshly built
 `Program` (any stored op ids are rechecked against the binding, never
 trusted), and fails closed on any mismatch.
+
+`Echo` is the toy case. The same park/resume applies to `Fs.read` —
+capability-gated, see [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) — and to
+any invokable a host registers itself: to the machine, a built-in native and
+your own are the same shape.
 
 A snapshot is one way to make a parked machine durable. A host with its own
 journal may instead record each effect and its result as the run proceeds,
@@ -468,8 +465,7 @@ suites must be added to `pixi.toml`; the task corpus is MANIFEST-driven
 
 Pre-1.0. The interpreter is exercised by the suites above and by the
 runtime built on it, but the API and the exact tag spellings may still
-change, and there are no releases yet. It is a library for hosts that own
-their effects, not a standalone service.
+change, and there are no releases yet.
 
 ## Reading map and glossary
 
@@ -480,72 +476,29 @@ their effects, not a standalone service.
 - [`tasks/README.md`](tasks/README.md) — the language primer and the
   27-case task corpus format.
 
-Glossary: **unit** (one prepared XML source), **program** (all units linked
-with symbols, entry and frozen tables), **generation** (one immutable
-program), **op** (one tag's frozen table entry), **effect** (a parked
-request for the outside world), **fault** (a typed failure), **parked** (a
-machine stopped at an effect boundary, ready to save or resume).
+Glossary: **effect**, **fault**, **generation** and **unit** are defined in
+"Five words" above. **Program** — all units linked with symbols, entry and
+frozen tables. **Op** — one tag's frozen table entry. **Parked** — a machine
+stopped at an effect boundary, ready to save or resume.
 
 ## Layout
 
 ```text
-mxlang/                  the interpreter package
-  __init__.mojo          public surface (flat re-exports)
-  -- kernel core --
-  activation_loop.mojo   Machine kernel loop
-  activation.mojo        Activation record (fixed-size VM frame)
-  directive.mojo         tag -> kernel step results
-  unwind.mojo            RETURN/BREAK/CONTINUE/FAULT unwind stack
-  tag_ctx.mojo           TagCtx: scope, paths, blobs, effect plumbing
-  scope.mojo             lexical scope/value table
-  limits.mojo            MachineLimits (fuel, depth, output)
-  fault.mojo             Fault + base codes, catchability
-  effect.mojo            Effect request record
-  effect_result.mojo     EffectResult / EffectPart back to the machine
-  code_view.mojo         CodeHandle/CodeView pinning a Program
-  -- loading & registries --
-  program.mojo           Program: units, symbols, entry, frozen tables
-  unit.mojo              Unit + Symbol records
-  callable.mojo          global callable identity
-  bind.mojo              node -> op binding lookup
-  link_unit.mojo         per-unit linking
-  link_check.mojo        duplicate-symbol check
-  validate_unit.mojo     load-time validation pipeline
-  registry.mojo          Registry + FrozenRegistry (freeze, fingerprints)
-  op_spec.mojo           OpSpec contract (the six tag operations)
-  composition.mojo       merge_registries (composition root)
-  -- values, paths, capabilities, natives --
-  numbers.mojo           Value/Number, checked arithmetic
-  paths.mojo             path parsing and document addressing
-  common.mojo            shared constants and helpers
-  capability.mojo        capability names + policy, frozen bits
-  invokables.mojo        InvokableTable, NativeSpec
-  native.mojo            Native marker
-  native_ctx.mojo        NativeCtx(root) sandbox
-  natives.mojo           built-in invokables
-  -- standard tags --
-  standard.mojo          embedding_registry() composition
-  std_statements.mojo    standard statement tags
-  target_exprs.mojo      standard expression tags
-  target_invoke.mojo     INVOKE_STATIC
-  workflow.mojo          Workflow provider (workflow/task/next)
-  xrule.mojo             XRule provider (xrules/xrule)
-  xml_tags.mojo          XML view pipeline provider
-  seq.mojo               plain sequence blocks
-  -- host glue & snapshots --
-  runner.mojo            run_case, envelopes, InvokeHandler
-  effect_sink.mojo       host-side effect sink trait
-  snapshot.mojo          durable machine snapshots
-  extensions/            provider tag sets outside the kernel
-    db_tags.mojo           GET_DOCUMENT, PUT_DOCUMENT, TXN, ...
-    actor_tags.mojo        SEND, ASK
-    llm_tags.mojo          <llm> invoke
-    tool_invoke_tags.mojo  INVOKE_TOOL
-tasks/                   task corpus (MANIFEST-driven)
-tests/                   test suites
-tools/                   mxrun, task runner, kernel benchmark, import/kernel-seam guards
-examples/                runnable workflows and demos
+mxlang/        the kernel: machine loop, loading/linking, registries and
+               freeze, values and paths, capabilities, built-in invokables,
+               the standard tags, runner glue and snapshots
+  extensions/  provider tag sets outside the kernel (db, actor, llm,
+               tool invoke)
+tools/         mxrun, the task runner, the kernel benchmark, and the
+               import/kernel-seam guards
+tasks/         task corpus (MANIFEST-driven)
+tests/         test suites
+examples/      runnable workflows and demos
+docs/          DESIGN.md (contracts, §13 syntax) and CAPABILITIES.md
 ```
+
+File-level detail is in [`docs/DESIGN.md`](docs/DESIGN.md); the public
+surface is the flat re-exports in `mxlang/__init__.mojo`.
 
 ## Dependencies
 
