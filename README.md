@@ -374,8 +374,10 @@ def main() raises:
 ```
 
 Change the program between the two steps and `decode_machine_snapshot`
-raises instead of resuming: snapshots record content hashes and node ids,
-never op ids, so restore rebinds the code and fails closed on any mismatch.
+raises instead of resuming: snapshots identify the program by content
+hashes and node ids, restore rebinds the code from a freshly built
+`Program` (any stored op ids are rechecked against the binding, never
+trusted), and fails closed on any mismatch.
 
 A snapshot is one way to make a parked machine durable. A host with its own
 journal may instead record each effect and its result as the run proceeds,
