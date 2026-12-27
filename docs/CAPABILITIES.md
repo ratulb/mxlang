@@ -36,6 +36,9 @@ extension's:
 | `net` | network access |
 | `ipc` | inter-process / actor messaging |
 
+`exec`, `ipc` and `net` are declared vocabulary for hosts: no built-in
+native or tag requires them today.
+
 Extensions declare more names the same way: the DB provider declares
 `db-read` and `db-write` (`DB_READ_NAME`, `DB_WRITE_NAME` in
 `mxlang/extensions/db_tags.mojo`), the actor provider declares `actor-send`

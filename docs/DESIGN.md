@@ -59,8 +59,7 @@ Three layers share the work:
 | providers | additional tag sets and effect kinds registered before the tables are frozen |
 
 Non-goals: no I/O in the kernel, no concurrency inside the kernel, no runtime
-plugin discovery, no `Machine.edit`, no `Dialect` or `TagSpec`, and no per-tag
-branches in the kernel.
+plugin discovery, and no per-tag branches in the kernel.
 
 ### What a host can rely on
 
@@ -69,7 +68,7 @@ branches in the kernel.
 | No I/O or hidden global state in the interpreter | kernel invariants (Section 3) | `check-no-forbidden-imports`, `check-kernel-seam` |
 | A parked machine round-trips through a snapshot to the same observable state | Section 11 | `tests/test_snapshot.mojo` |
 | Restore fails closed on any version, entry, fingerprint, content-hash or activation-op mismatch | Section 11 | `tests/test_snapshot.mojo` (fail-closed cases) |
-| Capability bits depend only on the declared names, not declaration order | Sections 5 and 9 | `tests/test_capability.mojo` |
+| Capability bits depend only on the declared names, not declaration order | Section 5; CAPABILITIES.md | `tests/test_capability.mojo` |
 | The workflow language behaves as documented in Section 13 | Section 13 | `pixi run test-tasks` |
 
 ## 2. Ownership: tags own behavior, the kernel coordinates
@@ -221,7 +220,7 @@ Unit { tree, content_hash, kind, label, symbols, binding, kind_op }
   not a registered op.
 
 Data documents are plain `XMLform` values carried by the machine; `Unit` is
-only for program sources. There is no separate `Document` type.
+only for program sources.
 
 ### Symbols and callables
 
@@ -244,8 +243,7 @@ Program { units, symbols, entry_unit, entry_node, frozen, generation, content_ha
 It holds every linked `Unit`, the global `symbols`, the selected entry
 `(unit, node)`, the frozen registry it was built against, a generation, and a
 content hash covering the units, the fingerprints, the entry and the symbols.
-There is no privileged root document and no `main=` attribute, and the
-constructor takes no entry argument: the host selects the entry with
+The constructor takes no entry argument: the host selects the entry with
 `set_entry(unit, node)` after construction, or it defaults to the root of the
 first unit.
 
@@ -273,8 +271,7 @@ effect kinds, capabilities and native callables. Providers add to it; then
 fingerprints, the frozen capability assignment (`allowed_caps`), the effect
 table, and the symbol-source hooks providers register (`symbol_sources`).
 Units bind against the frozen ids; a `Program` records which frozen tables it
-was built against. There is no `Dialect`, no `TagSpec`, and no runtime
-discovery.
+was built against. There is no runtime discovery.
 
 ### `OpSpec` and `OpEntry`
 
@@ -407,14 +404,10 @@ Two internal fallbacks keep failures typed: an error raised without a
 
 ### Capabilities
 
-A capability is a name (`pure`, `read`, `write`, `exec`, ...).
-Invokables declare the names they require (`NativeSpec.caps`); tags that
-reach the host check the frozen allow-mask through `TagCtx` when they run.
-`freeze()` turns names into dense bits in sorted order, and the mask is
-checked at validation (`INVOKE_STATIC`) and again at dispatch (the
-denied check in `INVOKE_STATIC`'s `exec`, and each extension tag's own
-check). `NativeCtx(root)` confines filesystem natives to a root directory.
-There are no kernel `CAP_*` constants - only names and their frozen bits.
+Capabilities are specified in [`docs/CAPABILITIES.md`](CAPABILITIES.md):
+providers and invokables declare names, `freeze()` assigns dense bits
+(Section 5, step 3), and the mask is enforced at validation and dispatch.
+`NativeCtx(root)` confines filesystem natives to a root directory.
 
 ## 10. Natives
 
@@ -453,7 +446,15 @@ not equal `bind(unit, node)` in the restored program. Op ids, bit positions
 and symbol-source hook identity are therefore never *trusted* from the
 document; machine code is always rebound. `decode_machine_snapshot` also
 accepts an optional `max_steps` that replaces the stored fuel budget.
-There is no `Machine.edit`.
+
+A snapshot is not guaranteed readable across mxlang releases: restore
+requires the exact `SNAPSHOT_VERSION` and matching fingerprints, so a version
+bump may make stored snapshots unreadable. Hosts that need durability across
+upgrades keep their own record of effect results as the source of truth and
+replay from it.
+
+Code is replaced by building a new Program and Machine; a snapshot is never
+edited in place.
 
 ## 12. Providers and extensions
 
@@ -534,6 +535,35 @@ as symbols.
   must be bound by a `CALL` `<ARG name=...>`, otherwise
   `static: xrule ... missing ARG ...`.
 - Duplicate xrule names are a `link_check` duplicate-symbol error.
+
+### Values, numbers, paths and the four documents
+
+A `Value` (`mxlang/numbers.mojo`) is one tagged scalar: text, int, float or
+bool. `Number` arithmetic is typed: integers are signed 64-bit
+(`MIN_INT`..`MAX_INT`), overflow is an `arith` fault, and float-to-int
+conversion range-checks against the same bounds. Trees are `XMLform`
+documents, not values; tags convert between the two explicitly.
+
+A path addresses nodes inside a document: `/`-separated steps of the form
+`name`, `name[n]` (1-based), or `name[path]` (index read from another path,
+must be positive); the final step may select an attribute with `@attr`.
+The root selects the document:
+
+| Root | Document | Writable through paths |
+|---|---|---|
+| *(none)* | scratch - the working document, default root | yes |
+| `$this` | the same current document as a bare path | yes |
+| `$in` | the input document the host supplied | no (`static` fault) |
+| `$msg` | the message delivered with this run | no (`static` fault) |
+| `$out` | the output document the run accumulates | yes |
+
+Named lexical bindings (currently `CALL` `<ARG name=...>` parameters) live in
+the scope table (`mxlang/scope.mojo`), a parent chain of handles walked per
+lookup; they are separate from the documents above.
+
+Per-tag attributes and grammar are generated from the registry in
+[`docs/TAGS.md`](TAGS.md); the rows are emitted from the frozen `OpSpec`
+table, so they cannot drift from the code.
 
 ## 14. Glossary
 
