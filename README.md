@@ -31,13 +31,13 @@ programs for it, and embed it in a host of your own.
 > the outside world on its own — it parks an effect and waits for you to
 > resolve it.
 
-**Who this README is for.** If you just want to run a workflow, read the next
+If you just want to run a workflow, read the next
 two sections and the Quick start. If you want to *write* workflows, continue
 to "Writing a workflow." If you want to *embed* the interpreter or *extend*
 the language, read "The machine" onward. Readers in a hurry can follow the
 reading map at the end, which says what to skip.
 
-**Who this is not for.** `mxlang` is a library for hosts that own their
+`mxlang` is a library for hosts that own their
 effects, not a standalone service: there is no server to deploy, no database
 client and no actor runtime in this package. Those are assembled by hosts on
 top of it.
