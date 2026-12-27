@@ -1,14 +1,8 @@
 # mxlang design
 
-This is the implementation companion to the README: how the interpreter is
-put together, the contract each piece honors, and where the boundary sits
-between the kernel, the tags it dispatches to, and the providers that extend
-it. It describes the design as it stands; exact Mojo layouts are
-implementation details and the code is the final word - if this document and
-the code ever disagree, the code wins and this document has a bug.
-
-**Status:** pre-1.0. Section 13 is normative for behavior; exact tag spellings
-may still change.
+`mxlang` is a tag-driven XML workflow interpreter. This document describes
+its kernel, tag contract, program loading, machine loop, effects, faults,
+capabilities, natives, snapshots, extensions, and workflow/xrule syntax.
 
 **Why this shape.** A program that can only leave through an explicit effect
 can be paused at any effect, saved as data, restored elsewhere, and replayed
@@ -33,14 +27,10 @@ keep that property true.
 13. Workflow and xrule syntax
 14. Glossary
 
-**How to read this document.** First-time readers: Sections 1-4 tell the
-story (what the kernel is, and that tags own behavior); Sections 5-8 are the
-machinery in build order; Sections 9-12 are the host-facing contracts
-(effects, faults, natives, snapshots, extensions); Section 13 is the
-normative workflow/xrule syntax and can be read on its own. Terms are
-defined where they first appear; Section 14 collects them. The repo-root
-`README.md` is the gentler on-ramp - this document assumes you have run at
-least one workflow, or skimmed the README's "Writing a workflow."
+**How to read this document.** Sections 1-4: concepts. Sections 5-8: loading
+and execution. Sections 9-12: host contracts (effects, faults, natives,
+snapshots, extensions). Section 13: workflow/xrule syntax, readable on its
+own. Section 14: glossary. Terms are defined where they first appear.
 
 ## 1. Scope
 
@@ -50,7 +40,7 @@ least one workflow, or skimmed the README's "Writing a workflow."
 - output: a result (value or tree delivered into `$out`), accumulated output
   text, a parked `Effect` for the host to resolve, or a `Fault`;
 - dependencies: `mxtree` only;
-- no hidden I/O, no global state, no runtime process the caller does not own.
+- no hidden I/O and no global state.
 
 It is not a service, an actor system, a database client, or a persistence
 layer. Providers and hosts supply those around it: `mxloom` assembles actors
@@ -91,8 +81,6 @@ that behavior. The kernel coordinates execution; it does not know how an
 `Directive` it gets back (Section 4). If a lifecycle operation does not apply
 to a tag, the tag does nothing for that operation - the kernel never invents
 central logic to compensate.
-
-The consequences shape the whole design:
 
 - the kernel and the registry hold no tag-specific branches
   (`if tag == "IF"`, hardcoded `<workflow>`, per-tag rule tables);
@@ -146,15 +134,15 @@ A tag implements up to six lifecycle operations. Most tags need one or two.
 | `unwind` | `RETURN`/`BREAK`/`CONTINUE`/fault passes through | `Directive` |
 
 `validate` is a load-time check owned by the tag. `eval` returns a value, not
-a directive, and must not mutate the document or the stack - it computes.
+a directive, and must not mutate the document or the stack.
 `exec` runs a statement. `enter`, `resume` and `unwind` are the activation
 lifecycle. There is no `exit`: `unwind` is the single non-local exit. There
 is no `before`/`after` hook and no cross-tag ordering.
 
 A tag that does not implement an operation behaves as the correct noop for
 that phase: success for `validate`, `DONE` for `exec`, `enter` and `resume`,
-and `PASS` for `unwind`. The default noop `eval` returns an empty `Value`;
-`eval` is simply not called outside expression position.
+and `PASS` for `unwind`. The default noop `eval` returns an empty `Value`
+and is not called outside expression position.
 
 ### A small trace
 
@@ -164,8 +152,7 @@ answers `PUSH` with the `THEN` or `ELSE` block. The kernel pushes an `IF`
 activation, runs the block, and when the block answers `DONE`, calls `IF`'s
 `resume`, which answers `DONE` and pops. If the block instead raises
 `RETURN`, the kernel unwinds: `IF`'s `unwind` answers `PASS` (the default)
-and unwinding continues outward. Every tag in the standard set is some
-combination of these moves.
+and unwinding continues outward.
 
 ### `Directive`
 
@@ -326,7 +313,7 @@ with kinds `RETURN`, `BREAK`, `CONTINUE` and `FAULT` (`value` carries a
 
 ## 7. Loading a program
 
-Loading is a fixed pipeline with no central special cases:
+Loading runs in five steps:
 
 1. **Parse** each source once into `XMLform`.
 2. **Bind and validate** (`link_and_validate` per unit): bind each node to its
@@ -348,7 +335,7 @@ with a `static` error from `validate`; a node that binds to no op faults
 
 ## 8. The machine loop
 
-The loop is a directive-application loop built from three operations:
+Starting, resuming, and unwinding are the loop's three operations:
 
 - **Start** (`_start`): a newly reached node begins with `exec`. `STAY`
   opens an activation and `enter` runs to start it; `PUSH`/`YIELD` also push
@@ -370,11 +357,10 @@ once), `HALT` stops, `RAISE` unwinds, and `PASS` outside unwinding is a
 current budget; `run_slice(fuel)` grants a fresh slice measured from the
 current step count and resumes a suspended machine (`resume_effect`/
 `resume_fault` similarly store a pending directive and re-enter the loop).
-Exhaustion is `STATUS_SUSPENDED` with a `budget` fault. Fuel is observable -
-roughly one unit per statement, loop iteration and call entry - and
-suspend/resume is equivalent to an uninterrupted run; exact counts are not a
-contract. `MachineLimits` bounds fuel, `max_call_depth` and
-`max_output_bytes`.
+Exhaustion is `STATUS_SUSPENDED` with a `budget` fault. One fuel unit is
+charged per loop iteration, and `machine.steps` counts iterations.
+Suspending and resuming with `run_slice` continues the same run.
+`MachineLimits` bounds fuel, `max_call_depth` and `max_output_bytes`.
 
 ## 9. Effects, faults, capabilities
 
@@ -392,9 +378,9 @@ carry results back.
 
 ### `EffectSink` and host handlers
 
-`mxlang` itself performs no I/O. For hosts that want a pluggable sink shape,
-it exports an `EffectSink` trait (`resume(Effect) -> EffectResult`,
-`mxlang/effect_sink.mojo`); implementations live on the host side. The
+`mxlang` itself performs no I/O. It exports an `EffectSink` trait
+(`resume(Effect) -> EffectResult`, `mxlang/effect_sink.mojo`); implementations
+are host code. The
 machine loop does not call the sink directly: it parks with
 `pending_effect` set, and host code drives resumption with
 `resume_effect`/`resume_fault`. `mxlang/runner.mojo` bundles the in-process
@@ -456,7 +442,7 @@ A snapshot (version 2, `SNAPSHOT_VERSION`) stores five groups of state:
    table, blobs, output text, return/call values, effect sequence, and any
    staged effect result.
 4. **Activation stack** - by unit and node id: cursor, `s0..s2`, scope - and
-   `op`, stored only so restore can recheck it (next paragraph).
+   `op`, stored only so restore can recheck it.
 5. **Unwind stack** - kinds, faults and values.
 
 Restore rebuilds the machine from a caller-supplied `Program` (code is never
@@ -475,11 +461,11 @@ A provider contributes `OpSpec` rows, effect kinds, capability names and
 fault subcodes to the registry. The composition root
 (`merge_registries`, `mxlang/composition.mojo`) unions effect names,
 capability declarations and symbol sources, concatenates op and native specs
-(duplicates fail at freeze), and intersects the two `allowed_caps` policies -
-least privilege survives merging. The merged registry is then frozen once.
+(duplicates fail at freeze), and intersects the two `allowed_caps` policies.
+The merged registry is then frozen once.
 Extending the language never touches the kernel, the machine or the grammar.
 
-The extensions in `mxlang/extensions/` are the working proof: flat DB
+The extensions in `mxlang/extensions/`: flat DB
 statement tags (`GET_DOCUMENT`, `SCAN`, `REFERRERS`, `PUT_DOCUMENT`, `TXN`,
 `CONV_OPEN`, `APPEND_MSG`, `READ_RANGE`, `CHAIN_HEAD`, `RESYNC`), actor
 `SEND`/`ASK`, the `<llm>` invoke and `INVOKE_TOOL` are independent provider
@@ -489,8 +475,7 @@ nothing is global, and none of them is a dependency of the kernel.
 
 ## 13. Workflow and xrule syntax
 
-These are the provider-level rules implemented by the `Workflow` and `XRule`
-tag sets. Behavior is normative; exact spellings may still evolve.
+The `Workflow` and `XRule` tag sets implement these rules.
 
 ### `task`
 
