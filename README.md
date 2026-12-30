@@ -113,6 +113,7 @@ Run against `<data><name>world</name></data>`, the output is `hello, world`.
   </xrule>
 </xrules>
 ```
+Run against `<data><a>480000</a><b>18000000</b></data>`, the output is `240,000`.
 
 `<xrules>` is an optional container — typically the root of a standalone
 rules unit — and `<xrule>` declarations may appear anywhere in a unit,
