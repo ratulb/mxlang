@@ -11,7 +11,7 @@ parks and the caller resolves. That one rule gives you three properties:
   restored in another process against an equivalent program, and continued.
   Restore `fails closed` if the code, tag tables or fingerprints changed.
 - **Replayable.** Everything the outside world contributes arrives as an
-  effect result. A host that records those results can feed them back and
+  `effect` result. A host that records those results can feed them back and
   get the same run again.
 - **Bounded.** Fuel, call depth and output size are limits you set when you
   build the machine. Running out suspends it with a typed `budget` fault; it
