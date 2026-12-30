@@ -9,7 +9,7 @@ parks and the caller resolves. That one rule gives you three properties:
 
 - **Resumable.** A machine parked on an effect can be encoded to a snapshot,
   restored in another process against an equivalent program, and continued.
-  Restore fails closed if the code, tag tables or fingerprints changed.
+  Restore `fails closed` if the code, tag tables or fingerprints changed.
 - **Replayable.** Everything the outside world contributes arrives as an
   effect result. A host that records those results can feed them back and
   get the same run again.
