@@ -160,7 +160,7 @@ language, then the machine underneath it.
 
 ## Writing a workflow
 
-This section is the five-minute version of the language.
+This section is the concise version of the language.
 [`tasks/README.md`](tasks/README.md) is the fuller primer, and `DESIGN.md §13`
 is normative where they differ.
 
