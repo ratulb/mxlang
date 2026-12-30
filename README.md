@@ -21,7 +21,7 @@ It is the interpreter at the base of a small stack.
 [`mxtree`](https://github.com/ratulb/mxtree) supplies the XML, JSON and
 canonical-form primitives underneath; actors, services, persistence and hosts
 are assembled on top, and none of them leak back into this package. One such
-host is `mxloom`, which builds its actor
+host is `mxloom`(coming soon), which builds its actor
 runtime for agentic workflows on `mxlang` — where a program, its data and
 its messages are all the same shape, `XMLform` trees from `mxtree` — but
 everything in this README is about `mxlang` itself: how to run it, write
