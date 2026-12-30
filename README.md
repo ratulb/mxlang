@@ -80,7 +80,7 @@ Five words carry the whole design, so here they are in plain English:
 - **Unit** — one prepared XML source document (a workflow, a rules file, …)
   that has been parsed, bound to the frozen tables, and validated.
 
-## A program in thirty seconds
+## A program in nutshell
 
 A workflow is a block of statements (or a graph of `<task>` blocks joined by
 `<next to="..."/>`). Reusable functions are `<xrule>`s with named parameters,
