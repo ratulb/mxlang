@@ -70,7 +70,7 @@ Five words carry the whole design, so here they are in plain English:
   resolve. The interpreter itself performs no I/O, ever.
 - **Fault** — a typed failure (for example `type`, `path`, `budget`) with a
   message. Some faults can be caught by the program itself; see
-  "Writing a workflow."
+  "[`Writing a workflow`](#writing-a-workflow)."
 - **Frozen** — a tag/native table that has been sealed at build time. Tag
   numbers (op ids) and capability bits are assigned once, deterministically,
   when the registry is frozen; a running machine never sees them change.
