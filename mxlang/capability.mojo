@@ -64,7 +64,7 @@ def capability_policy(spec: String) raises -> CapabilitySet:
     # Parse a policy text such as "pure,read,db-read", "none", or "all".
     var policy = CapabilitySet()
     for part in spec.split(","):
-        var name = String(String(part).strip())
+        var name = String(part.strip())
         if name.byte_length() == 0 or name == "none":
             continue
         if name == "all":
@@ -215,7 +215,7 @@ def capability_names(spec: String) -> List[String]:
     # Split a comma-separated declaration ("read,db-read") into unique names.
     var out = List[String]()
     for part in spec.split(","):
-        var name = String(String(part).strip())
+        var name = String(part.strip())
         if name.byte_length() == 0:
             continue
         var seen = False
