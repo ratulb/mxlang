@@ -119,6 +119,27 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
             raise Error("static: <llm> conv mode needs <upto> and <chain>")
     elif not has_user:
         raise Error("static: <llm> needs <user>")
+    # Mode-child table: user mode is a one-shot prompt and llm_exec
+    # reads only <system>/<user> there, so conv-mode clauses would be
+    # silently discarded — reject them at load instead, mirroring the
+    # conv-mode <user> ban above. Mirrored in mxloom's check_llm;
+    # vectors in tests/test_extension_llm.mojo.
+    if not has_conv:
+        for i in range(x_count(node)):
+            var tag = x_tag(x_child(node, i))
+            if (
+                tag == "toolset_version" or tag == "allowed_tools"
+                or tag == "tool_choice"
+            ):
+                raise Error(
+                    "static: <" + tag + "> is only valid in conv mode;"
+                    " user mode sends no tools"
+                )
+            if tag == "upto" or tag == "chain":
+                raise Error(
+                    "static: <" + tag + "> is only valid in conv mode;"
+                    " user mode has no transcript cursor"
+                )
     for i in range(x_count(node)):
         var tag = x_tag(x_child(node, i))
         if (

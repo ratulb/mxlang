@@ -234,6 +234,28 @@ def main() raises:
         both = "forbids <user>" in String(e)
     t.check("validate conv forbids user", both)
 
+    # Mode table: conv-only clauses in user mode are rejected at load
+    # (llm_exec would otherwise silently discard them). Mirrored in
+    # mxloom's check_llm vectors (tests/test_surgical.mojo).
+    for clause in [
+        String("<tool_choice><TEXT>required</TEXT></tool_choice>"),
+        String("<toolset_version><TEXT>v1</TEXT></toolset_version>"),
+        String("<allowed_tools><TEXT>read_file</TEXT></allowed_tools>"),
+        String("<upto><NUM>0</NUM></upto>"),
+        String("<chain><TEXT>h</TEXT></chain>"),
+    ]:
+        var rejected = False
+        try:
+            _ = llm_machine(
+                "<workflow name='chat' version='1'>"
+                "<llm into='answer'><user><TEXT>q</TEXT></user>"
+                + clause
+                + "</llm></workflow>"
+            )
+        except e:
+            rejected = "only valid in conv mode" in String(e)
+        t.check("validate user mode rejects conv clause " + clause, rejected)
+
     # INVOKE_TOOL: dynamic name + JSON args text park as a tool invoke.
     var tool_reg = embedding_authoring_registry()
     ToolInvokeTags.register(tool_reg)
