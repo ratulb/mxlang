@@ -12,7 +12,7 @@ parks and the caller resolves. That one rule gives you three properties:
   Restore `fails closed` if the code, tag tables or fingerprints changed.
 - **Replayable.** Everything the outside world contributes arrives as an
   `effect` result. A host that records those results can feed them back and
-  get the same run again.
+  get the same run going again.
 - **Bounded.** Fuel, call depth and output size are limits you set when you
   build the machine. Running out suspends it with a typed `budget` fault; it
   never hangs the host.
