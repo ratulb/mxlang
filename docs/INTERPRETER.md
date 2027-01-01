@@ -1,7 +1,7 @@
 # How mxlang Works: Interpreting the Interpreter
 
 
-This tutorial starts with what an interpreter is, builds a tiny one, finds its limit, and then shows how mxlang gets past that limit. Each section builds on the one before.
+This builds a tiny interpreter, finds its limit, and then shows how mxlang gets past that limit. Each section builds on the one before.
 
 ## 1. What an interpreter does
 
