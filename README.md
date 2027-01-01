@@ -27,7 +27,7 @@ its messages are all the same shape, `XMLform` trees from `mxtree` — but
 everything in this README is about `mxlang` itself: how to run it, write
 programs for it, and embed it in a host of your own.
 
-Run it first in the Quick start; "Writing a workflow" below covers the
+Run it first in the [`Quick start`](#quick-start); "Writing a workflow" below covers the
 language, and "The machine" the interpreter underneath.
 
 `mxlang` is a library for hosts that own their
