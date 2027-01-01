@@ -160,6 +160,9 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
     var max_tokens = x_attr(node, "max_tokens", "")
     if max_tokens.byte_length() > 0 and not _digits(max_tokens):
         raise Error("static: llm 'max_tokens' must be a token count")
+    var max_total = x_attr(node, "max_total_tokens", "")
+    if max_total.byte_length() > 0 and not _digits(max_total):
+        raise Error("static: llm 'max_total_tokens' must be a token count")
     var reasoning = x_attr(node, "reasoning", "")
     if reasoning.byte_length() > 0 and reasoning != "minimal" \
             and reasoning != "low" and reasoning != "medium" \
@@ -240,6 +243,12 @@ def llm_exec(
     if max_tokens.byte_length() > 0:
         var mt_el = input.addElement("max_tokens")
         _ = mt_el.setText(max_tokens.copy())
+    # Cumulative per-turn token budget (plan 0.2): forwarded for the
+    # host dispatch gate; the tag itself stays pure.
+    var max_total = x_attr(node, "max_total_tokens", "")
+    if max_total.byte_length() > 0:
+        var mtt_el = input.addElement("max_total_tokens")
+        _ = mtt_el.setText(max_total.copy())
     var system = _eval_wrapper(ctx, node, "system")
     if system.byte_length() > 0:
         var system_el = input.addElement("system")
@@ -317,7 +326,8 @@ struct LlmTags:
         reg.register_op(
             OpSpec(
                 "llm",
-                "into provider timeout temperature reasoning max_tokens",
+                "into provider timeout temperature reasoning max_tokens "
+                "max_total_tokens",
                 "SYSTEM? CONV? UPTO? CHAIN? USER? TOOL_CHOICE?",
                 validate=llm_validate,
                 exec=llm_exec,

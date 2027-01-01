@@ -272,11 +272,25 @@ def main() raises:
         child_text(us_in, "reasoning") == "low",
     )
 
+    var budget_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' max_total_tokens='1000'>"
+        "<user><TEXT>q</TEXT></user></llm></workflow>"
+    )
+    budget_m.run()
+    var budget_req = budget_m.pending_effect.value().payload.copy()
+    var budget_in = XMLform.parse(child_text(budget_req, "in"))
+    t.check(
+        "request carries max_total_tokens",
+        child_text(budget_in, "max_total_tokens") == "1000",
+    )
+
     for bad in [
         String(" temperature='2.5'"),
         String(" temperature='abc'"),
         String(" temperature='1.2.3'"),
         String(" max_tokens='12x'"),
+        String(" max_total_tokens='10k'"),
         String(" reasoning='max'"),
     ]:
         var rejected = False
