@@ -72,6 +72,38 @@ def _digits(text: String) -> Bool:
     return True
 
 
+def _valid_temperature(text: String) -> Bool:
+    # Decimal in [0, 2]: digits with at most one '.', at least one digit.
+    # Forms accepted: "0", "0.2", ".5", "2", "2.0". No sign, no exponent.
+    var dots = 0
+    var digits = 0
+    var whole = 0
+    var frac_nonzero = False
+    var seen_dot = False
+    for b in text.as_bytes():
+        if b == 46:  # '.'
+            dots += 1
+            seen_dot = True
+            if dots > 1:
+                return False
+        elif b >= 48 and b <= 57:  # '0'..'9'
+            digits += 1
+            if seen_dot:
+                if b != 48:
+                    frac_nonzero = True
+            else:
+                whole = whole * 10 + (Int(b) - 48)
+        else:
+            return False
+    if digits == 0:
+        return False
+    if whole > 2:
+        return False
+    if whole == 2 and frac_nonzero:
+        return False
+    return True
+
+
 def params_hash_of(
     provider: String,
     system: String,
@@ -81,6 +113,9 @@ def params_hash_of(
     allowed_tools: String = "",
     render_ver: String = "1",
     tool_choice: String = "",
+    temperature: String = "",
+    reasoning: String = "",
+    max_tokens: String = "",
 ) -> String:
     # P4 encoding (mirrored by the host; keep byte-identical): fields
     # [v1, provider, system, conv, upto, toolset_version, allowed_tools,
@@ -90,7 +125,10 @@ def params_hash_of(
     # toolset_version/allowed_tools stay empty until the 3c step turn
     # supplies them from frozen actor state. tool_choice (round 9) is
     # folded in too: a forced tool on a later step must not replay as a
-    # free choice (or vice versa) under the same pin.
+    # free choice (or vice versa) under the same pin. Model settings
+    # (temperature/reasoning/max_tokens, coding-agent plan 0.3) append
+    # ONLY when at least one is set, so every pre-existing pin is
+    # byte-identical and journals stay replayable across the upgrade.
     var enc = String("2:v1")
     enc += String(provider.byte_length()) + ":" + provider.copy()
     enc += String(system.byte_length()) + ":" + system.copy()
@@ -100,6 +138,12 @@ def params_hash_of(
     enc += String(allowed_tools.byte_length()) + ":" + allowed_tools.copy()
     enc += String(render_ver.byte_length()) + ":" + render_ver.copy()
     enc += String(tool_choice.byte_length()) + ":" + tool_choice.copy()
+    if (temperature.byte_length() > 0 or reasoning.byte_length() > 0
+            or max_tokens.byte_length() > 0):
+        enc += String("3:set")
+        enc += String(temperature.byte_length()) + ":" + temperature.copy()
+        enc += String(reasoning.byte_length()) + ":" + reasoning.copy()
+        enc += String(max_tokens.byte_length()) + ":" + max_tokens.copy()
     return String(fnv1a(enc))
 
 
@@ -110,6 +154,19 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
     var timeout = x_attr(node, "timeout", "")
     if timeout.byte_length() > 0 and not _digits(timeout):
         raise Error("static: llm 'timeout' must be a millisecond count")
+    var temperature = x_attr(node, "temperature", "")
+    if temperature.byte_length() > 0 and not _valid_temperature(temperature):
+        raise Error("static: llm 'temperature' must be a number in [0, 2]")
+    var max_tokens = x_attr(node, "max_tokens", "")
+    if max_tokens.byte_length() > 0 and not _digits(max_tokens):
+        raise Error("static: llm 'max_tokens' must be a token count")
+    var reasoning = x_attr(node, "reasoning", "")
+    if reasoning.byte_length() > 0 and reasoning != "minimal" \
+            and reasoning != "low" and reasoning != "medium" \
+            and reasoning != "high":
+        raise Error(
+            "static: llm 'reasoning' must be minimal, low, medium or high"
+        )
     var has_user = _child(node, "user")
     var has_conv = _child(node, "conv")
     if has_conv:
@@ -169,6 +226,20 @@ def llm_exec(
     if timeout.byte_length() > 0:
         var timeout_el = input.addElement("timeout")
         _ = timeout_el.setText(timeout.copy())
+    # Model settings (plan 0.3): attributes forwarded as input children
+    # in both modes; conv mode also folds them into params_hash below.
+    var temperature = x_attr(node, "temperature", "")
+    if temperature.byte_length() > 0:
+        var temp_el = input.addElement("temperature")
+        _ = temp_el.setText(temperature.copy())
+    var reasoning = x_attr(node, "reasoning", "")
+    if reasoning.byte_length() > 0:
+        var reasoning_el = input.addElement("reasoning")
+        _ = reasoning_el.setText(reasoning.copy())
+    var max_tokens = x_attr(node, "max_tokens", "")
+    if max_tokens.byte_length() > 0:
+        var mt_el = input.addElement("max_tokens")
+        _ = mt_el.setText(max_tokens.copy())
     var system = _eval_wrapper(ctx, node, "system")
     if system.byte_length() > 0:
         var system_el = input.addElement("system")
@@ -206,6 +277,9 @@ def llm_exec(
                 conv.copy(), upto.copy(),
                 toolset_version.copy(), allowed_tools.copy(),
                 tool_choice=tool_choice.copy(),
+                temperature=temperature.copy(),
+                reasoning=reasoning.copy(),
+                max_tokens=max_tokens.copy(),
             )
         )
     else:
@@ -243,7 +317,7 @@ struct LlmTags:
         reg.register_op(
             OpSpec(
                 "llm",
-                "into provider timeout",
+                "into provider timeout temperature reasoning max_tokens",
                 "SYSTEM? CONV? UPTO? CHAIN? USER? TOOL_CHOICE?",
                 validate=llm_validate,
                 exec=llm_exec,

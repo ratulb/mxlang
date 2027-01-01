@@ -222,6 +222,74 @@ def main() raises:
         child_text(forced_in, "params_hash") == "11256488713690839833",
     )
 
+    # Plan 0.3: model settings attrs ride the input in both modes and
+    # fold into the conv pin (appended only when set, so the pins above
+    # are unchanged). A replay under different settings must diverge.
+    var settings_m = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' provider='auto' temperature='0.2'"
+        " reasoning='high' max_tokens='4096'>"
+        "<system><TEXT>be brief</TEXT></system>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>3</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "</llm></workflow>"
+    )
+    settings_m.run()
+    var settings_req = settings_m.pending_effect.value().payload.copy()
+    var settings_in = XMLform.parse(child_text(settings_req, "in"))
+    t.check(
+        "conv request carries temperature",
+        child_text(settings_in, "temperature") == "0.2",
+    )
+    t.check(
+        "conv request carries reasoning",
+        child_text(settings_in, "reasoning") == "high",
+    )
+    t.check(
+        "conv request carries max_tokens",
+        child_text(settings_in, "max_tokens") == "4096",
+    )
+    t.check(
+        "settings change params_hash",
+        child_text(settings_in, "params_hash") == "8287977843326252687",
+    )
+
+    var user_settings = llm_machine(
+        "<workflow name='chat' version='1'>"
+        "<llm into='answer' temperature='0' reasoning='low'>"
+        "<user><TEXT>q</TEXT></user></llm></workflow>"
+    )
+    user_settings.run()
+    var us_req = user_settings.pending_effect.value().payload.copy()
+    var us_in = XMLform.parse(child_text(us_req, "in"))
+    t.check(
+        "user request carries temperature",
+        child_text(us_in, "temperature") == "0",
+    )
+    t.check(
+        "user request carries reasoning",
+        child_text(us_in, "reasoning") == "low",
+    )
+
+    for bad in [
+        String(" temperature='2.5'"),
+        String(" temperature='abc'"),
+        String(" temperature='1.2.3'"),
+        String(" max_tokens='12x'"),
+        String(" reasoning='max'"),
+    ]:
+        var rejected = False
+        try:
+            _ = llm_machine(
+                "<workflow name='chat' version='1'><llm into='answer'"
+                + bad
+                + "><user><TEXT>q</TEXT></user></llm></workflow>"
+            )
+        except e:
+            rejected = "static:" in String(e)
+        t.check("validate rejects bad setting" + bad, rejected)
+
     var both = False
     try:
         _ = llm_machine(
