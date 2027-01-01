@@ -120,6 +120,7 @@ def fault_code(message: String) -> String:
     codes.append("limit")
     codes.append("state")
     codes.append("rule")
+    codes.append("unknown")
     for code in codes:
         if (code + ":") in message:
             return code.copy()
@@ -142,6 +143,7 @@ def is_catchable(code: String) -> Bool:
         or code == "path"
         or code == "native"
         or code == "user"
+        or code == "unknown"
     )
 
 
