@@ -275,7 +275,10 @@ def main() raises:
     var budget_m = llm_machine(
         "<workflow name='chat' version='1'>"
         "<llm into='answer' max_total_tokens='1000'>"
-        "<user><TEXT>q</TEXT></user></llm></workflow>"
+        "<conv><TEXT>c1</TEXT></conv>"
+        "<upto><NUM>0</NUM></upto>"
+        "<chain><TEXT>sha256:head</TEXT></chain>"
+        "</llm></workflow>"
     )
     budget_m.run()
     var budget_req = budget_m.pending_effect.value().payload.copy()
@@ -284,6 +287,18 @@ def main() raises:
         "request carries max_total_tokens",
         child_text(budget_in, "max_total_tokens") == "1000",
     )
+    # Reviewers Q2: user mode skips conv materialization, so the
+    # budget attribute is rejected at load there, never ignored.
+    var budget_user_rejected = False
+    try:
+        _ = llm_machine(
+            "<workflow name='chat' version='1'>"
+            "<llm into='answer' max_total_tokens='1000'>"
+            "<user><TEXT>q</TEXT></user></llm></workflow>"
+        )
+    except e:
+        budget_user_rejected = "static:" in String(e)
+    t.check("user-mode max_total_tokens rejected", budget_user_rejected)
 
     for bad in [
         String(" temperature='2.5'"),

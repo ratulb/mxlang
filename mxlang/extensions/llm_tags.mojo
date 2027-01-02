@@ -200,6 +200,13 @@ def llm_validate(mut ctx: TagCtx, node: XMLform) raises:
                     "static: <" + tag + "> is only valid in conv mode;"
                     " user mode has no transcript cursor"
                 )
+        if max_total.byte_length() > 0:
+            # The budget gate lives in conv materialization; in user
+            # mode the attribute would be silently ignored (Q2).
+            raise Error(
+                "static: <llm> 'max_total_tokens' is only valid in conv"
+                " mode; user mode has no turn budget"
+            )
     for i in range(x_count(node)):
         var tag = x_tag(x_child(node, i))
         if (
